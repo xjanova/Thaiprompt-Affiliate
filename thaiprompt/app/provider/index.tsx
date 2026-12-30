@@ -263,15 +263,15 @@ export default function ProviderHomeScreen() {
           <LinearGradient colors={gradients.hero} style={styles.hero}>
             <Text style={[typography.serifLg, { color: colors.onHeader }]}>สมัครเป็นช่างกับไทยพร้อม</Text>
             <Text style={[typography.body, { color: colors.onHeaderMuted }]}>
-              มีงานจากลูกค้าในพื้นที่ส่งตรงถึงมือถือ เห็นรายได้ก่อนกดรับทุกงาน
+              มีงานจากลูกค้าในพื้นที่ส่งตรงถึงมือถือ คุยราคาและตกลงกันเองในแอป
             </Text>
           </LinearGradient>
           <View style={styles.benefits}>
             {[
-              { icon: 'coins', text: 'เห็นรายได้ชัดก่อนรับงาน งานเสร็จเงินเข้ากระเป๋า' },
+              { icon: 'coins', text: 'ตกลงค่างานกับลูกค้าเอง เก็บตรงได้เต็มจำนวน' },
               { icon: 'clock', text: 'กำหนดเวลาทำงานและพื้นที่รับงานได้เอง' },
               { icon: 'bell-ringing', text: 'แจ้งเตือนทันทีเมื่อมีลูกค้าจองบริการ' },
-              { icon: 'shield-check', text: 'ลูกค้าจ่ายผ่านแอป ไม่ต้องเก็บเงินเอง' },
+              { icon: 'shield-check', text: 'หรือให้ลูกค้าจ่ายผ่านแพลตฟอร์ม ระบบพักเงินไว้ให้ หัก GP 10%' },
             ].map((b) => (
               <View key={b.text} style={styles.benefitRow}>
                 <View style={[styles.benefitIcon, { backgroundColor: colors.goldSoft }]}>

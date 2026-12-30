@@ -58,6 +58,7 @@ class EvePageContext
         'sales' => ['seller.analytics.index', 'seller.analytics.products', 'taladsod.seller.earnings'],
         'bot' => ['chatbot.index', 'seller.packages', 'user.seller-apply.index'],
         'zone' => ['user.zone-map.index'],
+        'service' => ['user.bookings.index', 'user.services.index'],
         'training' => ['user.classroom.index'],
     ];
 

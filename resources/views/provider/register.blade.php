@@ -15,7 +15,10 @@
                 <h1 id="pv-reg-h">{{ $pageTitle }}</h1>
                 <p class="nvm-ph__lead">ช่าง แม่บ้าน หมอนวด ครู และงานบริการอื่น รับงานจากลูกค้าใกล้คุณ</p>
                 <ul class="nvm-rd-perks">
-                    <li><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>งานที่ลูกค้าเรียก คุณตกลงราคาเองและได้ค่างานเต็มจำนวน</li>
+                    <li><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>งานที่ลูกค้าเรียก คุณตกลงราคาเอง เก็บเงินตรงได้เต็มจำนวน</li>
+                    @if(\App\Services\ServiceTrades\JobPayments::enabled())
+                    <li><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>หรือให้ลูกค้าจ่ายผ่านแพลตฟอร์ม ระบบพักเงินไว้ให้ หัก GP {{ (float) \App\Services\Escrow\EscrowService::gpPercent('service_job') }}%</li>
+                    @endif
                     <li><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>เปิดปิดรับงานเองได้ตลอด</li>
                     <li><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>เลือกประเภทงานและพื้นที่ที่อยากรับ</li>
                 </ul>

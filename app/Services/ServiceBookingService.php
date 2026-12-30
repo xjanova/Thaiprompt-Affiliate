@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PartyBlock;
+use App\Models\PlatformWallet;
 use App\Models\Service;
 use App\Models\ServiceBooking;
 use App\Models\ServiceBookingItem;
@@ -12,11 +13,15 @@ use App\Models\ServiceCategory;
 use App\Models\ServiceProvider;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Models\WalletHold;
 use App\Models\WalletTransaction;
 use App\Services\Moderation\PartyCatalog;
+use App\Services\Refunds\RefundLedger;
+use App\Services\ServiceTrades\JobPayments;
 use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
 use App\Services\ServiceTrades\WorkHours;
+use App\Services\Wallet\WalletHoldService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -38,14 +43,22 @@ class ServiceBookingService
     /** งานนัดที่เหลือเวลาน้อยกว่านี้ (ชั่วโมง) = ถือว่าไม่ว่างรับงานอื่น */
     public const BUSY_BEFORE_HOURS = 2;
 
+    /** ก้อนที่ล็อกเป็นค่าธรรมเนียมเรียกบริการ (wallet_holds.purpose / reference_type) */
+    public const HOLD_CALL_FEE = 'service_call_fee';
+
+    public const HOLD_REFERENCE = 'service_booking';
+
     public function __construct(
         protected ServicePricingService $pricingService,
         protected ServiceBookingNotificationService $notificationService,
         protected GoogleMapsService $mapsService,
         protected WalletService $walletService,
+        protected WalletHoldService $holds,
+        protected RefundLedger $refundLedger,
         protected TradeCatalog $trades,
         protected ProviderSkills $skills,
-        protected WorkHours $hours
+        protected WorkHours $hours,
+        protected JobPayments $jobPayments
     ) {}
 
     /**
@@ -378,17 +391,12 @@ class ServiceBookingService
                         .' คงเหลือ ฿'.number_format((float) $wallet->balance, 2).')');
                 }
 
-                $walletTransaction = $this->walletService->deductForService(
-                    $wallet,
-                    $amount,
-                    ($locked->isCallFee() ? 'ค่าธรรมเนียมเรียกบริการ' : 'ชำระค่าบริการ')." #{$locked->booking_number}",
-                    'service_booking',
-                    $locked->id,
-                    [
-                        'booking_id' => $locked->id,
-                        'service_id' => $locked->service_id,
-                    ]
-                );
+                $description = ($locked->isCallFee() ? 'ค่าธรรมเนียมเรียกบริการ' : 'ชำระค่าบริการ')." #{$locked->booking_number}";
+                $meta = ['booking_id' => $locked->id, 'service_id' => $locked->service_id];
+                // ค่าธรรมเนียมเรียก = ล็อกไว้ก่อน ตัดจริงเมื่อมีคนรับงาน (settleCallFee) ไม่มีคนรับ = ปลดล็อกคืน
+                $walletTransaction = $locked->isCallFee()
+                    ? $this->holds->hold($wallet, $amount, self::HOLD_CALL_FEE, self::HOLD_REFERENCE, (int) $locked->id, $description, $meta)->transaction
+                    : $this->walletService->deductForService($wallet, $amount, $description, 'service_booking', $locked->id, $meta);
             }
 
             $locked->forceFill([
@@ -904,6 +912,8 @@ class ServiceBookingService
             $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
             $this->assertOwnedBy($locked, $providerId);
             $locked->acceptByProvider($notes);
+            // มีคนรับงานแล้ว = ตัดค่าธรรมเนียมที่ล็อกไว้ (รับงานในธุรกรรมเดียวกัน ล้มก็ย้อนทั้งคู่)
+            $this->settleCallFee($locked, 'accepted');
 
             // นัดล่วงหน้าอีกนาน → รับงานอื่นต่อได้ (เดิมครู/ช่างภาพรับนัดสัปดาห์หน้าแล้วไม่ได้งานอื่นเลยจนกว่าจะจบ)
             if ($locked->isCallFee() && ! $locked->isUrgentNow() && $locked->scheduled_at?->gt(now()->addHours(self::BUSY_BEFORE_HOURS))) {
@@ -967,6 +977,10 @@ class ServiceBookingService
                 'agreed_price' => null,
                 'search_started_at' => now(),
             ]);
+            // หาคนใหม่ต่อโดยไม่เก็บซ้ำ: ค่าธรรมเนียมที่ตัดไปกลับเป็นล็อก ไม่ได้คนก็คืนเต็ม
+            $this->unsettleCallFee($locked, 'provider_withdrew');
+            // ค่างานที่พักไว้เป็นข้อตกลงกับคนเดิม → คืนลูกค้าเต็มจำนวน
+            $this->jobPayments->onStopped($locked, 'provider_withdrew');
             $locked->logAction('provider_withdrew', ['reason' => $reason, 'provider_id' => $providerId]);
 
             $locked->provider?->incrementRejected();
@@ -1004,6 +1018,7 @@ class ServiceBookingService
             if (! $locked->isCallFee() || ! $locked->isAccepted()) {
                 throw new \DomainException('ส่งสรุปได้ตอนที่มีคนรับงานแล้วและงานยังไม่จบ');
             }
+            $this->jobPayments->assertPriceOpen($locked, $price);
 
             $locked->update(['agreement' => [
                 'status' => 'proposed',
@@ -1050,6 +1065,7 @@ class ServiceBookingService
 
             if ($accept) {
                 if (($agreement['price'] ?? null) !== null) {
+                    $this->jobPayments->assertPriceOpen($locked, (float) $agreement['price']);
                     $changes['agreed_price'] = $agreement['price'];
                 }
                 if (! empty($agreement['scheduled_at'])) {
@@ -1188,13 +1204,14 @@ class ServiceBookingService
             // - คำนวณ MLM Commission
             // - จ่ายคอมมิชชั่นผู้แนะนำ
             $commissionResults = $this->processCommissions($booking);
+            $waitsForCustomer = $this->jobPayments->onCompleted($booking);
 
             // ปลดล็อค provider
             $this->freeProvider($booking->provider, (int) $booking->id);
 
             // ส่ง notification ให้ลูกค้า
             // 🔔 แจ้งลูกค้า + push (เดิมเรียก sendInAppNotification ที่เป็น protected + รับ ServiceProvider → Error ทุกครั้ง)
-            $this->notificationService->pushToCustomer($booking, 'service_completed');
+            $this->notificationService->pushToCustomer($booking, $waitsForCustomer ? 'job_confirm_due' : 'service_completed');
 
             // Log ผลลัพธ์
             Log::info('Service completed and commissions processed', [
@@ -1240,6 +1257,8 @@ class ServiceBookingService
             } elseif ($locked->payment_status === 'paid') {
                 $this->refundPayment($locked);
             }
+            // ค่างานที่พักไว้ยังไม่ถึงมือใคร → คืนเต็มจำนวนไม่ว่าใครยกเลิก (คนละก้อนกับค่าธรรมเนียม)
+            $this->jobPayments->onStopped($locked, 'cancelled_by_'.$cancelledBy);
 
             // ปลดล็อค provider
             if ($holdsProvider) {
@@ -1283,8 +1302,47 @@ class ServiceBookingService
             );
         }
 
+        $hold = $this->callFeeHold($booking);
+        if ($hold) {
+            $this->holds->capture($hold);
+        }
+
         $metadata['call_fee_settled'] = ['amount' => $amount, 'reason' => $reason, 'at' => now()->toIso8601String()];
         $booking->forceFill(['metadata' => $metadata])->save();
+    }
+
+    /** ตัดค่าธรรมเนียมไปแล้วแต่งานกลับไปหาคนใหม่หรือต้องคืนเงิน → เอารายได้ของแพลตฟอร์มออก และกลับเป็นล็อกไว้ */
+    private function unsettleCallFee(ServiceBooking $booking, string $reason): void
+    {
+        $metadata = is_array($booking->metadata) ? $booking->metadata : [];
+        $settled = $metadata['call_fee_settled'] ?? null;
+        if (! $settled) {
+            return;
+        }
+
+        $this->refundLedger->platformOut(
+            PlatformWallet::getAdminServicesWallet(),
+            (float) $settled['amount'],
+            'service_call_fee_return',
+            ServiceCommissionService::POOL_SOURCE_TYPE,
+            (int) $booking->id,
+            ['reason' => $reason],
+            "คืนค่าธรรมเนียมเรียกบริการ #{$booking->booking_number}",
+            (int) $booking->user_id
+        );
+        $hold = $this->callFeeHold($booking);
+        if ($hold) {
+            $this->holds->reopen($hold);
+        }
+
+        unset($metadata['call_fee_settled']);
+        $booking->forceFill(['metadata' => $metadata])->save();
+    }
+
+    /** ก้อนค่าธรรมเนียมที่ล็อก/ตัดไว้ของงานนี้ (null = งานที่จ่ายก่อนมีระบบล็อก) */
+    private function callFeeHold(ServiceBooking $booking): ?WalletHold
+    {
+        return $booking->isCallFee() ? $this->holds->find(self::HOLD_CALL_FEE, self::HOLD_REFERENCE, (int) $booking->id) : null;
     }
 
     /**
@@ -1316,6 +1374,7 @@ class ServiceBookingService
             return 0.0;
         }
 
+        $this->unsettleCallFee($booking, 'refunded');
         $paid = round((float) ($booking->metadata['paid_amount'] ?? $booking->total_amount), 2);
         // หักค่าปรับยกเลิก (ถ้ามี) ออกจากยอดคืน — ไม่เกินยอดที่จ่าย
         $deducted = min(max(0.0, round($deduction, 2)), $paid);
@@ -1327,21 +1386,27 @@ class ServiceBookingService
                 throw new \DomainException('กระเป๋าเงินของผู้จองถูกระงับอยู่ กรุณาติดต่อเจ้าหน้าที่เพื่อปลดระงับก่อนคืนเงิน');
             }
 
-            $this->walletService->deposit(
-                $wallet,
-                $amount,
-                "คืนเงินการจอง #{$booking->booking_number}",
-                'service_booking_refund',
-                $booking->id,
-                [
-                    'booking_id' => $booking->id,
-                    'wallet_transaction_id' => $booking->metadata['wallet_transaction_id'] ?? null,
-                    'original_payment_method' => $booking->payment_method,
-                    'cancellation_fee_deducted' => $deducted,
-                ],
-                'refund',
-                true // ล็อก PIN ชั่วคราวรับเงินคืนได้ (ตรวจ canReceiveRefund แล้ว)
-            );
+            $meta = [
+                'booking_id' => $booking->id,
+                'wallet_transaction_id' => $booking->metadata['wallet_transaction_id'] ?? null,
+                'original_payment_method' => $booking->payment_method,
+                'cancellation_fee_deducted' => $deducted,
+            ];
+            $hold = $deducted > 0 ? null : $this->callFeeHold($booking);
+            if ($hold) {
+                $this->holds->release($hold, "คืนค่าธรรมเนียมเรียกบริการ #{$booking->booking_number}", 'service_booking_refund', $meta);
+            } else {
+                $this->walletService->deposit(
+                    $wallet,
+                    $amount,
+                    "คืนเงินการจอง #{$booking->booking_number}",
+                    'service_booking_refund',
+                    $booking->id,
+                    $meta,
+                    'refund',
+                    true // ล็อก PIN ชั่วคราวรับเงินคืนได้ (ตรวจ canReceiveRefund แล้ว)
+                );
+            }
         }
 
         $booking->refund();

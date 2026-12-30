@@ -330,8 +330,12 @@
                         <div class="grid grid-cols-2 gap-4">
                             <div>
                                 <label class="tr-label">ยอดคืนเงิน (฿)</label>
-                                <p class="text-xs text-tr-muted mb-1">บันทึกยอดเท่านั้น ต้องคืนเงินแยกต่างหาก</p>
-                                <input class="tr-input" type="number" name="refund_amount" step="0.01" min="0" value="{{ old('refund_amount', 0) }}"
+                                @if($jobPayment?->isOpen())
+                                    <p class="text-xs text-tr-muted mb-1">ค่างานพักอยู่ ฿{{ number_format((float) $jobPayment->amount, 2) }} ระบบคืนลูกค้าตามยอดนี้ทันที ที่เหลือหัก GP แล้วจ่ายคนรับงาน</p>
+                                @else
+                                    <p class="text-xs text-tr-muted mb-1">บันทึกยอดเท่านั้น ต้องคืนเงินแยกต่างหาก</p>
+                                @endif
+                                <input class="tr-input" type="number" name="refund_amount" step="0.01" min="0" @if($jobPayment?->isOpen()) max="{{ (float) $jobPayment->amount }}" @endif value="{{ old('refund_amount', 0) }}"
                                       >
                             </div>
                             <div x-show="resolution === 'favor_reporter'">

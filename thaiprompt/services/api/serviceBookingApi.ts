@@ -321,6 +321,18 @@ export const proposeBookingAgreement = (bookingId: number, input: AgreementInput
 export const respondBookingAgreement = (bookingId: number, accept: boolean, proposedAt: string | null): Promise<ApiResult<unknown>> =>
   apiPost<unknown>(`/bookings/${bookingId}/agreement/respond`, { accept, proposed_at: proposedAt }, { fallbackMessage: 'ตอบไม่สำเร็จ ลองใหม่นะ' });
 
+/** POST /bookings/{id}/payment — จ่ายค่างานผ่านแพลตฟอร์ม (amount = ราคาที่ลูกค้าเห็น) */
+export const payBookingJob = (bookingId: number, amount: number): Promise<ApiResult<unknown>> =>
+  apiPost<unknown>(`/bookings/${bookingId}/payment`, { amount }, { fallbackMessage: 'จ่ายไม่สำเร็จ ลองใหม่นะ' });
+
+/** POST /bookings/{id}/payment/confirm — ยืนยันว่างานเรียบร้อย จ่ายคนรับงาน */
+export const confirmBookingJob = (bookingId: number): Promise<ApiResult<unknown>> =>
+  apiPost<unknown>(`/bookings/${bookingId}/payment/confirm`, {}, { fallbackMessage: 'ยืนยันไม่สำเร็จ ลองใหม่นะ' });
+
+/** POST /bookings/{id}/payment/report — แจ้งปัญหา เงินพักต่อจนทีมงานตัดสิน */
+export const reportBookingJob = (bookingId: number, type: string, description: string): Promise<ApiResult<unknown>> =>
+  apiPost<unknown>(`/bookings/${bookingId}/payment/report`, { type, description }, { fallbackMessage: 'ส่งไม่สำเร็จ ลองใหม่นะ' });
+
 /** GET /bookings?status=&page= */
 export const getMyBookings = async (
   params: { status?: string; page?: number } = {}

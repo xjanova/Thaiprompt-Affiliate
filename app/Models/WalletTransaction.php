@@ -51,6 +51,7 @@ class WalletTransaction extends Model
         'fresh_market_refund' => 'fresh_market_payment',
         'brand_errand_refund' => 'brand_errand_payment',
         'service_booking_refund' => 'service_booking',
+        'service_job_refund' => 'service_job_payment',
         'eve_product_refund' => 'eve_product_fee',
     ];
 
@@ -212,6 +213,12 @@ class WalletTransaction extends Model
             });
     }
 
+    /** สถานะของเงินที่ล็อกไว้ (null = รายการทั่วไป) — ดู WalletHoldService */
+    public function holdState(): ?string
+    {
+        return is_array($this->metadata) && is_string($this->metadata['hold'] ?? null) ? $this->metadata['hold'] : null;
+    }
+
     /**
      * Get transaction type icon
      */
@@ -240,6 +247,19 @@ class WalletTransaction extends Model
         if ($label = self::PURCHASE_LABELS[$this->reference_type] ?? null) {
             return $label;
         }
+        if ($this->holdState() !== null) {
+            return match (true) {
+                $this->holdState() !== WalletHold::CAPTURED => 'ล็อกเงินไว้',
+                $this->reference_type === 'service_job_payment' => 'จ่ายค่างาน',
+                default => 'ค่าธรรมเนียม',
+            };
+        }
+        if (! empty($this->metadata['hold_release'])) {
+            return 'ปลดล็อกเงิน';
+        }
+        if ($this->reference_type === 'service_job_income') {
+            return 'ค่างาน';
+        }
 
         return match ($this->type) {
             'deposit' => 'ฝากเงิน',
@@ -260,6 +280,10 @@ class WalletTransaction extends Model
      */
     public function getStatusColorAttribute(): string
     {
+        if ($this->holdState() === WalletHold::HELD) {
+            return 'yellow';
+        }
+
         return match ($this->status) {
             'completed' => 'green',
             'processing' => 'yellow',
@@ -275,6 +299,14 @@ class WalletTransaction extends Model
      */
     public function getStatusLabelAttribute(): string
     {
+        if ($this->status === 'completed' && $this->holdState() !== null) {
+            return match ($this->holdState()) {
+                WalletHold::HELD => 'ล็อกไว้',
+                WalletHold::RELEASED => 'คืนแล้ว',
+                default => 'จ่ายแล้ว',
+            };
+        }
+
         return match ($this->status) {
             'completed' => 'สำเร็จ',
             'processing' => 'กำลังดำเนินการ',

@@ -53,6 +53,10 @@
     </section>
 @endif
 
+@if($job['payment'])
+    @include('user.bookings._payment', ['bk' => $bk, 'job' => $job, 'pay' => $job['payment']])
+@endif
+
 <section class="nvm-card nvm-box" aria-labelledby="nvm-sn-job-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Request</small><h2 id="nvm-sn-job-h">สิ่งที่แจ้ง{{ $jobWho }}</h2></div></div>
     <dl class="nvm-sn-qa">

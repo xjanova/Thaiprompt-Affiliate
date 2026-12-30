@@ -331,6 +331,15 @@ class OrderChatService
         );
     }
 
+    /** ข้อความของระบบในแชตของงานบริการ (เช่น เรื่องค่างานที่พักไว้) — ห้องปิดแล้ว = ไม่ลง */
+    public function postBookingLine(\App\Models\ServiceBooking $booking, string $body): void
+    {
+        $context = $this->resolver->context(OrderConversation::TYPE_SERVICE, (int) $booking->id);
+        if ($context) {
+            $this->postLog($this->resolver->ensureConversation($context), OrderConversationMessage::TYPE_SYSTEM, null, 'system', $body);
+        }
+    }
+
     /**
      * ETag ของสถานะห้อง (ไม่มีอะไรเปลี่ยน = 304 ประหยัดเน็ต)
      */

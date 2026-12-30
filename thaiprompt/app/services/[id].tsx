@@ -120,7 +120,7 @@ export default function ServiceDetailScreen() {
         <Card3D variant="inset" padding={spacing.lg} style={styles.block}>
           <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>เรียกแล้วเป็นอย่างไร</Text>
           <Text style={[typography.bodySm, { color: colors.textMuted }]}>
-            บอกรายละเอียดงาน จ่ายค่าธรรมเนียมต่อบิล แล้วระบบหาคนใกล้คุณให้ ค่างานคุยและจ่ายกันเองหลังรับงาน ไม่มีคนรับงานคืนค่าธรรมเนียมเต็มจำนวน
+            บอกรายละเอียดงาน จ่ายค่าธรรมเนียมต่อบิล แล้วระบบหาคนใกล้คุณให้ ค่างานตกลงกันหลังรับงาน จ่ายกันเองหรือผ่านแพลตฟอร์มก็ได้ ไม่มีคนรับงานคืนค่าธรรมเนียมเต็มจำนวน
           </Text>
         </Card3D>
       </Screen>
