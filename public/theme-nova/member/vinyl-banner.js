@@ -24,10 +24,11 @@
     const FOOT = ['thaiprompt.online', 'LINE @471wvwud'];
     const RIDER_RATIO = 949 / 1511;
 
+    // ป้าย 1 ม.: build.py ตั้ง head ไว้ 56 แต่ภาพต้นแบบออกมา 42 (ย่อก่อนฟอนต์โหลดเสร็จ) ใช้ค่าที่เห็นจริง ไม่ให้ชนมือไรเดอร์
     const SIZES = [
-        { id: '100x50', label: '100 × 50 ซม.', hint: 'ไรเดอร์ · โลโก้ · QR', w: 1000, h: 500, dpi: 120, foot: 62, people: ['rider'], ph: 462, edge: 14, col: [34, 672], logo: 410, chip: 30, head: 56, qr: 104, row: true, cap: 42, kanok: 120 },
-        { id: '200x80', label: '200 × 80 ซม.', hint: 'แม่ค้า · โลโก้ · QR · ไรเดอร์', w: 2000, h: 800, dpi: 100, foot: 92, people: ['owner', 'rider'], ph: 752, edge: 18, col: [506, 1512], logo: 700, chip: 48, head: 88, qr: 168, row: true, cap: 68, kanok: 190 },
-        { id: '300x100', label: '300 × 100 ซม.', hint: 'แม่ค้า · โลโก้ · QR ใหญ่ · ไรเดอร์', w: 3000, h: 1000, dpi: 72, foot: 112, people: ['owner', 'rider'], ph: 942, edge: 30, col: [636, 1900], logo: 1180, chip: 82, head: 132, qr: 356, row: false, cap: 64, kanok: 250 },
+        { id: '100x50', label: '100 × 50 ซม.', hint: 'น้องพร้อม · โลโก้ · QR · ไรเดอร์', w: 1000, h: 500, dpi: 120, foot: 62, ph: 462, edge: 14, col: [296, 704], logo: 370, chip: 30, head: 42, qr: 100, row: true, cap: 39, kanok: 120 },
+        { id: '200x80', label: '200 × 80 ซม.', hint: 'น้องพร้อม · โลโก้ · QR · ไรเดอร์', w: 2000, h: 800, dpi: 100, foot: 92, ph: 752, edge: 18, col: [488, 1512], logo: 700, chip: 48, head: 88, qr: 168, row: true, cap: 68, kanok: 190 },
+        { id: '300x100', label: '300 × 100 ซม.', hint: 'น้องพร้อม · โลโก้ · QR ใหญ่ · ไรเดอร์', w: 3000, h: 1000, dpi: 72, foot: 112, ph: 942, edge: 30, col: [600, 1900], logo: 1180, chip: 82, head: 132, qr: 356, row: false, cap: 64, kanok: 250 },
     ];
 
     /* ── ของที่ต้องโหลดก่อนวาด ─────────────────────────────── */
@@ -74,12 +75,12 @@
     }
 
     async function loadAssets(urls, names) {
-        const [owner, rider, kanok, logo] = await Promise.all([
-            loadImage(urls.owner), loadImage(urls.rider), loadImage(urls.kanok), loadLogo(urls.logo),
+        const [nongprom, rider, kanok, logo] = await Promise.all([
+            loadImage(urls.nongprom), loadImage(urls.rider), loadImage(urls.kanok), loadLogo(urls.logo),
             loadFonts(names + SUFFIX + HEAD.join('') + CAPTION.join('') + FOOT.join('')),
         ]);
 
-        return { owner, rider, kanok, logo };
+        return { nongprom, rider, kanok, logo };
     }
 
     /* ── ตัวช่วยวาด (หน่วยมิลลิเมตร) ─────────────────────────── */
@@ -172,6 +173,36 @@
         ctx.scale(-1, 1);
         ctx.drawImage(img, 0, 0, w, h);
         ctx.restore();
+    }
+
+    /* ── คนบนป้าย ───────────────────────────────────────────── */
+
+    // วงแสงรีไล่จางจากกลางกรอบ (เท่ากับ radial-gradient closest-side ของต้นแบบ)
+    function glow(ctx, x, y, w, h) {
+        ctx.save();
+        ctx.translate(x + w / 2, y + h / 2);
+        ctx.scale(w / 2, h / 2);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, 'rgba(150, 176, 240, .42)');
+        g.addColorStop(0.62, 'rgba(233, 201, 120, .13)');
+        g.addColorStop(1, 'rgba(233, 201, 120, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(-1, -1, 2, 2);
+        ctx.restore();
+    }
+
+    // น้องพร้อมอยู่ซ้าย ยกขึ้นให้โคมพ้นแถบทอง (ปลายภาพยังซ่อนใต้แถบ) · ไรเดอร์อยู่ขวา
+    function people(ctx, s, assets) {
+        const lift = s.foot * 0.9;
+        const nh = Math.round(s.h - lift - s.h * 0.025);
+        const nw = nh * assets.nongprom.naturalWidth / assets.nongprom.naturalHeight;
+        const top = s.h - Math.round(lift) - nh;
+        // แสงนุ่มหลังน้องพร้อม: ผมและชุดสีเข้มจะได้ไม่กลืนกับพื้นกรมท่า
+        glow(ctx, s.edge - nw * 0.3, top, nw * 1.6, nh);
+        ctx.drawImage(assets.nongprom, s.edge, top, nw, nh);
+
+        const rw = s.ph * assets.rider.naturalWidth / assets.rider.naturalHeight;
+        ctx.drawImage(assets.rider, s.w - s.edge - rw, s.h - s.ph, rw, s.ph);
     }
 
     /* ── ของในคอลัมน์ — ทุกชิ้นบอกความสูง แล้ววาดตอนรู้ตำแหน่ง ───────── */
@@ -380,11 +411,7 @@
         ctx.imageSmoothingQuality = 'high';
         background(ctx, s);
         kanok(ctx, s, assets.kanok);
-        s.people.forEach((who) => {
-            const img = assets[who];
-            const w = s.ph * img.naturalWidth / img.naturalHeight;
-            ctx.drawImage(img, who === 'owner' ? s.edge : s.w - s.edge - w, s.h - s.ph, w, s.ph);
-        });
+        people(ctx, s, assets);
         const bounds = columns(ctx, s, data, assets, k, offset || 0);
         footer(ctx, s);
 

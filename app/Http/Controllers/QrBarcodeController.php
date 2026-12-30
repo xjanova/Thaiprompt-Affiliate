@@ -93,7 +93,7 @@ class QrBarcodeController extends Controller
             'vinyl' => [
                 'shops' => $shops,
                 'pick' => $pick,
-                'assets' => collect(['owner' => 'owner.webp', 'rider' => 'rider.webp', 'kanok' => 'kanok-gold.webp', 'logo' => 'logo-dark.svg'])
+                'assets' => collect(['nongprom' => 'nongprom.webp', 'rider' => 'rider.webp', 'kanok' => 'kanok-gold.webp', 'logo' => 'logo-dark.svg'])
                     ->map(fn (string $f) => asset('images/vinyl/'.$f).'?v='.filemtime(public_path('images/vinyl/'.$f)))->all(),
             ],
         ])->header('Cache-Control', 'no-store, private');
