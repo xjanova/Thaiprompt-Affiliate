@@ -26,7 +26,7 @@ html.tr-theme {
 .an-pill { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--an-border); border-radius: 999px; background: var(--an-surface); color: var(--an-ink); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .an-pill:hover { background: var(--an-sunken); }
 .an-pill[aria-current], .an-pill[aria-pressed="true"] { background: var(--an-primary); border-color: var(--an-primary); color: var(--an-on); }
-.an-range { font-size: 13.5px; color: var(--an-muted); }
+.an-range { flex-basis: 100%; font-size: 13.5px; color: var(--an-muted); }
 .an-range b { color: var(--an-ink); font-weight: 600; }
 .an-custom { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .an-custom label { display: grid; gap: 4px; font-size: 13px; color: var(--an-muted); }
