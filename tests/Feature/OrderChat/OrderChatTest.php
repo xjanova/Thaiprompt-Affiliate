@@ -620,12 +620,22 @@ class OrderChatTest extends TestCase
         // ทั้งสองทางใช้ได้ = ของเราก่อน แล้วตามด้วย Cloudflare
         Http::swap(new \Illuminate\Http\Client\Factory);
         Http::fake(['rtc.live.cloudflare.com/*' => Http::response(['iceServers' => [
-            ['urls' => ['turn:turn.cloudflare.com:3478?transport=udp'], 'username' => 'u-abc', 'credential' => 'c-xyz'],
+            ['urls' => ['stun:stun.cloudflare.com:3478']],
+            ['urls' => ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:3478?transport=tcp', 'turns:turn.cloudflare.com:443?transport=tcp'],
+                'username' => 'u-abc', 'credential' => 'c-xyz'],
         ]], 201)]);
         $servers = app(TurnCredentialService::class)->iceServersFor((int) $buyer->id)['ice_servers'];
         $this->assertStringStartsWith('turn:relay.example.com', $servers[0]['urls'][0]);
-        $this->assertSame('u-abc', $servers[1]['username']);
-        $this->assertCount(3, $servers);
+        $this->assertSame(['stun:stun.cloudflare.com:3478'], $servers[1]['urls']);
+        $this->assertSame('u-abc', $servers[2]['username']);
+        // ทาง UDP ของ Cloudflare มี IPv6 เบราว์เซอร์จะเลือกก่อนรีเลย์เรา จึงเสนอแค่ทาง TLS
+        $this->assertSame(['turns:turn.cloudflare.com:443?transport=tcp'], $servers[2]['urls']);
+        $this->assertCount(4, $servers);
+
+        // ปิดรีเลย์เรา = Cloudflare กลับมาครบทุกทาง (ค่าที่จำไว้ต้องไม่ถูกตัดติดไปด้วย)
+        config(['order_chat.calls.own_turn.secret' => null]);
+        $servers = app(TurnCredentialService::class)->iceServersFor((int) $buyer->id)['ice_servers'];
+        $this->assertCount(3, $servers[1]['urls']);
     }
 
     public function test_own_relay_is_skipped_when_half_configured_or_url_is_malformed(): void

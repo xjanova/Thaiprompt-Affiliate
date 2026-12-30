@@ -20,7 +20,9 @@ use Illuminate\Support\Facades\Log;
  *    จำ credential ต่อผู้ใช้ไว้ครึ่งหนึ่งของอายุ (ไม่ยิง Cloudflare ทุกสาย)
  * 3. STUN ทุกครั้ง (ฟรี — พอสำหรับเน็ตบ้าน/Wi-Fi ส่วนใหญ่)
  *
- * เบราว์เซอร์ลองทุกตัวพร้อมกันและให้ตัวที่มาก่อนมีลำดับสูงกว่า ตัวไหนล่มก็ข้ามไปเอง
+ * เบราว์เซอร์ลองทุกตัวพร้อมกัน ตัวไหนล่มก็ข้ามไปเอง ส่วนตัวไหนมาก่อนดูที่ชนิดของทาง (UDP > TCP > TLS) แล้ว IPv6 > IPv4
+ * แล้วจึงดูลำดับในรายการ — Cloudflare มี IPv6 รีเลย์เราไม่มี ลำดับอย่างเดียวจึงไม่พอ เมื่อมีรีเลย์เราแล้วจะเสนอ Cloudflare
+ * เฉพาะทาง TLS (ดู asBackup)
  * ไม่มี TURN เลย = โทรบนเน็ตมือถือบางค่ายอาจต่อไม่ติด
  */
 class TurnCredentialService
@@ -50,7 +52,9 @@ class TurnCredentialService
 
         $relays = array_merge(
             $this->ownRelayConfigured() ? [$this->ownRelayServer($userId, $ttl)] : [],
-            $this->cloudflareServers($userId, $ttl)
+            $this->ownRelayConfigured()
+                ? $this->asBackup($this->cloudflareServers($userId, $ttl))
+                : $this->cloudflareServers($userId, $ttl)
         );
 
         return ['ice_servers' => array_merge($relays, $stunServers), 'turn' => $relays !== []];
@@ -83,6 +87,24 @@ class TurnCredentialService
             (array) config('order_chat.calls.own_turn.urls', []),
             fn ($u) => is_string($u) && preg_match('/^turns?:[a-z0-9.\-]+(:\d{1,5})?(\?transport=(udp|tcp))?$/i', $u) === 1
         ));
+    }
+
+    /**
+     * ทำให้ TURN ในรายการเป็นแค่ทางสำรอง: เหลือเฉพาะทาง TLS ซึ่งเบราว์เซอร์จัดไว้ท้ายสุด
+     *
+     * ถ้าแจกทาง UDP ด้วย ผู้ใช้ที่มี IPv6 จะไปใช้ Cloudflare ทั้งที่รีเลย์เราพร้อม (วัดจริง 2026-12-30)
+     * TLS พอร์ต 443 ยังผ่านเครือข่ายที่ปิดพอร์ตอื่นได้ด้วย · ไม่มีทาง TLS เลย = คงเดิม ดีกว่าไม่มีทางสำรอง
+     *
+     * @param  array<int, array<string, mixed>>  $servers
+     * @return array<int, array<string, mixed>>
+     */
+    protected function asBackup(array $servers): array
+    {
+        return array_map(function (array $server) {
+            $tls = array_values(array_filter($server['urls'], fn ($u) => str_starts_with($u, 'turns:')));
+
+            return $tls === [] ? $server : array_merge($server, ['urls' => $tls]);
+        }, $servers);
     }
 
     /**
