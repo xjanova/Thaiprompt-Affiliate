@@ -4,6 +4,7 @@ namespace App\Services\Classroom;
 
 use App\Models\Setting;
 use App\Models\Wallet;
+use App\Services\Escrow\EscrowService;
 use App\Services\IncomePlanRates;
 use App\Services\Marketplace\MarketTimeouts;
 use App\Services\ProductSafety\ProductContentGuard;
@@ -88,9 +89,8 @@ class ClassroomLiveText
                 [
                     'gift.share' => $this->pct($all['gifts']['gift']),
                     'tip.share' => $this->pct($all['gifts']['tip']),
-                    'service.fee' => $this->num($all['service']['call_fee']).' บาท',
-                    'service.share' => '100%', // บทที่แอดมินเคยแก้เองยังใช้ชื่อนี้ได้: ค่างานจ่ายตรงถึงผู้ให้บริการเต็มจำนวน
                 ],
+                $this->service($all['service']),
                 $this->withdraw($all['withdraw']),
                 $this->shopRules($all['withdraw']),
             );
@@ -137,6 +137,25 @@ class ClassroomLiveText
             'shop.vat' => $this->pct($shop['buyer_vat']),
             'shop.packages' => "| แพ็กเกจ | ค่าแพ็กเกจต่อเดือน | ค่า GP หลังเดือนฟรี |\n| --- | --- | --- |\n".implode("\n", $rows),
             'shop.compare' => $this->shopCompare($this->num($shop['free_months']), $this->pct($shop['fresh_rate']), $this->pct($low), $this->pct($high)),
+        ];
+    }
+
+    /**
+     * เรียกช่าง/งานบริการ: ค่าเรียก และค่างานที่จ่ายผ่านแพลตฟอร์ม
+     *
+     * @param  array<string, mixed>  $service
+     * @return array<string, string>
+     */
+    private function service(array $service): array
+    {
+        $share = EscrowService::split(1000, (float) $service['job_gp']);
+
+        return [
+            'service.fee' => $this->num($service['call_fee']).' บาท',
+            'service.share' => '100%', // บทที่แอดมินเคยแก้เองยังใช้ชื่อนี้ได้: ค่างานจ่ายตรงถึงผู้ให้บริการเต็มจำนวน
+            'service.gp' => $this->pct($service['job_gp']),
+            'service.release' => $this->num($service['release_hours']).' ชั่วโมง',
+            'service.example' => 'ค่างาน 1,000 บาท หักค่า GP '.$this->num($share['gp']).' บาท คุณได้ '.$this->num($share['payee']).' บาท เข้ากระเป๋า',
         ];
     }
 
