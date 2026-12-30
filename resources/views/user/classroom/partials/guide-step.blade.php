@@ -1,9 +1,10 @@
 {{--
     ภาพหน้าจอจริง 1 ภาพ + คำอธิบายตามหมายเลข (ใช้ในหน้าคู่มือและท้ายบทเรียน)
     ตัวแปร: step (ClassroomGuideCatalog — chapters[].steps[]) · label คำนำหน้าเลข (ค่าเริ่มต้น "ขั้นที่")
+    ภาพแนวนอน (จอคอมพิวเตอร์) = ภาพเต็มความกว้างด้านบน คำอธิบายอยู่ด้านล่าง
     ต้องโหลด theme-nova/member/classroom-guide.css ในหน้าแม่
 --}}
-<article class="nvm-card nvm-cg-step" id="cg-step-{{ $step['id'] }}" x-data="{ active: null }" aria-labelledby="cg-step-{{ $step['id'] }}-h">
+<article class="nvm-card nvm-cg-step {{ $step['image_width'] > $step['image_height'] ? 'nvm-cg-step--wide' : '' }}" id="cg-step-{{ $step['id'] }}" x-data="{ active: null }" aria-labelledby="cg-step-{{ $step['id'] }}-h">
     @if($step['image_url'])
         <figure class="nvm-cg-shot">
             <a href="{{ $step['image_url'] }}" target="_blank" rel="noopener" class="nvm-cg-shot__frame" aria-label="ดูภาพหน้าจอขนาดเต็ม: {{ $step['title'] }}">

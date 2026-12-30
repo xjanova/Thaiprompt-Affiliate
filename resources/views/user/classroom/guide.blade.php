@@ -3,7 +3,7 @@
     Controller: User\ClassroomController@guide
     ตัวแปร: guide (ClassroomGuideCatalog::find — บท → ขั้นตอน → ภาพหน้าจอ + จุดชี้ marks[].box เป็น % ของภาพ), pageTitle
 
-    - ภาพ = หน้าจอจริงบนมือถือ ถ่ายด้วย scripts/classroom-guides/capture.cjs · หมายเลขบนภาพตรงกับรายการคำอธิบายข้างภาพ
+    - ภาพ = หน้าจอจริง (มือถือ หรือจอคอมพิวเตอร์) ถ่ายด้วย scripts/classroom-guides/capture*.cjs · หมายเลขบนภาพตรงกับรายการคำอธิบายข้างภาพ
     - ชี้/แตะรายการคำอธิบาย → กรอบบนภาพกะพริบ (Alpine: active ต่อขั้น)
     - "อ่านบทนี้จบแล้ว" เก็บในเครื่อง (localStorage) — คู่มืออ่านทบทวนได้ตลอด ไม่ผูกกับการสอบ
 --}}
