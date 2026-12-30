@@ -62,7 +62,8 @@ export interface OrderCall {
   status: OrderCallStatus;
   status_text: string;
   is_caller: boolean;
-  order: { type: OrderChatType; id: number; number: string };
+  /** type 'inquiry' = ลูกค้าโทรสอบถามร้าน (ยังไม่มีออเดอร์ · number = ชื่อร้าน) */
+  order: { type: OrderChatType | 'inquiry'; id: number; number: string };
   peer: { user_id: number; role: string; role_label: string; name: string };
   offer_sdp: string | null;
   answer_sdp: string | null;
@@ -224,6 +225,10 @@ export const startOrderCall = (
 export const getOrderCall = (callId: number, candidateAfter: number): Promise<ApiResult<OrderCall>> =>
   apiGet<OrderCall>(`/order-chat/calls/${callId}`, { candidate_after: candidateAfter });
 
+/** เซิร์ฟเวอร์เชื่อมสายสำหรับคนที่อยู่ในสายนี้ (ฝั่งรับสาย) */
+export const getCallIceServers = (callId: number): Promise<ApiResult<IceServers>> =>
+  apiGet<IceServers>(`/order-chat/calls/${callId}/ice-servers`);
+
 export const getIncomingOrderCall = (): Promise<ApiResult<OrderCall | null>> =>
   apiGet<OrderCall | null>('/order-chat/calls/incoming');
 
@@ -242,3 +247,51 @@ export const sendOrderCallCandidates = (
   callId: number,
   candidates: OrderCallCandidate['candidate'][]
 ): Promise<ApiResult<{ added: number }>> => apiPost(`/order-chat/calls/${callId}/candidates`, { candidates });
+
+// =====================================================
+// 📞 โทรสอบถามร้าน (ยังไม่มีออเดอร์ · โทรได้ตอนร้านเปิด — ShopCallController)
+// =====================================================
+
+export type ShopCallType = 'fresh-market' | 'store';
+
+export const isShopCallType = (value: unknown): value is ShopCallType => value === 'fresh-market' || value === 'store';
+
+export interface ShopCallStatus {
+  /** false = ร้านนี้/ระบบไม่มีการโทรสอบถาม → ไม่ต้องแสดงปุ่ม */
+  available: boolean;
+  can_call: boolean;
+  code: string | null;
+  /** เหตุผลที่โทรไม่ได้ตอนนี้ (ร้านปิด + เวลาเปิดรอบหน้า / ยังไม่มีเครื่องรับสาย) */
+  reason: string | null;
+  shop: { type: ShopCallType; id: number; name: string } | null;
+}
+
+export interface ShopCallLog {
+  id: number;
+  caller_name: string;
+  shop_name: string;
+  status: OrderCallStatus;
+  status_text: string;
+  missed: boolean;
+  blocked: boolean;
+  called_at: string | null;
+}
+
+const shopCallBase = (type: ShopCallType, shopId: number): string => `/order-chat/shop-calls/${type}/${shopId}`;
+
+export const getShopCallStatus = (type: ShopCallType, shopId: number): Promise<ApiResult<ShopCallStatus>> =>
+  apiGet<ShopCallStatus>(shopCallBase(type, shopId));
+
+export const getShopCallIceServers = (type: ShopCallType, shopId: number): Promise<ApiResult<IceServers>> =>
+  apiGet<IceServers>(`${shopCallBase(type, shopId)}/ice-servers`);
+
+export const startShopCall = (type: ShopCallType, shopId: number, offerSdp: string): Promise<ApiResult<OrderCall>> =>
+  apiPost<OrderCall>(`${shopCallBase(type, shopId)}/calls`, { offer_sdp: offerSdp }, {
+    fallbackMessage: 'โทรไม่สำเร็จ ลองใหม่อีกครั้งนะ',
+  });
+
+export const getRecentShopCalls = (): Promise<ApiResult<{ calls: ShopCallLog[] }>> =>
+  apiGet<{ calls: ShopCallLog[] }>('/order-chat/shop-calls/recent');
+
+export const blockShopCaller = (callId: number): Promise<ApiResult<null>> =>
+  apiPost<null>(`/order-chat/shop-calls/calls/${callId}/block`, undefined, { fallbackMessage: 'บล็อกไม่สำเร็จ ลองใหม่อีกครั้งนะ' });

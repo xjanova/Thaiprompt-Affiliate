@@ -254,7 +254,7 @@ final class NongPromptVoice
     }
 
     /** รุ่นที่อ่านไม่ออก (ว่าง / dev build) = ถือว่าไม่รองรับ เพราะส่งไปช่องที่ไม่มี = ไม่เห็นแจ้งเตือนเลย */
-    private static function versionAtLeast(?string $appVersion, string $minimum): bool
+    public static function versionAtLeast(?string $appVersion, string $minimum): bool
     {
         $version = trim((string) $appVersion);
         if ($version === '' || ! preg_match('/^\d+(\.\d+){0,3}$/', $version)) {

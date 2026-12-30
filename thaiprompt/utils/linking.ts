@@ -89,6 +89,8 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/order',
   // 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (/order-chat/{shop|fresh-market}/{id})
   '/order-chat',
+  // 📞 โทรสอบถามร้าน + รับสายจากลูกค้า (/shop-call/{fresh-market|store}/{id} · /shop-call/incoming)
+  '/shop-call',
   '/wallet',
   '/wallet-topup',
   '/wallet-withdraw',

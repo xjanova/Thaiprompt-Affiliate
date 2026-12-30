@@ -7,12 +7,14 @@
  *   /order-chat/call-engine          หน้าเครื่องโทร (ไม่มีข้อมูล · แอปเปิดใน WebView แล้วคุมผ่าน postMessage)
  *   /order-chat/media/{message}      เปิดรูป/เสียงที่เก็บในเครื่อง (ลิงก์ลงชื่อ อายุสั้น — ไม่ต้องล็อกอิน)
  *   /order-chat/{type}/{order}/open  ลิงก์จากการแจ้งเตือน → เด้งไปหน้าออเดอร์ตามบทบาท แล้วเปิดแชท
+ *   /order-chat/shop-calls/*         ลูกค้าโทรสอบถามร้านตอนร้านเปิด (2026-12-30)
  *   /order-chat/*                    JSON เดียวกับแอป (session + CSRF)
  *   /admin/order-chat/*              ตั้งค่า + ดูห้องแชทของออเดอร์ (แอดมิน)
  */
 
 use App\Http\Controllers\Admin\OrderChatAdminController;
 use App\Http\Controllers\OrderChat\OrderChatPageController;
+use App\Http\Controllers\OrderChat\ShopCallController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('order-chat')->name('order-chat.')->group(function () {
@@ -27,6 +29,11 @@ Route::prefix('order-chat')->name('order-chat.')->group(function () {
         Route::get('/{type}/{order}/open', [OrderChatPageController::class, 'open'])
             ->where(['type' => 'shop|fresh-market|service', 'order' => '[0-9]+'])
             ->name('open');
+
+        // ปุ่ม "โทรหาร้าน" ของคนที่ยังไม่ล็อกอิน → ล็อกอินแล้วกลับไปหน้าร้านเดิม
+        Route::get('/shop-calls/{shopType}/{shop}/continue', [ShopCallController::class, 'continueToShop'])
+            ->where(['shopType' => 'fresh-market|store', 'shop' => '[0-9]+'])
+            ->name('shop-calls.continue');
 
         require __DIR__.'/order_chat_endpoints.php';
     });

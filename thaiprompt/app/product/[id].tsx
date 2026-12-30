@@ -71,6 +71,7 @@ import {
   formatBaht,
   resultHaptic,
 } from '@/components/ui';
+import { ShopCallButton } from '@/components/order-chat/ShopCallButton';
 import { ReportContentButton } from '@/components/moderation/ReportContentButton';
 import { useTheme, spacing, typography } from '@/theme';
 import { EveDockButton, TourTarget } from '@/components/eve/tour/EveTour';
@@ -678,6 +679,7 @@ export default function ProductDetailScreen() {
                 </View>
               </View>
             </Card3D>
+            <ShopCallButton type="store" shopId={product.store.id} style={styles.callBtn} />
             </TourTarget>
           )}
 
@@ -931,6 +933,7 @@ const styles = StyleSheet.create({
   block: {
     marginTop: spacing.md,
   },
+  callBtn: { marginTop: spacing.sm },
   storeRow: {
     flexDirection: 'row',
     alignItems: 'center',

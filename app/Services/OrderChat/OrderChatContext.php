@@ -36,15 +36,29 @@ final class OrderChatContext
         return $this->orderType === OrderConversation::TYPE_SERVICE;
     }
 
+    /** สายสอบถามร้านที่ยังไม่มีออเดอร์ (โทรอย่างเดียว ไม่มีห้องแชท) */
+    public function isInquiry(): bool
+    {
+        return $this->orderType === OrderConversation::TYPE_INQUIRY;
+    }
+
     /** คำเรียกธุรกรรมในข้อความถึงผู้ใช้ */
     public function noun(): string
     {
-        return $this->isService() ? 'งาน' : 'ออเดอร์';
+        return match (true) {
+            $this->isInquiry() => 'สายสอบถาม',
+            $this->isService() => 'งาน',
+            default => 'ออเดอร์',
+        };
     }
 
     /** ป้ายบทบาท — งานเรียกบริการใช้คำของอาชีพ (ลูกค้า ↔ หมอนวด / ครู / ช่างแอร์) */
     public function roleLabel(?string $role): string
     {
+        if ($this->isInquiry()) {
+            return $role === PartyCatalog::ROLE_STORE ? 'ร้าน' : 'ลูกค้า';
+        }
+
         if ($this->order instanceof ServiceBooking) {
             if ($role === PartyCatalog::ROLE_BUYER) {
                 return 'ลูกค้า';
@@ -69,10 +83,18 @@ final class OrderChatContext
     }
 
     /**
-     * เลขออเดอร์สำหรับแสดง
+     * เลขออเดอร์สำหรับแสดง (สายสอบถาม = ชื่อร้าน)
      */
     public function orderNumber(): string
     {
+        if ($this->isInquiry()) {
+            foreach ($this->participants as $party) {
+                if ($party['role'] === PartyCatalog::ROLE_STORE) {
+                    return $party['name'];
+                }
+            }
+        }
+
         $number = $this->order->getAttribute($this->isService() ? 'booking_number' : 'order_number');
 
         return (string) ($number ?: '#'.$this->orderId());
@@ -106,6 +128,10 @@ final class OrderChatContext
      */
     public function writable(): bool
     {
+        if ($this->isInquiry()) {
+            return false; // โทรอย่างเดียว ไม่มีห้องแชท
+        }
+
         $closesAt = $this->closesAt();
 
         return $closesAt === null || $closesAt->isFuture();
@@ -116,6 +142,9 @@ final class OrderChatContext
      *
      * เจ้าของ (2026-12-21): "โทรหากันได้เฉพาะตอนออเดอร์เปิดอยู่เท่านั้น โทรนอกออเดอร์ไม่ได้"
      * ส่งถึง/เสร็จ/ยกเลิก/คืนเงิน/ส่งไม่สำเร็จ = โทรไม่ได้ทันที (แชทยังพิมพ์ต่อได้ตาม read_only_after_hours)
+     *
+     * สายสอบถามร้าน (2026-12-30) เป็นช่องทางแยก: ตรวจเวลาเปิดร้านตอนเริ่มโทรที่ ShopInquiryCallService
+     * สายที่คุยอยู่แล้วคุยต่อจนจบได้แม้ร้านถึงเวลาปิด
      */
     public function callable(): bool
     {

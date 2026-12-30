@@ -91,7 +91,11 @@ class OrderCallService
             OrderConversation::query()->whereKey($context->conversation->id)->lockForUpdate()->first();
 
             if (OrderCall::query()->where('conversation_id', $context->conversation->id)->whereIn('status', OrderCall::ACTIVE_STATUSES)->exists()) {
-                throw OrderChatException::make(OrderChatException::CALL_BUSY, 'มีสายของ'.$context->noun().'นี้กำลังคุยอยู่', 409);
+                throw OrderChatException::make(
+                    OrderChatException::CALL_BUSY,
+                    $context->isInquiry() ? 'สายก่อนหน้ากับร้านนี้ยังไม่จบ รอสักครู่แล้วลองใหม่นะ' : 'มีสายของ'.$context->noun().'นี้กำลังคุยอยู่',
+                    409
+                );
             }
 
             $busy = OrderCall::query()
@@ -158,15 +162,19 @@ class OrderCallService
     }
 
     /**
-     * สายที่กำลังเรียกเข้าหาผู้ใช้คนนี้ (หน้าแชทใช้โชว์จอรับสาย)
+     * สายที่กำลังเรียกเข้าหาผู้ใช้คนนี้
+     *
+     * $inquiry = false: สายของออเดอร์ (หน้าแชทออเดอร์ใช้โชว์จอรับสาย) · true: สายสอบถามร้าน (หน้าเว็บร้าน/จอรับสายของแอป)
+     * แยกกัน เพราะสองจอเปิดอยู่หน้าเดียวกันได้ — ไม่ให้สายเดียวขึ้นสองจอ
      */
-    public function incomingFor(User $user): ?OrderCall
+    public function incomingFor(User $user, bool $inquiry = false): ?OrderCall
     {
         $this->expireStaleFor([(int) $user->id]);
 
         return OrderCall::query()
             ->where('callee_user_id', $user->id)
             ->where('status', OrderCall::STATUS_RINGING)
+            ->whereHas('conversation', fn ($q) => $q->where('order_type', $inquiry ? '=' : '!=', OrderConversation::TYPE_INQUIRY))
             ->latest('id')
             ->first();
     }
@@ -212,12 +220,20 @@ class OrderCallService
 
         $answerSdp = $this->cleanSdp($answerSdp);
 
-        return $this->transition($call, $context, OrderCall::STATUS_ACCEPTED, null, (int) $user->id, [
+        $accepted = $this->transition($call, $context, OrderCall::STATUS_ACCEPTED, null, (int) $user->id, [
             'answer_sdp' => $answerSdp,
             'accepted_at' => now(),
             'callee_seen_at' => now(),
             'caller_seen_at' => now(),
         ]);
+
+        // ผู้รับเปิดไว้หลายเครื่อง (แอป + เว็บ) กดรับพร้อมกัน: เครื่องแรกได้สาย เครื่องอื่นต้องรู้ว่าไม่ได้คุย
+        // SDP ของแต่ละเครื่องไม่ซ้ำกัน — เครื่องเดิมส่งซ้ำ (เน็ตสะดุด/กดสองที) จึงยังผ่าน
+        if ($accepted->status === OrderCall::STATUS_ACCEPTED && $accepted->answer_sdp !== $answerSdp) {
+            throw OrderChatException::make(OrderChatException::CALL_TAKEN, 'รับสายจากอีกเครื่องไปแล้ว', 409);
+        }
+
+        return $accepted;
     }
 
     /**
@@ -311,7 +327,10 @@ class OrderCallService
         $isCaller = $call->caller_user_id === $viewerId;
         $otherId = $call->otherPartyOf($viewerId);
 
-        $candidates = $call->isActive()
+        // เครื่องที่ยังดังอยู่ยังไม่ได้เปิดสาย จึงยังไม่มีที่เก็บ candidate ของผู้โทร — ถ้าส่งไปตอนนี้หน้าเว็บ/แอปจะข้ามทิ้ง
+        // แล้วขอเฉพาะตัวใหม่ (candidate_after) ทำให้คนละเครือข่ายต่อกันไม่ติด → ส่งทั้งหมดให้หลังรับสายแล้ว
+        $ready = $isCaller || $call->status !== OrderCall::STATUS_RINGING;
+        $candidates = $ready && $call->isActive()
             ? OrderCallCandidate::query()
                 ->where('call_id', $call->id)
                 ->where('from_user_id', $otherId)
@@ -409,17 +428,19 @@ class OrderCallService
      */
     private function transition(OrderCall $call, OrderChatContext $context, string $to, ?string $reason, ?int $byUserId, array $extra = []): OrderCall
     {
-        [$updated, $changed] = DB::transaction(function () use ($call, $to, $reason, $byUserId, $extra) {
+        [$updated, $changed, $wasRinging] = DB::transaction(function () use ($call, $to, $reason, $byUserId, $extra) {
             /** @var OrderCall $locked */
             $locked = OrderCall::query()->whereKey($call->id)->lockForUpdate()->firstOrFail();
 
+            $wasRinging = $locked->status === OrderCall::STATUS_RINGING;
+
             if ($locked->status === $to) {
-                return [$locked, false];
+                return [$locked, false, $wasRinging];
             }
 
             if (! OrderCall::canTransition($locked->status, $to)) {
                 if (! $locked->isActive()) {
-                    return [$locked, false]; // จบไปแล้วจากอีกเส้นทาง — ไม่ใช่ข้อผิดพลาดของผู้ใช้
+                    return [$locked, false, $wasRinging]; // จบไปแล้วจากอีกเส้นทาง — ไม่ใช่ข้อผิดพลาดของผู้ใช้
                 }
 
                 throw OrderChatException::make(OrderChatException::CALL_INVALID_STATE, 'สายนี้อยู่ในสถานะที่ทำรายการนี้ไม่ได้', 409);
@@ -445,7 +466,7 @@ class OrderCallService
 
             $locked->forceFill($fill)->save();
 
-            return [$locked, true];
+            return [$locked, true, $wasRinging];
         });
 
         if ($changed) {
@@ -453,9 +474,16 @@ class OrderCallService
 
             if (! $updated->isActive()) {
                 $this->logCall($updated, $context);
-                if ($updated->status === OrderCall::STATUS_MISSED) {
-                    $this->notifier->callMissed($context, $updated);
-                }
+            }
+
+            // สายสอบถาม: ลูกค้าวางก่อนร้านรับ = สายที่ไม่ได้รับ (ไม่มีห้องแชทให้ร้านย้อนดูแบบสายออเดอร์)
+            $unanswered = $updated->status === OrderCall::STATUS_MISSED
+                || ($context->isInquiry() && $updated->status === OrderCall::STATUS_CANCELLED);
+
+            if ($unanswered) {
+                $this->notifier->callMissed($context, $updated);
+            } elseif ($wasRinging && $context->isInquiry()) {
+                $this->notifier->callSettled($context, $updated);
             }
         }
 
@@ -467,7 +495,8 @@ class OrderCallService
      */
     private function logCall(OrderCall $call, OrderChatContext $context): void
     {
-        if ($call->log_message_id || ! $context->conversation) {
+        // สายสอบถามร้านไม่มีห้องแชทให้อ่าน — ร้านดูจากหน้ารายการสาย (ShopInquiryCallService::recentFor)
+        if ($call->log_message_id || ! $context->conversation || $context->isInquiry()) {
             return;
         }
 

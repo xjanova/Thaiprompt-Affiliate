@@ -5,6 +5,7 @@ namespace App\Services\OrderChat;
 use App\Jobs\SendOrderCallPush;
 use App\Models\OrderCall;
 use App\Models\OrderConversationMessage;
+use App\Models\ShopInquiry;
 use App\Models\User;
 use App\Services\Moderation\PartyBlockService;
 use App\Services\Moderation\PartyCatalog;
@@ -104,18 +105,50 @@ class OrderChatNotifier
                 (int) $call->id,
                 (int) $call->callee_user_id,
                 "📞 {$roleLabel} {$callerName} กำลังโทรหาคุณ",
-                $context->noun().' '.$context->orderNumber().' · แตะเพื่อรับสาย (โทรฟรีผ่านแอป)',
+                $context->isInquiry()
+                    ? 'โทรสอบถาม '.$context->orderNumber().' · แตะเพื่อรับสาย (โทรฟรีผ่านแอป)'
+                    : $context->noun().' '.$context->orderNumber().' · แตะเพื่อรับสาย (โทรฟรีผ่านแอป)',
                 $data,
+                $context->isInquiry(),
             );
 
-            // ส่งหลังตอบกลับผู้โทรแล้ว — ไม่รอคิว (สายเข้าต้องถึงเร็ว)
-            if (app()->runningInConsole()) {
-                dispatch_sync($job);
-            } else {
-                dispatch($job)->afterResponse();
-            }
+            $this->sendCallPush($job);
         } catch (\Throwable $e) {
             Log::warning('OrderChatNotifier: ring push failed', ['call_id' => $call->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * สายสอบถามที่รับหรือปฏิเสธไปแล้ว → เครื่องอื่นของร้านเลิกดัง (สายที่ไม่ได้รับใช้ callMissed ซึ่งแทนที่ให้เอง)
+     */
+    public function callSettled(OrderChatContext $context, OrderCall $call): void
+    {
+        try {
+            $answered = $call->status === OrderCall::STATUS_ACCEPTED;
+
+            $this->sendCallPush(new SendOrderCallPush(
+                (int) $call->id,
+                (int) $call->callee_user_id,
+                $answered ? '📞 รับสายแล้ว' : '📞 สายนี้จบแล้ว',
+                $context->orderNumber(),
+                $this->payload($context, self::TYPE_CALL, $call->callee_role) + ['event' => 'settled', 'call_id' => (int) $call->id],
+                true,
+                true,
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('OrderChatNotifier: settle push failed', ['call_id' => $call->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * ส่งหลังตอบกลับผู้ใช้แล้ว — ไม่รอคิว (เรื่องสายต้องถึงเร็ว)
+     */
+    private function sendCallPush(SendOrderCallPush $job): void
+    {
+        if (app()->runningInConsole()) {
+            dispatch_sync($job);
+        } else {
+            dispatch($job)->afterResponse();
         }
     }
 
@@ -131,15 +164,18 @@ class OrderChatNotifier
             }
 
             $callerName = $context->nameOf($call->caller_user_id) ?? 'ผู้ติดต่อ';
+            $inquiry = $context->isInquiry();
 
             $this->notifications->create(
                 $callee,
                 self::TYPE_MISSED_CALL,
                 '📞 โทรไม่ได้รับจาก '.$context->roleLabel($call->caller_role).' '.$callerName,
-                $context->noun().' '.$context->orderNumber().' · แตะเพื่อเปิดแชทแล้วโทรกลับ',
+                $inquiry
+                    ? 'โทรสอบถาม '.$context->orderNumber().' · แตะเพื่อดูรายการสาย'
+                    : $context->noun().' '.$context->orderNumber().' · แตะเพื่อเปิดแชทแล้วโทรกลับ',
                 $this->payload($context, self::TYPE_MISSED_CALL, $call->callee_role) + ['call_id' => (int) $call->id],
                 $this->webUrl($context),
-                'เปิดแชท',
+                $inquiry ? 'ดูรายการสาย' : 'เปิดแชท',
                 'normal',
             );
         } catch (\Throwable $e) {
@@ -201,7 +237,7 @@ class OrderChatNotifier
             'order_id' => $context->orderId(),
             'order_number' => $context->orderNumber(),
             'conversation_id' => (int) ($context->conversation?->id ?? 0),
-            'screen' => 'order-chat',
+            'screen' => $context->isInquiry() ? 'shop-calls' : 'order-chat',
             'channel' => 'messages',
         ];
     }
@@ -211,6 +247,11 @@ class OrderChatNotifier
      */
     private function webUrl(OrderChatContext $context): string
     {
+        // สายสอบถามไม่มีห้องแชท → หน้ารายการสายของร้านชนิดนั้น
+        if ($context->order instanceof ShopInquiry) {
+            return route($context->order->shop_type === ShopInquiry::SHOP_STORE ? 'seller.calls.index' : 'taladsod.seller.calls');
+        }
+
         return url('/order-chat/'.$context->orderType.'/'.$context->orderId().'/open');
     }
 

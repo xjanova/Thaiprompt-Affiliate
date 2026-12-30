@@ -110,6 +110,10 @@ export const stopOrderAlarmForData = (data: unknown): void => {
 export const handleIncomingNotification = async (notification: IncomingNotification): Promise<'handled' | 'dialog'> => {
   const plan = planForegroundNotification(notification, Platform.OS);
   if (plan.action === 'ignore') return 'handled';
+  if (plan.action === 'clear') {
+    await dismissAlerts(plan.identifiers);
+    return 'handled';
+  }
 
   const content = notification.request?.content;
   const ref = orderAlarmRefFrom(content?.data);

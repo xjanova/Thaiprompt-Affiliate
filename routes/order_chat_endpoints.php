@@ -7,15 +7,18 @@
  *
  * {type} = shop | fresh-market | service · throttle ทุกเส้นมี prefix ของตัวเอง
  * (ความถี่ส่งข้อความ/โทรจริงคุมใน OrderChatService — throttle ตรงนี้เป็นเพดานกันยิงรัว)
+ * สายสอบถามร้าน (ยังไม่มีออเดอร์) เริ่มที่ /shop-calls/{shopType}/{shop} แล้วใช้เส้น /calls/{call} ร่วมกัน
  * โพลห้อง 3 วิ + โพลสาย 1.5 วิ ⇒ เพดาน 120/นาที ต่อเส้น
  */
 
 use App\Http\Controllers\OrderChat\OrderChatController;
+use App\Http\Controllers\OrderChat\ShopCallController;
 use Illuminate\Support\Facades\Route;
 
 Route::controller(OrderChatController::class)->group(function () {
     // ---- สาย (ไม่ผูกกับ {type}) ----
     Route::get('/calls/incoming', 'incoming')->middleware('throttle:60,1,order-chat-incoming')->name('calls.incoming');
+    Route::get('/calls/{call}/ice-servers', 'callIceServers')->whereNumber('call')->middleware('throttle:20,1,order-chat-ice')->name('calls.ice-servers');
     Route::get('/calls/{call}', 'showCall')->whereNumber('call')->middleware('throttle:120,1,order-chat-call-poll')->name('calls.show');
     Route::post('/calls/{call}/accept', 'accept')->whereNumber('call')->middleware('throttle:20,1,order-chat-call-act')->name('calls.accept');
     Route::post('/calls/{call}/decline', 'decline')->whereNumber('call')->middleware('throttle:20,1,order-chat-call-act')->name('calls.decline');
@@ -36,5 +39,20 @@ Route::controller(OrderChatController::class)->group(function () {
             Route::post('/messages/{message}/report', 'report')->whereNumber('message')->middleware('throttle:10,1,order-chat-report')->name('messages.report');
             Route::get('/ice-servers', 'iceServers')->middleware('throttle:20,1,order-chat-ice')->name('ice-servers');
             Route::post('/calls', 'startCall')->middleware('throttle:10,1,order-chat-call-start')->name('calls.start');
+        });
+});
+
+// ---- 📞 ลูกค้าโทรสอบถามร้านตอนร้านเปิด (2026-12-30) ----
+Route::controller(ShopCallController::class)->prefix('shop-calls')->name('shop-calls.')->group(function () {
+    Route::get('/listen', 'listen')->middleware('throttle:60,1,shop-call-listen')->name('listen');
+    Route::get('/recent', 'recent')->middleware('throttle:30,1,shop-call-recent')->name('recent');
+    Route::post('/calls/{call}/block', 'block')->whereNumber('call')->middleware('throttle:20,1,shop-call-block')->name('block');
+
+    Route::prefix('{shopType}/{shop}')
+        ->where(['shopType' => 'fresh-market|store', 'shop' => '[0-9]+'])
+        ->group(function () {
+            Route::get('/', 'status')->middleware('throttle:60,1,shop-call-status')->name('status');
+            Route::get('/ice-servers', 'iceServers')->middleware('throttle:20,1,shop-call-ice')->name('ice-servers');
+            Route::post('/calls', 'start')->middleware('throttle:10,1,shop-call-start')->name('start');
         });
 });

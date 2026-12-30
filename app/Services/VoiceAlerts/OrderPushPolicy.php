@@ -4,10 +4,13 @@ namespace App\Services\VoiceAlerts;
 
 use App\Models\FreshMarketOrder;
 use App\Models\Order;
+use App\Models\OrderConversation;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Services\Marketplace\MarketTimeouts;
+use App\Services\OrderChat\OrderChatNotifier;
+use App\Services\OrderChat\ShopCallReach;
 use App\Support\NongPromptVoice;
 use Illuminate\Support\Facades\Log;
 
@@ -214,6 +217,11 @@ class OrderPushPolicy
      */
     private function tag(string $type, array $data, ?string $voice): ?string
     {
+        // สายสอบถามร้านที่ไม่ได้รับ → แทนที่แจ้งเตือนสายเข้าที่ยังดังอยู่บนเครื่อง
+        if ($type === OrderChatNotifier::TYPE_MISSED_CALL && ($data['order_type'] ?? null) === OrderConversation::TYPE_INQUIRY && ! empty($data['call_id'])) {
+            return ShopCallReach::pushTag((int) $data['call_id']);
+        }
+
         if ($voice === 'rider_new_job') {
             return isset($data['job_id']) ? 'rider-job-'.(int) $data['job_id'] : null;
         }

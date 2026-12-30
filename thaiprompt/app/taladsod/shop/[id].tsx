@@ -34,6 +34,7 @@ import {
   usePressGuard,
   type LiveMapMarker,
 } from '@/components/ui';
+import { ShopCallButton } from '@/components/order-chat/ShopCallButton';
 import {
   ShopAvatar,
   TaladsodCartButton,
@@ -390,6 +391,7 @@ export default function TaladsodShopScreen() {
                   </Text>
                 </Pressable>
               )}
+            {!shop.is_owner && <ShopCallButton type="fresh-market" shopId={shop.id} refreshKey={isOpen} style={styles.callBtn} />}
             {/* สถานะเปิด/ปิด + เวลา + ตำแหน่ง */}
             <View style={styles.statusLine}>
               <View style={[styles.statusDot, { backgroundColor: isOpen ? colors.success : colors.textFaint }]} />
@@ -548,6 +550,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  callBtn: { marginTop: spacing.md },
   followBtn: {
     flexDirection: 'row',
     alignItems: 'center',

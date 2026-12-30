@@ -32,37 +32,31 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Camera } from 'expo-camera';
 import { Text, TextInput } from '@/components/ui/Text';
-import { Button3D, EmptyState, Icon, Screen, resultHaptic, tapHaptic } from '@/components/ui';
+import { Button3D, EmptyState, Icon, Screen, tapHaptic } from '@/components/ui';
 import {
   OrderChatEngine,
   canUseCallEngine,
   type EngineEvent,
   type OrderChatEngineHandle,
 } from '@/components/order-chat/OrderChatEngine';
+import { CallPanel } from '@/components/order-chat/CallPanel';
+import { ensureMicrophone, useVoiceCall } from '@/components/order-chat/useVoiceCall';
 import { fileFromUri, newIdempotencyKey } from '@/services/api/client';
 import {
-  ACTIVE_CALL_STATUSES,
-  acceptOrderCall,
-  declineOrderCall,
   getOlderOrderChat,
   getOrderCall,
   getOrderCallIceServers,
   getOrderChatReportCategories,
   getOrderChatRoom,
-  hangupOrderCall,
   isOrderChatType,
   orderChatNoun,
   markOrderChatRead,
   pollOrderChat,
   reportOrderChatMessage,
-  sendOrderCallCandidates,
   sendOrderChatMedia,
   sendOrderChatMessage,
   startOrderCall,
-  type OrderCall,
-  type OrderCallCandidate,
   type OrderChatMessage,
   type OrderChatParticipant,
   type OrderChatRoom,
@@ -95,38 +89,6 @@ const mergeMessages = (current: OrderChatMessage[], incoming: OrderChatMessage[]
   for (const m of incoming) byId.set(m.id, m);
   return Array.from(byId.values()).sort((a, b) => a.id - b.id);
 };
-
-const TERMINAL = new Set(['ended', 'declined', 'missed', 'cancelled', 'failed']);
-
-/** ขอสิทธิ์ไมโครโฟน (เช็คก่อนว่า build ประกาศสิทธิ์ไว้ — iOS ไม่มีคำอธิบายไมค์แล้วขอ = แอปล้ม) */
-const ensureMicrophone = async (): Promise<boolean> => {
-  if (!canUseCallEngine()) return false;
-  try {
-    let mic = await Camera.getMicrophonePermissionsAsync();
-    if (!mic.granted && mic.canAskAgain) mic = await Camera.requestMicrophonePermissionsAsync();
-    if (mic.granted) return true;
-    Alert.alert('ต้องการสิทธิ์ไมโครโฟน', 'เปิดสิทธิ์ไมโครโฟนให้แอปในการตั้งค่าของเครื่อง เพื่อโทรหรืออัดข้อความเสียง', [
-      { text: 'ไว้ก่อน', style: 'cancel' },
-      { text: 'เปิดการตั้งค่า', onPress: () => Linking.openSettings().catch(() => {}) },
-    ]);
-    return false;
-  } catch {
-    return false;
-  }
-};
-
-type CallPhase = 'idle' | 'preparing' | 'incoming' | 'outgoing' | 'connecting' | 'active' | 'ended';
-
-interface CallState {
-  phase: CallPhase;
-  call: OrderCall | null;
-  /** คนที่กำลังโทรหา (ก่อน server สร้างสาย) */
-  target: OrderChatParticipant | null;
-  muted: boolean;
-  connectedAt: number | null;
-}
-
-const IDLE_CALL: CallState = { phase: 'idle', call: null, target: null, muted: false, connectedAt: null };
 
 // =====================================================
 // หน้าจอ
@@ -162,17 +124,6 @@ export default function OrderChatScreen() {
   const recordingRef = useRef(false);
   const [playingId, setPlayingId] = useState<number | null>(null);
 
-  // สาย
-  const [callState, setCallState] = useState<CallState>(IDLE_CALL);
-  const callRef = useRef<CallState>(IDLE_CALL);
-  callRef.current = callState;
-  const callModeRef = useRef<'outgoing' | 'incoming' | null>(null);
-  const candidateOutbox = useRef<OrderCallCandidate['candidate'][]>([]);
-  const candidateAfterRef = useRef(0);
-  const answerAppliedRef = useRef(false);
-  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [now, setNow] = useState(Date.now());
-
   // รายงาน
   const [report, setReport] = useState<{ message: OrderChatMessage; categories: Array<{ key: string; label: string }> } | null>(null);
 
@@ -188,18 +139,19 @@ export default function OrderChatScreen() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (flushTimer.current) clearTimeout(flushTimer.current);
-      // ออกจากหน้าระหว่างสาย → วางสาย (เครื่องโทรอยู่ในหน้านี้)
-      const c = callRef.current;
-      if (c.call && !TERMINAL.has(c.call.status)) {
-        if (c.phase === 'incoming') declineOrderCall(c.call.id);
-        else hangupOrderCall(c.call.id);
-      }
     };
   }, []);
 
   const callsUsable = engineAllowed && engine.ready && engine.webrtc;
   const recorderUsable = engineAllowed && engine.ready && engine.recorder;
+
+  // สาย (ลำดับสายทั้งหมดอยู่ใน useVoiceCall ใช้ร่วมกับหน้าโทรสอบถามร้าน)
+  const pollRef = useRef<() => void>(() => {});
+  const { callState, receive, dial, accept, decline, hangup, toggleMute, handleEngineEvent } = useVoiceCall({
+    engineRef,
+    usable: callsUsable,
+    onClosed: useCallback(() => pollRef.current(), []),
+  });
 
   // =====================================================
   // โหลด / โพล
@@ -220,18 +172,6 @@ export default function OrderChatScreen() {
     [chatType, orderId]
   );
 
-  /** สายจากเซิร์ฟเวอร์ (โหลดห้อง/โพล) — สายเรียกเข้าหาฉัน = เปิดจอรับสาย */
-  const handleActiveCall = useCallback((c: OrderCall | null) => {
-    if (!c || callRef.current.call || callRef.current.phase !== 'idle') return;
-    if (c.status === 'ringing' && !c.is_caller) {
-      callModeRef.current = 'incoming';
-      candidateAfterRef.current = 0;
-      answerAppliedRef.current = false;
-      setCallState({ phase: 'incoming', call: c, target: null, muted: false, connectedAt: null });
-      resultHaptic('warning');
-    }
-  }, []);
-
   const loadRoom = useCallback(async () => {
     if (!chatType || !orderId) return;
     setLoadError(null);
@@ -247,10 +187,10 @@ export default function OrderChatScreen() {
     setRoom(res.data);
     setMessages(res.data.messages);
     setHasMore(res.data.has_more);
-    handleActiveCall(res.data.active_call);
+    receive(res.data.active_call);
     markRead(res.data.messages);
     scrollToEnd(false);
-  }, [chatType, orderId, handleActiveCall, markRead, scrollToEnd]);
+  }, [chatType, orderId, receive, markRead, scrollToEnd]);
 
   useEffect(() => {
     loadRoom();
@@ -259,11 +199,10 @@ export default function OrderChatScreen() {
   // เปิดจาก push สายเข้า แต่ห้องยังไม่ส่งสายมา (เช่น เพิ่งเปิดแอป) → ถามสายนั้นตรงๆ
   useEffect(() => {
     if (!pushCallId || !room) return;
-    if (callRef.current.call) return;
     getOrderCall(pushCallId, 0).then((res) => {
-      if (mountedRef.current && res.success) handleActiveCall(res.data);
+      if (mountedRef.current && res.success) receive(res.data);
     });
-  }, [pushCallId, room, handleActiveCall]);
+  }, [pushCallId, room, receive]);
 
   const poll = useCallback(async () => {
     if (!chatType || !orderId || !room || pollBusy.current) return;
@@ -302,8 +241,10 @@ export default function OrderChatScreen() {
         return changed ? next : prev;
       });
     }
-    handleActiveCall(d.active_call);
-  }, [chatType, orderId, room, markRead, scrollToEnd, handleActiveCall]);
+    receive(d.active_call);
+  }, [chatType, orderId, room, markRead, scrollToEnd, receive]);
+
+  pollRef.current = poll;
 
   useFocusEffect(
     useCallback(() => {
@@ -456,7 +397,7 @@ export default function OrderChatScreen() {
 
   // ---------- ข้อความเสียง (อัดใน WebView เครื่องโทร) ----------
   const startRecording = useCallback(async () => {
-    if (!recorderUsable || recordingRef.current || callRef.current.phase !== 'idle') return;
+    if (!recorderUsable || recordingRef.current || callState.phase !== 'idle') return;
     if (!(await ensureMicrophone())) return;
     engineRef.current?.send({ cmd: 'stopPlay' });
     recordingRef.current = true;
@@ -525,199 +466,25 @@ export default function OrderChatScreen() {
   // โทร
   // =====================================================
 
-  const flushCandidates = useCallback(() => {
-    if (flushTimer.current) clearTimeout(flushTimer.current);
-    flushTimer.current = null;
-    const call = callRef.current.call;
-    if (!call || candidateOutbox.current.length === 0) return;
-    const batch = candidateOutbox.current.splice(0, 20);
-    sendOrderCallCandidates(call.id, batch).then(() => {
-      if (candidateOutbox.current.length) flushCandidates();
-    });
-  }, []);
-
-  const resetCall = useCallback(() => {
-    engineRef.current?.send({ cmd: 'hangup' });
-    callModeRef.current = null;
-    candidateOutbox.current = [];
-    candidateAfterRef.current = 0;
-    answerAppliedRef.current = false;
-    if (flushTimer.current) clearTimeout(flushTimer.current);
-    flushTimer.current = null;
-    setCallState(IDLE_CALL);
-  }, []);
-
-  const finishCall = useCallback(
-    (call: OrderCall | null) => {
-      engineRef.current?.send({ cmd: 'hangup' });
-      setCallState((s) => ({ ...s, phase: 'ended', call: call ?? s.call }));
-      setTimeout(() => {
-        if (!mountedRef.current) return;
-        resetCall();
-        poll();
-      }, 1800);
-    },
-    [resetCall, poll]
-  );
-
-  const hangup = useCallback(
-    (failed = false) => {
-      const c = callRef.current;
-      if (c.call) hangupOrderCall(c.call.id, failed);
-      finishCall(c.call ? { ...c.call, status: 'ended', status_text: failed ? 'สายหลุด' : 'วางสายแล้ว' } : null);
-    },
-    [finishCall]
-  );
-
   const startCall = useCallback(
-    async (p: OrderChatParticipant) => {
-      if (!chatType || !orderId || !callsUsable || !p.can_call || callRef.current.phase !== 'idle' || recordingRef.current) return;
-      if (!(await ensureMicrophone())) return;
-      setCallState({ phase: 'preparing', call: null, target: p, muted: false, connectedAt: null });
-      const ice = await getOrderCallIceServers(chatType, orderId);
-      if (!mountedRef.current) return;
-      callModeRef.current = 'outgoing';
-      engineRef.current?.send({ cmd: 'stopPlay' });
-      engineRef.current?.send({ cmd: 'start', iceServers: ice.success ? ice.data.ice_servers : [] });
+    (p: OrderChatParticipant) => {
+      if (!chatType || !orderId || !p.can_call || recordingRef.current) return;
+      dial({
+        target: { name: p.name, role_label: p.role_label },
+        iceServers: () => getOrderCallIceServers(chatType, orderId),
+        start: (offerSdp) => startOrderCall(chatType, orderId, p.user_id, offerSdp),
+      });
     },
-    [chatType, orderId, callsUsable]
+    [chatType, orderId, dial]
   );
-
-  const acceptCall = useCallback(async () => {
-    const c = callRef.current;
-    if (!chatType || !orderId || !c.call || c.phase !== 'incoming') return;
-    if (!callsUsable || !(await ensureMicrophone())) {
-      declineOrderCall(c.call.id);
-      resetCall();
-      return;
-    }
-    setCallState((s) => ({ ...s, phase: 'connecting' }));
-    const ice = await getOrderCallIceServers(chatType, orderId);
-    if (!mountedRef.current) return;
-    engineRef.current?.send({ cmd: 'stopPlay' });
-    engineRef.current?.send({ cmd: 'start', iceServers: ice.success ? ice.data.ice_servers : [] });
-  }, [chatType, orderId, callsUsable, resetCall]);
-
-  const declineCall = useCallback(() => {
-    const c = callRef.current;
-    if (c.call) declineOrderCall(c.call.id);
-    resetCall();
-  }, [resetCall]);
-
-  const toggleMute = useCallback(() => {
-    setCallState((s) => {
-      engineRef.current?.send({ cmd: 'mute', on: !s.muted });
-      return { ...s, muted: !s.muted };
-    });
-  }, []);
-
-  // โพลสาย (= heartbeat) ระหว่างมีสาย
-  useEffect(() => {
-    const call = callState.call;
-    if (!call || TERMINAL.has(call.status) || callState.phase === 'ended' || callState.phase === 'idle') return undefined;
-    const id = call.id;
-    let busy = false;
-    const timer = setInterval(async () => {
-      if (busy) return;
-      busy = true;
-      const res = await getOrderCall(id, candidateAfterRef.current);
-      busy = false;
-      if (!mountedRef.current || callRef.current.call?.id !== id) return;
-      if (!res.success) {
-        if (res.status === 404 || res.status === 409) finishCall(null);
-        return;
-      }
-      const c = res.data;
-      if (TERMINAL.has(c.status)) {
-        finishCall(c);
-        return;
-      }
-      setCallState((s) => ({ ...s, call: { ...c, offer_sdp: c.offer_sdp ?? s.call?.offer_sdp ?? null } }));
-      if (c.is_caller && c.answer_sdp && !answerAppliedRef.current) {
-        answerAppliedRef.current = true;
-        engineRef.current?.send({ cmd: 'remoteAnswer', sdp: c.answer_sdp });
-        setCallState((s) => (s.phase === 'outgoing' ? { ...s, phase: 'connecting' } : s));
-      }
-      if (c.candidates.length) {
-        candidateAfterRef.current = c.candidates[c.candidates.length - 1].id;
-        engineRef.current?.send({ cmd: 'candidates', list: c.candidates.map((x) => x.candidate) });
-      }
-    }, Math.max(1000, call.poll_ms || 1500));
-    return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [callState.call?.id, callState.phase === 'ended', callState.phase === 'idle', finishCall]);
-
-  // นาฬิกาจับเวลาระหว่างคุย
-  useEffect(() => {
-    if (callState.phase !== 'active') return undefined;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [callState.phase]);
 
   // ---------- เหตุการณ์จากเครื่องโทร ----------
   const onEngineEvent = useCallback(
     async (e: EngineEvent) => {
+      if (await handleEngineEvent(e)) return;
       switch (e.type) {
         case 'ready':
           setEngine({ ready: true, webrtc: !!e.webrtc && !!e.calls, recorder: !!e.recorder });
-          return;
-        case 'mic': {
-          if (!e.ok) {
-            const c = callRef.current;
-            if (c.call && c.phase !== 'idle') hangupOrderCall(c.call.id, true);
-            resetCall();
-            Alert.alert('เปิดไมโครโฟนไม่ได้', 'ปิดแอปอื่นที่ใช้ไมโครโฟนอยู่ หรือเปิดสิทธิ์ไมโครโฟนในการตั้งค่าแล้วลองใหม่นะ');
-            return;
-          }
-          if (callModeRef.current === 'outgoing') {
-            engineRef.current?.send({ cmd: 'offer' });
-          } else if (callModeRef.current === 'incoming' && callRef.current.call?.offer_sdp) {
-            engineRef.current?.send({ cmd: 'answer', sdp: callRef.current.call.offer_sdp });
-          }
-          return;
-        }
-        case 'offer': {
-          const target = callRef.current.target;
-          if (!chatType || !orderId || !target) return;
-          const res = await startOrderCall(chatType, orderId, target.user_id, e.sdp);
-          if (!mountedRef.current) return;
-          if (!res.success) {
-            resetCall();
-            Alert.alert('โทรไม่สำเร็จ', res.message);
-            return;
-          }
-          setCallState((s) => ({ ...s, phase: 'outgoing', call: res.data }));
-          callRef.current = { ...callRef.current, phase: 'outgoing', call: res.data };
-          flushCandidates();
-          return;
-        }
-        case 'answer': {
-          const call = callRef.current.call;
-          if (!call) return;
-          const res = await acceptOrderCall(call.id, e.sdp);
-          if (!mountedRef.current) return;
-          if (!res.success) {
-            resetCall();
-            Alert.alert('รับสายไม่สำเร็จ', res.message);
-            return;
-          }
-          setCallState((s) => ({ ...s, phase: 'connecting', call: res.data }));
-          callRef.current = { ...callRef.current, phase: 'connecting', call: res.data };
-          flushCandidates();
-          return;
-        }
-        case 'candidate':
-          candidateOutbox.current.push(e.candidate);
-          if (callRef.current.call && !flushTimer.current) flushTimer.current = setTimeout(flushCandidates, 250);
-          return;
-        case 'state':
-          if (e.state === 'connected') {
-            setCallState((s) =>
-              s.phase === 'ended' || s.phase === 'idle' ? s : { ...s, phase: 'active', connectedAt: s.connectedAt ?? Date.now() }
-            );
-          } else if (e.state === 'failed') {
-            if (callRef.current.call && callRef.current.phase !== 'ended') hangup(true);
-          }
           return;
         case 'recStarted':
           return;
@@ -739,18 +506,11 @@ export default function OrderChatScreen() {
             Alert.alert('อัดเสียงไม่ได้', 'เปิดสิทธิ์ไมโครโฟนให้แอปแล้วลองใหม่นะ');
           } else if (e.scope === 'play') {
             setPlayingId(null);
-          } else if (e.scope === 'call') {
-            const c = callRef.current;
-            if (c.phase !== 'idle') {
-              if (c.call) hangupOrderCall(c.call.id, true);
-              resetCall();
-              Alert.alert('โทรไม่สำเร็จ', 'เครื่องนี้เชื่อมต่อสายไม่ได้ ส่งข้อความในแชทแทนนะ');
-            }
           }
           return;
       }
     },
-    [chatType, orderId, resetCall, flushCandidates, hangup, uploadVoice]
+    [handleEngineEvent, uploadVoice]
   );
 
   const onEngineUnavailable = useCallback(() => {
@@ -891,16 +651,6 @@ export default function OrderChatScreen() {
   const subtitle = room
     ? room.participants.map((p) => (p.is_me ? `${p.role_label} (คุณ)` : `${p.role_label}: ${p.name}`)).join(' · ')
     : undefined;
-  const callPeer = callState.call?.peer ?? (callState.target ? { name: callState.target.name, role_label: callState.target.role_label } : null);
-  const callSeconds = callState.connectedAt ? (now - callState.connectedAt) / 1000 : 0;
-  const callStatus =
-    callState.phase === 'preparing' ? 'กำลังเตรียมสาย…'
-      : callState.phase === 'outgoing' ? 'กำลังเรียกสาย…'
-        : callState.phase === 'connecting' ? 'กำลังเชื่อมต่อ…'
-          : callState.phase === 'active' ? clock(callSeconds)
-            : callState.phase === 'ended' ? callState.call?.status_text || 'วางสายแล้ว'
-              : '';
-
   return (
     <Screen title={room ? `แชท${orderChatNoun(chatType)} ${room.order.number}` : `แชท${orderChatNoun(chatType)}`} subtitle={subtitle} scroll={false}>
       {engineAllowed && <OrderChatEngine ref={engineRef} onEvent={onEngineEvent} onUnavailable={onEngineUnavailable} />}
@@ -1035,51 +785,15 @@ export default function OrderChatScreen() {
       )}
 
       {/* จอสาย: เรียกเข้า / กำลังโทร / คุยอยู่ */}
-      <Modal visible={callState.phase !== 'idle'} transparent animationType="fade" onRequestClose={() => (callState.phase === 'incoming' ? declineCall() : undefined)}>
-        <View style={[styles.callScreen, { backgroundColor: colors.navyDeep, paddingTop: insets.top + spacing.xxxl, paddingBottom: insets.bottom + spacing.xxxl }]}>
-          <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
-            โทรผ่านระบบ (ไม่เสียค่าโทร) · {orderChatNoun(callState.call?.order.type ?? chatType)} {callState.call?.order.number ?? room?.order.number ?? ''}
-          </Text>
-          <View style={[styles.callAvatar, { backgroundColor: withAlpha(palette.white, 0.12) }]}>
-            <Icon name="phone" size={48} color={colors.goldLight} weight="fill" />
-          </View>
-          <Text style={[typography.serif, { color: colors.onHeader }]} numberOfLines={1}>{callPeer?.name ?? ''}</Text>
-          <Text style={[typography.body, { color: colors.goldLight }]}>{callPeer?.role_label ?? ''}</Text>
-          <Text style={[typography.h2, { color: colors.onHeader, marginTop: spacing.md }]}>
-            {callState.phase === 'incoming' ? 'สายเรียกเข้า' : callStatus}
-          </Text>
-
-          {callState.phase === 'incoming' ? (
-            <View style={styles.callActions}>
-              <Button3D title="ปฏิเสธ" variant="danger" icon="x" onPress={declineCall} style={styles.flex} />
-              <Button3D title="รับสาย" variant="success" icon="phone" onPress={acceptCall} disabled={!callsUsable} style={styles.flex} />
-            </View>
-          ) : callState.phase !== 'ended' ? (
-            <View style={styles.callActions}>
-              <Button3D
-                title={callState.muted ? 'เปิดไมค์' : 'ปิดไมค์'}
-                variant="secondary"
-                icon="prohibit"
-                onPress={toggleMute}
-                disabled={callState.phase === 'preparing'}
-                style={styles.flex}
-              />
-              <Button3D
-                title="วางสาย"
-                variant="danger"
-                icon="x"
-                onPress={() => (callState.call ? hangup(false) : resetCall())}
-                style={styles.flex}
-              />
-            </View>
-          ) : null}
-          {callState.phase === 'incoming' && !callsUsable && (
-            <Text style={[typography.bodySm, { color: colors.warning, textAlign: 'center', marginTop: spacing.md }]}>
-              แอปรุ่นนี้ยังรับสายในแอปไม่ได้ อัปเดตแอปเป็นรุ่นล่าสุด หรือรับสายบนเว็บ
-            </Text>
-          )}
-        </View>
-      </Modal>
+      <CallPanel
+        state={callState}
+        about={`${orderChatNoun(callState.call?.order.type === 'service' ? 'service' : chatType)} ${callState.call?.order.number ?? room?.order.number ?? ''}`}
+        usable={callsUsable}
+        onAccept={accept}
+        onDecline={decline}
+        onHangup={() => hangup(false)}
+        onToggleMute={toggleMute}
+      />
 
       {/* รายงานข้อความ */}
       <Modal visible={!!report} transparent animationType="slide" onRequestClose={() => setReport(null)}>
@@ -1163,16 +877,6 @@ const styles = StyleSheet.create({
   },
   sendBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   recDot: { width: 12, height: 12, borderRadius: 6, marginHorizontal: spacing.sm, alignSelf: 'center' },
-  callScreen: { flex: 1, alignItems: 'center', paddingHorizontal: spacing.xl, gap: spacing.xs },
-  callAvatar: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: spacing.xxl,
-  },
-  callActions: { flexDirection: 'row', gap: spacing.md, marginTop: 'auto', alignSelf: 'stretch' },
   sheetBackdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: radii.xxl, borderTopRightRadius: radii.xxl, padding: spacing.lg, gap: spacing.xs },
   reportRow: {

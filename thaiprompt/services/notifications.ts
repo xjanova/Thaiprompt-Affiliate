@@ -17,6 +17,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { registerPushToken, removePushToken } from './api';
 import { APP_INFO } from '@/config/appConfig';
+import { CALL_CHANNEL_ID, CALL_DONE_CHANNEL_ID, CALL_SOUND } from '@/constants/callAlert';
 import { isRestrictedNotification } from '@/utils/storePolicy';
 import {
   ALARM_CHANNEL_GROUP,
@@ -401,6 +402,27 @@ export const unregisterPushNotifications = async (token?: string): Promise<void>
 
 /** ช่องแจ้งเตือนทั่วไป (ไม่มีเสียงน้องพร้อม) */
 const BASIC_CHANNELS: Array<{ id: string; options: Notifications.NotificationChannelInput }> = [
+  {
+    // 📞 ลูกค้าโทรสอบถามร้าน — เสียงกริ่งยาว เด้งบนจอแม้ล็อกเครื่อง
+    id: CALL_CHANNEL_ID,
+    options: {
+      name: 'สายเข้าจากลูกค้า',
+      description: 'ลูกค้าโทรสอบถามร้านของคุณ',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 800, 600, 800, 600, 800, 600, 800],
+      lightColor: '#10B981',
+      sound: CALL_SOUND,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    },
+  },
+  {
+    id: CALL_DONE_CHANNEL_ID,
+    options: {
+      name: 'สายที่รับแล้ว',
+      description: 'สายที่รับจากเครื่องอื่นหรือจบแล้ว (เงียบ)',
+      importance: Notifications.AndroidImportance.LOW,
+    },
+  },
   {
     id: 'default',
     options: {

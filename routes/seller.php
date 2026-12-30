@@ -352,6 +352,9 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
             ->whereNumber('riderId')->middleware('throttle:20,1')->name('ban');
     });
 
+    // 📞 รายการสายที่ลูกค้าโทรสอบถามร้าน (2026-12-30)
+    Route::get('/calls', [\App\Http\Controllers\OrderChat\ShopCallController::class, 'page'])->name('calls.index');
+
     // ⚖️ ออเดอร์ที่ต้องชี้แจง: จ่ายแล้วแต่ร้านปฏิเสธ/ไม่กดรับ (2026-12-23)
     Route::prefix('order-cases')->name('order-cases.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Seller\OrderCaseController::class, 'index'])->name('index');

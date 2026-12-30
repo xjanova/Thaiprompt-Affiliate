@@ -28,6 +28,7 @@
  *   - shop_order_case {role, source, order_id, case_id} → เรื่องที่แอดมินตรวจของออเดอร์นั้น /merchant/order-cases (เฉพาะร้าน · role admin ไม่มีหน้าในแอปนี้)
  *   - 💬📞 order_chat_message / order_call_missed {order_type, order_id} → ห้องแชท /order-chat/{type}/{id}
  *   - 💬📞 order_call {event: ringing, call_id, order_type, order_id}   → ห้องแชท + จอรับสาย ?call={id}
+ *   - 📞 order_type = inquiry (ลูกค้าโทรสอบถามร้าน): กำลังเรียก → /shop-call/incoming?call={id} · ไม่ได้รับ → /merchant/calls
  *
  * ไรเดอร์รอบ 2 (2026-10-04) — ผู้รับบอกด้วย data.role (หรือ recipient / audience) = buyer | rider | seller
  *   push ส่งมอบของ (handover_*) และสถานะไรเดอร์ (delivery_update) ตัดสินตามลำดับ (FIXES §A5 / L2):
@@ -476,6 +477,12 @@ export const routeForNotification = (data: PushData | null | undefined): string 
     case 'order_chat_message':
     case 'order_call_missed':
     case 'order_call': {
+      // 📞 ลูกค้าโทรสอบถามร้าน (ไม่มีออเดอร์/ห้องแชท): กำลังเรียก → จอรับสาย · ไม่ได้รับ/จบแล้ว → รายการสาย
+      if (data.order_type === 'inquiry') {
+        const inquiryCallId = toId(data.call_id);
+        path = type === 'order_call' && data.event === 'ringing' && inquiryCallId ? `/shop-call/incoming?call=${inquiryCallId}` : '/merchant/calls';
+        break;
+      }
       // แชท/โทรระหว่างออเดอร์ (OrderChatNotifier) — ห้องเดียวสำหรับทุกบทบาท server ตัดสินสิทธิ์เอง
       const chatType = data.order_type === 'shop' || data.order_type === 'fresh-market' || data.order_type === 'service' ? data.order_type : null;
       const callId = toId(data.call_id);

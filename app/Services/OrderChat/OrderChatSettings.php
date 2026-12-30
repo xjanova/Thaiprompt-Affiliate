@@ -15,12 +15,13 @@ use Illuminate\Support\Facades\Cache;
  */
 class OrderChatSettings
 {
-    private const CACHE_KEY = 'order_chat:settings:v1';
+    private const CACHE_KEY = 'order_chat:settings:v2';
 
     /** คีย์ → [ชนิด, ค่าต่ำสุด, ค่าสูงสุด] */
     public const KEYS = [
         'enabled' => ['boolean', null, null],
         'calls_enabled' => ['boolean', null, null],
+        'shop_calls_enabled' => ['boolean', null, null],
         'media_retention_days' => ['integer', 1, 365],
         'max_call_minutes' => ['integer', 1, 120],
         'read_only_after_hours' => ['integer', 1, 168],
@@ -36,7 +37,7 @@ class OrderChatSettings
     /**
      * ค่าทั้งหมด (ค่าเริ่มต้น + ที่แอดมินตั้ง)
      *
-     * @return array{enabled: bool, calls_enabled: bool, media_retention_days: int, max_call_minutes: int, read_only_after_hours: int}
+     * @return array{enabled: bool, calls_enabled: bool, shop_calls_enabled: bool, media_retention_days: int, max_call_minutes: int, read_only_after_hours: int}
      */
     public function all(): array
     {
@@ -77,6 +78,12 @@ class OrderChatSettings
     public function callsEnabled(): bool
     {
         return $this->enabled() && (bool) $this->all()['calls_enabled'];
+    }
+
+    /** ลูกค้าโทรสอบถามร้านได้โดยยังไม่มีออเดอร์ (ต้องเปิดระบบโทรด้วย) */
+    public function shopCallsEnabled(): bool
+    {
+        return $this->callsEnabled() && (bool) $this->all()['shop_calls_enabled'];
     }
 
     public function mediaRetentionDays(): int

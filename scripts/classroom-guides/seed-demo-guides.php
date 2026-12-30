@@ -448,6 +448,25 @@ if ($parcel) {
     $copy($parcel, 'DEMO-1007', ['status' => 'shipped', 'shipped_at' => now()->subHours(20), 'tracking_number' => 'TH0000000000X', 'created_at' => now()->subDays(2)], ['status' => 'shipped']);
 }
 
+// 📞 ลูกค้าโทรสอบถามร้าน: ไม่ได้รับ 1 สาย คุยแล้ว 2 สาย ต่อร้าน
+$callShops = [[App\Models\ShopInquiry::SHOP_STORE, $store->id, $seller->id], [App\Models\ShopInquiry::SHOP_FRESH_MARKET, $ids['fresh_shop'], App\Models\FreshMarketSeller::query()->whereKey($ids['fresh_shop'])->value('user_id')]];
+foreach ($callShops as [$shopType, $shopId, $ownerId]) {
+    foreach ([[2, 'ended', 41, 1500], [1, 'ended', 96, 95], [0, 'missed', 0, 12]] as [$who, $state, $seconds, $minutes]) {
+        $inquiry = App\Models\ShopInquiry::query()->firstOrCreate(['shop_type' => $shopType, 'shop_id' => $shopId, 'buyer_user_id' => $b[$who]->id], ['last_called_at' => now()->subMinutes($minutes)]);
+        $room = App\Models\OrderConversation::query()->firstOrCreate(['order_type' => App\Models\OrderConversation::TYPE_INQUIRY, 'order_id' => $inquiry->id]);
+        if (App\Models\OrderCall::query()->where('conversation_id', $room->id)->doesntExist()) {
+            $at = now()->subMinutes($minutes);
+            App\Models\OrderCall::query()->forceCreate(['conversation_id' => $room->id, 'caller_user_id' => $b[$who]->id, 'caller_role' => 'buyer', 'callee_user_id' => $ownerId, 'callee_role' => 'store', 'status' => $state,
+                'ring_expires_at' => $at->copy()->addSeconds(45), 'accepted_at' => $seconds ? $at : null, 'ended_at' => $at->copy()->addSeconds($seconds ?: 45), 'duration_seconds' => $seconds, 'created_at' => $at]);
+        }
+    }
+}
+
 Cache::flush();
+// หน้าเว็บร้านเปิดอยู่ = ปุ่ม "โทรหาร้าน" ในภาพกดได้ (ของจริงหน้าเว็บร้านต่ออายุเองทุก 8 วินาที)
+config(['order_chat.shop_calls.web_seconds' => 6 * 3600]);
+foreach ($callShops as [, , $ownerId]) {
+    app(App\Services\OrderChat\ShopCallReach::class)->markWebOpen((int) $ownerId);
+}
 file_put_contents($idsPath, json_encode($ids, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 echo "เติมข้อมูลตัวอย่างสำหรับคู่มือเสร็จ\n";

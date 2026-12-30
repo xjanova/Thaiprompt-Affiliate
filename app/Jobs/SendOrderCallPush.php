@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\OrderCall;
 use App\Services\ExpoPushService;
+use App\Services\OrderChat\ShopCallReach;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -28,6 +29,8 @@ class SendOrderCallPush implements ShouldQueue
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  bool  $inquiry  สายสอบถามร้าน: ส่งเฉพาะเครื่องที่มีจอรับสาย + ใช้เสียงกริ่ง
+     * @param  bool  $settled  สายสอบถามไม่ต้องรับแล้ว: แทนที่แจ้งเตือนที่กำลังดังด้วยแบบเงียบ
      */
     public function __construct(
         public int $callId,
@@ -35,20 +38,57 @@ class SendOrderCallPush implements ShouldQueue
         public string $title,
         public string $body,
         public array $data,
+        public bool $inquiry = false,
+        public bool $settled = false,
     ) {}
 
     public function handle(ExpoPushService $expo): void
     {
-        // สายจบไปแล้วระหว่างรอ = ไม่ต้องเด้ง
-        $status = OrderCall::query()->whereKey($this->callId)->value('status');
-        if ($status !== OrderCall::STATUS_RINGING) {
-            return;
-        }
-
         try {
+            if ($this->settled) {
+                $this->replaceRinging($expo);
+
+                return;
+            }
+
+            // สายจบไปแล้วระหว่างรอ = ไม่ต้องเด้ง
+            $status = OrderCall::query()->whereKey($this->callId)->value('status');
+            if ($status !== OrderCall::STATUS_RINGING) {
+                return;
+            }
+
+            if ($this->inquiry) {
+                $tokens = ShopCallReach::callDevices($this->userId)->pluck('push_token')->all();
+                $expo->send($tokens, $this->title, $this->body, $this->data, ShopCallReach::RINGTONE, [
+                    // เลยเวลาเรียกแล้วไม่ต้องเด้งไล่หลัง
+                    'ttl' => (int) config('order_chat.calls.ring_seconds', 45),
+                    'time_sensitive' => true,
+                    'tag' => ShopCallReach::pushTag($this->callId),
+                ]);
+
+                return;
+            }
+
             $expo->sendToUser($this->userId, $this->title, $this->body, $this->data);
         } catch (\Throwable $e) {
             Log::warning('SendOrderCallPush: failed', ['call_id' => $this->callId, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * ร้านมีหลายเครื่อง: รับ/ปฏิเสธที่เครื่องหนึ่งแล้ว เครื่องอื่นที่ปิดจออยู่ต้องเลิกดัง
+     * (เฉพาะ FCM ของ Android — แทนที่ด้วยป้ายเดียวกันได้ · ทางอื่นจะกลายเป็นแจ้งเตือนใหม่เพิ่มขึ้นมา)
+     */
+    private function replaceRinging(ExpoPushService $expo): void
+    {
+        $tokens = ShopCallReach::callDevices($this->userId)->pluck('push_token')
+            ->filter(fn (string $token) => ExpoPushService::isFcmDeviceToken($token))->values()->all();
+
+        if ($tokens !== []) {
+            $expo->send($tokens, $this->title, $this->body, $this->data, ShopCallReach::SILENT, [
+                'ttl' => (int) config('order_chat.calls.ring_seconds', 45),
+                'tag' => ShopCallReach::pushTag($this->callId),
+            ]);
         }
     }
 }

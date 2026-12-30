@@ -5,6 +5,7 @@
  * แต่แอปอยู่หน้าจอ = ไม่แสดงและไม่มีเสียงเลย แค่บอก JS ว่ามีข้อความมา → แอปต้องแสดงเอง
  */
 
+import { CALL_CHANNEL_ID, CALL_DONE_CHANNEL_ID } from '@/constants/callAlert';
 import { VOICE_ALERT_CLIPS, voiceSoundFile } from '@/constants/voiceAlerts';
 
 type AlertData = Record<string, unknown>;
@@ -36,6 +37,8 @@ export interface IncomingNotification {
 export type ForegroundPlan =
   /** ไม่ต้องทำอะไร (แจ้งเตือนที่แอปแสดงเอง / เสียงทดสอบ) */
   | { action: 'ignore' }
+  /** เอารายการเดิมออกจากถาดแจ้งเตือน (สายที่ไม่ต้องรับแล้ว) */
+  | { action: 'clear'; identifiers: string[] }
   /** กล่องข้อความแบบเดิม */
   | { action: 'dialog' }
   /** แสดงพร้อมเสียง · dialogToo = ช่องนี้ไม่เด้งบนจอเอง จึงแสดงกล่องข้อความด้วย */
@@ -58,7 +61,7 @@ export const isLocalAlert = (data: unknown): boolean => {
 
 /** ช่องออเดอร์/ไรเดอร์ที่ตั้งให้มีเสียงและเด้งบนจอ */
 const popsOnScreen = (channelId: string | null): boolean =>
-  channelId !== null && (/^(al|np)_/.test(channelId) || channelId === 'orders');
+  channelId !== null && (/^(al|np)_/.test(channelId) || channelId === 'orders' || channelId === CALL_CHANNEL_ID);
 
 /**
  * ข้อความที่เพิ่งมาถึงต้องทำอะไร
@@ -78,6 +81,11 @@ export const planForegroundNotification = (notification: IncomingNotification, p
   const push = asRecord(remote.data);
   const channelId = asText(push.channelId);
   const voice = knownVoice(data.voice);
+  // 📞 สายที่รับ/จบไปแล้ว: แค่เอารายการสายเข้าออกจากถาด ไม่ต้องรบกวนคนที่เปิดแอปอยู่
+  if (channelId === CALL_DONE_CHANNEL_ID) {
+    const tag = asText(push.tag);
+    return tag ? { action: 'clear', identifiers: [tag, `np-${tag}`] } : { action: 'ignore' };
+  }
   const pops = popsOnScreen(channelId);
   if (!pops && !voice) return { action: 'dialog' };
 

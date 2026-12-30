@@ -4,7 +4,6 @@ namespace App\Http\Controllers\OrderChat;
 
 use App\Http\Controllers\Controller;
 use App\Models\OrderCall;
-use App\Services\Moderation\ModerationException;
 use App\Services\Moderation\PartyCatalog;
 use App\Services\OrderChat\OrderCallService;
 use App\Services\OrderChat\OrderChatException;
@@ -23,6 +22,8 @@ use Illuminate\Http\Response;
  */
 class OrderChatController extends Controller
 {
+    use RespondsToOrderChat;
+
     public function __construct(
         private readonly OrderChatService $chat,
         private readonly OrderCallService $calls,
@@ -235,6 +236,21 @@ class OrderChatController extends Controller
     }
 
     /**
+     * GET calls/{call}/ice-servers — ICE servers ของสายที่ฉันเป็นคู่สาย (สายสอบถามร้านไม่มีห้องแชทให้ขอจาก {type}/{order})
+     */
+    public function callIceServers(Request $request, int $call): JsonResponse
+    {
+        return $this->guard(function () use ($request, $call) {
+            [$model] = $this->calls->load($request->user(), $call, false);
+            if (! $model->isActive()) {
+                throw OrderChatException::make(OrderChatException::CALL_INVALID_STATE, 'สายนี้จบไปแล้ว', 409, ['status' => $model->status]);
+            }
+
+            return $this->ok($this->calls->iceServersFor($request->user()));
+        });
+    }
+
+    /**
      * GET calls/{call}?candidate_after= — สถานะสาย + SDP/candidate ของอีกฝั่ง (= heartbeat)
      */
     public function showCall(Request $request, int $call): JsonResponse
@@ -306,33 +322,5 @@ class OrderChatController extends Controller
         [$model, $context] = $this->calls->load($request->user(), (int) $call->id, false);
 
         return $this->ok($this->calls->present($model, $context, $request->user()), $message);
-    }
-
-    /**
-     * @param  callable(): (JsonResponse|Response)  $fn
-     */
-    private function guard(callable $fn): JsonResponse|Response
-    {
-        try {
-            return $fn();
-        } catch (OrderChatException $e) {
-            return response()->json([
-                'success' => false,
-                'code' => $e->errorCode,
-                'message' => $e->getMessage(),
-                'data' => $e->data ?: null,
-            ], $e->status);
-        } catch (ModerationException $e) {
-            return response()->json([
-                'success' => false,
-                'code' => $e->errorCode,
-                'message' => $e->getMessage(),
-            ], $e->httpStatus);
-        }
-    }
-
-    private function ok(mixed $data, string $message = '', int $status = 200): JsonResponse
-    {
-        return response()->json(['success' => true, 'message' => $message, 'data' => $data], $status);
     }
 }

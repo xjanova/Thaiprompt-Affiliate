@@ -183,6 +183,7 @@
                                         <span class="ts-num" style="opacity:.8; font-size:12px;" x-text="follow.count">{{ $followersCount }}</span>
                                     </button>
                                 @endunless
+                                <x-shop.call-button :shop="$seller" btn="ts-btn3d sm ts-tone-ok" />
                                 <a href="{{ route('taladsod.seller', $seller->id) }}" class="tp-btn"><i class="fas fa-store" aria-hidden="true"></i> ดูเมนูร้าน</a>
                             </div>
                         </div>

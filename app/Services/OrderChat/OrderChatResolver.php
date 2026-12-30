@@ -9,6 +9,7 @@ use App\Models\OrderConversation;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\ServiceBooking;
+use App\Models\ShopInquiry;
 use App\Services\Moderation\PartyCatalog;
 use App\Services\Moderation\PartyResolver;
 use Illuminate\Database\Eloquent\Model;
@@ -47,6 +48,7 @@ class OrderChatResolver
             OrderConversation::TYPE_SHOP => Order::query()->find($orderId),
             OrderConversation::TYPE_FRESH_MARKET => FreshMarketOrder::query()->find($orderId),
             OrderConversation::TYPE_SERVICE => ServiceBooking::query()->find($orderId),
+            OrderConversation::TYPE_INQUIRY => ShopInquiry::query()->find($orderId),
             default => null,
         };
     }
@@ -57,6 +59,9 @@ class OrderChatResolver
     public function context(string $orderType, int $orderId): ?OrderChatContext
     {
         $order = $this->loadOrder($orderType, $orderId);
+        if ($order instanceof ShopInquiry) {
+            return $this->inquiryContext($order);
+        }
         if (! $order || ! $this->eligible($order)) {
             return null;
         }
@@ -73,6 +78,36 @@ class OrderChatResolver
             OrderConversation::query()->where('order_type', $orderType)->where('order_id', $order->getKey())->first(),
             // ผู้ให้บริการเห็นแชตตั้งแต่ตัวเองรับงาน (ไม่เห็นที่ลูกค้าคุยกับคนก่อนหน้าที่คืนงานไป)
             $order instanceof ServiceBooking && $order->provider_accepted_at ? Carbon::instance($order->provider_accepted_at) : null,
+        );
+    }
+
+    /**
+     * สายสอบถามร้าน: คู่สายคือลูกค้ากับเจ้าของร้าน (ร้านหายไปแล้ว = null)
+     *
+     * ใช้ชื่อของร้านที่ลูกค้ากดโทร — เจ้าของคนเดียวมีได้ทั้งร้านตลาดไทยพร้อมและร้าน e-commerce
+     */
+    private function inquiryContext(ShopInquiry $inquiry): ?OrderChatContext
+    {
+        $shop = ShopInquiry::findShop($inquiry->shop_type, $inquiry->shop_id);
+        $ownerId = (int) $shop?->user_id;
+        $buyerId = $inquiry->buyer_user_id;
+        if (! $shop || $ownerId <= 0 || $buyerId <= 0 || $ownerId === $buyerId) {
+            return null;
+        }
+
+        $buyerName = $this->parties->displayNames([$buyerId], PartyCatalog::ROLE_BUYER)[$buyerId] ?? 'ลูกค้า';
+
+        return new OrderChatContext(
+            OrderConversation::TYPE_INQUIRY,
+            $inquiry,
+            [
+                $buyerId => ['user_id' => $buyerId, 'role' => PartyCatalog::ROLE_BUYER, 'name' => (string) $buyerName],
+                $ownerId => ['user_id' => $ownerId, 'role' => PartyCatalog::ROLE_STORE, 'name' => ShopInquiry::nameOf($shop)],
+            ],
+            null,
+            null,
+            $this->settings->readOnlyAfterHours(),
+            OrderConversation::query()->where('order_type', OrderConversation::TYPE_INQUIRY)->where('order_id', $inquiry->id)->first(),
         );
     }
 

@@ -1062,6 +1062,7 @@ return [
             'submenu' => [
                 ['label' => 'คำสั่งซื้อ', 'route' => 'seller.orders.index'],
                 ['label' => 'ออเดอร์ที่ต้องชี้แจง', 'route' => 'seller.order-cases.index', 'description' => 'ออเดอร์ที่จ่ายแล้วแต่ร้านปฏิเสธหรือไม่กดรับ'],
+                ['label' => 'สายจากลูกค้า', 'route' => 'seller.calls.index', 'description' => 'ลูกค้าที่โทรสอบถามร้าน และสายที่ไม่ได้รับ'],
                 ['label' => 'รายงานยอดขาย', 'route' => 'seller.reports.sales'],
             ],
         ],
