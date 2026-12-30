@@ -4,6 +4,7 @@ namespace App\Services\ServiceTrades;
 
 use App\Models\ServiceCategory;
 use App\Models\ServiceProvider;
+use App\Rules\NoContactDetails;
 
 /**
  * 🎯 ความถนัดของผู้รับงานต่อประเภทงาน (service_provider_categories.skills) + เทียบกับสิ่งที่ลูกค้าขอ
@@ -32,6 +33,9 @@ class ProviderSkills
     private const BONUS_MATCH = 15.0;
 
     private const PENALTY_UNKNOWN_GENDER = 40.0;
+
+    /** ขอบเขตงานที่เขียนเอง ยาวสุดกี่ตัวอักษรต่อช่อง */
+    public const MAX_SCOPE = 300;
 
     public function __construct(protected TradeCatalog $trades) {}
 
@@ -85,10 +89,57 @@ class ProviderSkills
             $out[$category->id] = $given === null ? [] : [
                 'skills' => $this->clean($category, $given),
                 'experience_years' => $this->years($given['years'] ?? null),
+                // แอปรุ่นก่อนไม่ส่งสองช่องนี้ = คงของเดิม
+                ...(array_key_exists('does', $given) || array_key_exists('not', $given) ? ['scope' => $this->scope($given)] : []),
             ];
         }
 
         return $out;
+    }
+
+    /** กฎตรวจช่องความถนัด (ใช้ทั้งเว็บและแอป ใบสมัครและหน้าแก้ไข) */
+    public static function rules(): array
+    {
+        $text = ['nullable', 'string', 'max:'.self::MAX_SCOPE, new NoContactDetails];
+
+        return [
+            'skills' => 'nullable|array|max:100',
+            'skills.*' => 'nullable|array',
+            // ต้องระบุทุกช่องที่ใช้ (Laravel ตัดช่องที่ไม่มีกฎทิ้งเมื่อมีกฎของช่องข้างใน) ตัวเลือกจริงตรวจใน clean()
+            'skills.*.topics' => 'nullable|array',
+            'skills.*.match' => 'nullable|array',
+            'skills.*.years' => 'nullable',
+            'skills.*.does' => $text,
+            'skills.*.not' => $text,
+        ];
+    }
+
+    /** @return array{does: ?string, not: ?string}|null */
+    public function scope(array $given): ?array
+    {
+        $text = fn ($v) => is_string($v) && ($v = trim(preg_replace('/\s+/u', ' ', strip_tags($v)))) !== '' ? mb_substr($v, 0, self::MAX_SCOPE) : null;
+        $scope = ['does' => $text($given['does'] ?? null), 'not' => $text($given['not'] ?? null)];
+
+        return array_filter($scope) === [] ? null : $scope;
+    }
+
+    /**
+     * สิ่งที่ลูกค้าเห็นเรื่องขอบเขตงานของคนนี้ (จากหมวดที่โหลดมาพร้อม pivot)
+     *
+     * @return array{skills: array<int, string>, does: ?string, not: ?string, years: ?int}
+     */
+    public function describe(?ServiceCategory $categoryWithPivot): array
+    {
+        $saved = $this->saved($categoryWithPivot);
+        $labels = [];
+        if ($categoryWithPivot) {
+            $form = $this->form($categoryWithPivot);
+            foreach ([[$form['topic']['options'], $saved['topics']], ...array_map(fn ($q) => [$q['options'], (array) ($saved['match'][$q['key']] ?? [])], $form['match'])] as [$options, $picked]) {
+                array_push($labels, ...array_column(array_filter($options, fn ($o) => in_array($o['key'], $picked, true)), 'label'));
+            }
+        }
+
+        return ['skills' => $labels, 'does' => $saved['does'], 'not' => $saved['not'], 'years' => $saved['years']];
     }
 
     /** @return array{topics: array<int, string>, match: array<string, array<int, string>>}|null null = รับทุกแบบ */
@@ -119,6 +170,8 @@ class ProviderSkills
             'match' => (array) ($skills['match'] ?? []),
             // คอลัมน์เดิมค่าเริ่มต้น 0 = ยังไม่เคยกรอก
             'years' => $years ? (int) $years : null,
+            'does' => $categoryWithPivot?->pivot?->scope['does'] ?? null,
+            'not' => $categoryWithPivot?->pivot?->scope['not'] ?? null,
         ];
     }
 

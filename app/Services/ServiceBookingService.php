@@ -20,6 +20,7 @@ use App\Services\Refunds\RefundLedger;
 use App\Services\ServiceTrades\JobPayments;
 use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
+use App\Services\ServiceTrades\WorkHours;
 use App\Services\Wallet\WalletHoldService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -56,6 +57,7 @@ class ServiceBookingService
         protected RefundLedger $refundLedger,
         protected TradeCatalog $trades,
         protected ProviderSkills $skills,
+        protected WorkHours $hours,
         protected JobPayments $jobPayments
     ) {}
 
@@ -490,7 +492,9 @@ class ServiceBookingService
         }
 
         // ช่างเปิดรับงานอัตโนมัติ → รับเลย (ลูกค้าขอเพศไว้แต่ช่างไม่ได้ระบุเพศ = ให้ช่างอ่านแล้วกดรับเอง)
-        $mustRead = $this->skills->requestedGender($locked->intake) !== null && $this->skills->genderOf($provider) === null;
+        // งานด่วนที่ส่งถึงคนนอกเวลาทำงานก็ต้องกดรับเอง (อาจหลับอยู่ ลูกค้าจะรอเก้อ)
+        $mustRead = ($this->skills->requestedGender($locked->intake) !== null && $this->skills->genderOf($provider) === null)
+            || ($locked->isUrgentNow() && ! $this->hours->onShift($provider));
         if ($provider->auto_accept_bookings && ! $mustRead) {
             try {
                 $this->acceptBooking($booking, 'รับงานอัตโนมัติ');
@@ -530,14 +534,22 @@ class ServiceBookingService
      */
     public function providersWhoDeclined(ServiceBooking $booking): array
     {
-        return \App\Models\ServiceBookingAction::where('booking_id', $booking->id)
+        $rows = \App\Models\ServiceBookingAction::where('booking_id', $booking->id)
             ->where('action', 'rejected')
             ->whereNotNull('provider_id')
-            ->pluck('provider_id')
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
+            ->get(['provider_id', 'metadata']);
+
+        [$offShift, $declined] = $rows->partition(fn ($row) => ! empty($row->metadata['off_shift']));
+        $ids = $declined->pluck('provider_id')->map(fn ($id) => (int) $id)->unique();
+
+        // เงียบตอนอยู่นอกเวลาทำงาน = ถามใหม่ได้เมื่อเข้างานแล้ว
+        $asleep = $offShift->pluck('provider_id')->map(fn ($id) => (int) $id)->unique()->diff($ids);
+        if ($asleep->isNotEmpty()) {
+            $ids = $ids->merge(ServiceProvider::whereIn('id', $asleep)->get()
+                ->reject(fn (ServiceProvider $p) => $this->hours->onShift($p))->modelKeys());
+        }
+
+        return $ids->values()->all();
     }
 
     /**
@@ -566,7 +578,10 @@ class ServiceBookingService
                     if (! $locked || ! $locked->isAwaitingProvider()) {
                         return false;
                     }
-                    $locked->rejectByProvider('ไม่ตอบรับงานภายในเวลาที่กำหนด');
+                    $locked->rejectByProvider(
+                        'ไม่ตอบรับงานภายในเวลาที่กำหนด',
+                        $locked->provider !== null && ! $this->hours->onShift($locked->provider)
+                    );
                     $this->freeProvider($locked->provider, (int) $locked->id);
 
                     return true;
@@ -599,7 +614,9 @@ class ServiceBookingService
 
             if ($tooLong || $pastSchedule) {
                 try {
-                    $this->cancelBooking($booking, 'ขออภัย ยังไม่มีผู้ให้บริการว่างในพื้นที่ ระบบคืนเงินให้แล้ว', 'system');
+                    $next = $this->offHours($booking)['next_text'] ?? null;
+                    $this->cancelBooking($booking, 'ขออภัย ยังไม่มีผู้ให้บริการว่างในพื้นที่ ระบบคืนเงินให้แล้ว'
+                        .($next ? " เริ่มมีคนทำงานอีกครั้ง{$next}" : ''), 'system');
                     $stats['cancelled']++;
                 } catch (\Throwable $e) {
                     Log::warning('Service dispatch: auto-cancel failed', ['booking_id' => $booking->id, 'error' => $e->getMessage()]);
@@ -649,7 +666,8 @@ class ServiceBookingService
      * 2. อยู่ในพื้นที่: พื้นที่ที่ช่างเลือก (จุดศูนย์กลาง + radius_km) หรือ service_all_areas
      *    (นับจากตำแหน่งล่าสุดของช่างภายใน max_distance_km) — ช่างที่ไม่มีพิกัดเลยแต่เลือกพื้นที่ไว้ ถือว่าผ่านตามพื้นที่
      * 3. ความถนัดและเพศตรงกับที่ลูกค้าขอ (ไม่ได้บอกความถนัดไว้ = รับทุกแบบ)
-     * 4. คะแนน: ระยะทาง 40% · คะแนนรีวิว 30% · อัตรารับงาน 20% · รับงานอัตโนมัติ 10% + เสริมเมื่อถนัดตรงงาน
+     * 4. อยู่ในเวลาทำงาน: งานด่วนดูเวลานี้ งานนัดดูเวลานัด (ไม่ได้ตั้งเวลาไว้ = รับทุกเวลา)
+     * 5. คะแนน: ระยะทาง 40% · คะแนนรีวิว 30% · อัตรารับงาน 20% · รับงานอัตโนมัติ 10% + เสริมเมื่อถนัดตรงงาน
      *
      * @param  array<int>  $excludeIds
      * @return \Illuminate\Support\Collection<int, array{provider: ServiceProvider, score: float, distance: float|null}>
@@ -691,7 +709,8 @@ class ServiceBookingService
                     $categoryId ? $provider->categories->first()?->pivot?->skills : null,
                     $this->skills->genderOf($provider),
                 );
-                if ($fit === null) {
+                $shift = $fit === null ? null : $this->hours->fit($provider, $booking);
+                if ($shift === null) {
                     return null;
                 }
 
@@ -709,7 +728,7 @@ class ServiceBookingService
                     return null;
                 }
 
-                $score = $fit;
+                $score = $fit + $shift;
                 $score += $distance !== null ? max(0, 100 - ($distance * 10)) * 0.4 : 50 * 0.4;
                 $rating = (float) ($provider->rating ?: 3.0);
                 $score += (($rating / 5) * 100) * 0.3;
@@ -743,6 +762,107 @@ class ServiceBookingService
                 ->where(['blocked_user_id' => $customerId, 'blocked_role' => $buyer, 'blocker_role' => $provider])
                 ->pluck('blocker_user_id'))
             ->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    /**
+     * เวลานี้มีคนทำงานไหม ถ้าไม่มีเพราะอยู่นอกเวลาทำงานกันหมด บอกเวลาถัดไปที่มีคน (null = ไม่ต้องบอกอะไร)
+     *
+     * ดูเฉพาะเวลาทำงาน ไม่ดูว่าเปิดรับงานหรือติดงานอยู่ — ในพื้นที่ไม่มีคนทำอาชีพนี้เลยก็ตอบ null
+     *
+     * @return array{next_at: ?string, next_text: ?string}|null
+     */
+    public function offHoursAt(ServiceCategory $category, bool $urgent, ?\Carbon\CarbonInterface $at, ?float $lat, ?float $lng, ?int $customerId = null): ?array
+    {
+        $at = $urgent || ! $at ? now() : $at;
+        $providers = $this->providersCovering($category, $lat, $lng, $customerId);
+
+        $next = null;
+        foreach ($providers as $provider) {
+            $schedule = $this->hours->of($provider);
+            if ($schedule === null || $this->hours->covers($schedule, $at) || ($urgent && $schedule['urgent_anytime'])) {
+                return null;
+            }
+            $start = $this->hours->nextStart($schedule, $at);
+            $next = $start && (! $next || $start->lt($next)) ? $start : $next;
+        }
+
+        return $providers->isEmpty() ? null : [
+            'next_at' => $next?->toIso8601String(),
+            'next_text' => $next ? $this->hours->whenText($next) : null,
+        ];
+    }
+
+    /** คนที่ทำอาชีพนี้และรับงานถึงจุดนี้ (ไม่ดูว่าว่างหรืออยู่ในเวลาไหม) · ไม่มีพิกัด = ทุกพื้นที่ */
+    private function providersCovering(ServiceCategory $category, ?float $lat, ?float $lng, ?int $customerId): \Illuminate\Support\Collection
+    {
+        $hasPin = $lat !== null && $lng !== null && ($lat != 0.0 || $lng != 0.0);
+
+        return ServiceProvider::query()
+            ->where('is_active', true)
+            ->where('verification_status', 'approved')
+            ->whereHas('categories', fn ($q) => $q->where('service_categories.id', $category->id))
+            ->when($customerId, fn ($q) => $q->where('user_id', '!=', $customerId)
+                ->whereNotIn('user_id', $this->blockedProviderUserIds($customerId)))
+            ->with(['areas', 'categories' => fn ($q) => $q->where('service_categories.id', $category->id)])
+            ->limit(500)->get()
+            ->filter(fn (ServiceProvider $p) => ! $hasPin || $this->providerCoversLocation($p, $lat, $lng,
+                $p->current_latitude && $p->current_longitude
+                    ? $this->calculateDistanceHaversine((float) $p->current_latitude, (float) $p->current_longitude, $lat, $lng)
+                    : null))
+            ->values();
+    }
+
+    /**
+     * คนที่อาจได้รับงานนี้ พร้อมขอบเขตงานที่เขาบอกไว้ — ลูกค้าดูก่อนกดเรียก
+     *
+     * ready = เปิดรับงานอยู่และทำงานในเวลาที่เลือก · ไม่ส่งเบอร์ พิกัด หรือตารางเวลา
+     *
+     * @param  array<int, string>  $topics
+     * @return array<int, array<string, mixed>>
+     */
+    public function peopleFor(ServiceCategory $category, array $topics, bool $urgent, ?\Carbon\CarbonInterface $at, ?float $lat, ?float $lng, ?int $customerId = null, int $limit = 6): array
+    {
+        $at = $urgent || ! $at ? now() : $at;
+        $intake = ['trade' => $category->slug, 'topics' => array_map(fn ($key) => ['key' => $key], $topics)];
+
+        return $this->providersCovering($category, $lat, $lng, $customerId)
+            ->filter(fn (ServiceProvider $p) => $this->skills->fit($intake, $p->categories->first()?->pivot?->skills, null) !== null)
+            ->map(function (ServiceProvider $p) use ($at, $urgent) {
+                $schedule = $this->hours->of($p);
+
+                return [
+                    'provider' => $p,
+                    'ready' => $p->status === 'available'
+                        && ($schedule === null || $this->hours->covers($schedule, $at) || ($urgent && $schedule['urgent_anytime'])),
+                ];
+            })
+            ->sortBy([
+                fn ($a, $b) => $b['ready'] <=> $a['ready'],
+                fn ($a, $b) => (float) $b['provider']->rating <=> (float) $a['provider']->rating,
+                fn ($a, $b) => $a['provider']->id <=> $b['provider']->id,
+            ])
+            ->take($limit)
+            ->map(fn ($row) => [
+                'name' => $row['provider']->display_name ?: $row['provider']->name,
+                'photo' => \App\Support\ProviderPanel::photoUrl($row['provider']),
+                'rating' => (float) $row['provider']->rating,
+                'reviews' => (int) $row['provider']->total_reviews,
+                'ready' => $row['ready'],
+            ] + $this->skills->describe($row['provider']->categories->first()))
+            ->values()->all();
+    }
+
+    /** แบบเดียวกันสำหรับการจองที่กำลังหาคนอยู่ @return array{next_at: ?string, next_text: ?string}|null */
+    public function offHours(ServiceBooking $booking): ?array
+    {
+        $category = $booking->category ?? $booking->service?->category;
+        if (! $category || ! in_array($booking->status, ServiceBooking::SEARCHING_PROVIDER_STATUSES, true)) {
+            return null;
+        }
+        $location = $booking->locations()->where('type', 'service_location')->first();
+
+        return $this->offHoursAt($category, $booking->isUrgentNow(), $booking->scheduled_at,
+            $location ? (float) $location->latitude : null, $location ? (float) $location->longitude : null, (int) $booking->user_id);
     }
 
     /**

@@ -15,6 +15,7 @@ import { groupCategories } from '@/utils/serviceTrades';
 import {
   EMPTY_SKILLS,
   GENDER_CHOICES,
+  MAX_SCOPE,
   MAX_TRADES,
   cleanYears,
   skillSummary,
@@ -111,7 +112,9 @@ export const SkillPicker: React.FC<Props> = ({ categories, picked, onToggle, ski
                         </View>
                       </View>
                     ))}
-                    <FormField label="ประสบการณ์ (ปี)" value={mine.years} onChangeText={(t) => onSkills(c.id, { ...mine, years: cleanYears(t) })} keyboardType="number-pad" placeholder="0" hint="ลูกค้าเห็นหลังคุณรับงาน" maxLength={2} />
+                    <FormField label="ประสบการณ์ (ปี)" value={mine.years} onChangeText={(t) => onSkills(c.id, { ...mine, years: cleanYears(t) })} keyboardType="number-pad" placeholder="0" hint="ลูกค้าเห็นก่อนเรียก" maxLength={2} />
+                    <FormField label="ขอบเขตงานที่ทำได้" value={mine.does} onChangeText={(t) => onSkills(c.id, { ...mine, does: t })} multiline maxLength={MAX_SCOPE} placeholder="เช่น ล้างแอร์ผนังทุกยี่ห้อ ขึ้นที่สูงได้ไม่เกินสองชั้น" hint="ลูกค้าเห็นก่อนเรียก ไม่ต้องใส่เบอร์หรือไลน์" />
+                    <FormField label="งานที่ไม่รับ (ไม่บังคับ)" value={mine.not} onChangeText={(t) => onSkills(c.id, { ...mine, not: t })} multiline maxLength={MAX_SCOPE} placeholder="เช่น ไม่รับแอร์ฝังฝ้า ไม่รับย้ายเครื่อง" />
                   </View>
                 )}
               </Card3D>

@@ -367,6 +367,8 @@ class ServiceBookingController extends Controller
             'display_name' => $booking->display_name,
             'status_text' => $booking->status_text,
             'can_cancel' => $booking->canCancel(),
+            'search_note' => $this->offHoursNote($booking),
+            'provider_scope' => $this->providerScope($booking),
             'job' => $this->intakePresenter->present($booking, BookingIntakePresenter::CUSTOMER),
         ];
     }

@@ -96,10 +96,14 @@ class ServiceBookingController extends Controller
         $availableProviders = ServiceProvider::where('status', 'available')
             ->where('is_active', true)
             ->orderByDesc('rating')
-            ->get(['id', 'name', 'display_name', 'rating']);
+            ->get(['id', 'name', 'display_name', 'rating', 'work_schedule', 'working_hours_start', 'working_hours_end']);
+        // เลือกคนนอกเวลาทำงานได้ (ทีมงานอาจโทรคุยแล้ว) แต่ต้องรู้ตัวก่อนเลือก
+        $hours = app(\App\Services\ServiceTrades\WorkHours::class);
+        $offHoursIds = $availableProviders->filter(fn ($p) => $hours->fit($p, $serviceBooking) === null)->modelKeys();
 
         return view('admin.service-bookings.show', [
             'availableProviders' => $availableProviders,
+            'offHoursIds' => $offHoursIds,
             'booking' => $serviceBooking,
             'job' => app(\App\Services\ServiceTrades\BookingIntakePresenter::class)->present($serviceBooking, 'customer'),
             'pageTitle' => 'การจอง #'.$serviceBooking->booking_number,

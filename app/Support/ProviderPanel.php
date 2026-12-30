@@ -96,7 +96,10 @@ final class ProviderPanel
 
     public static function photoUrl(ServiceProvider $provider): ?string
     {
-        return $provider->profile_photo ? Storage::disk('public')->url($provider->profile_photo) : null;
+        // avatar = ช่องรุ่นเก่า บางแถวเก็บเป็น URL เต็ม
+        $photo = $provider->profile_photo ?: $provider->avatar;
+
+        return $photo ? (str_starts_with($photo, 'http') ? $photo : Storage::disk('public')->url($photo)) : null;
     }
 
     /**

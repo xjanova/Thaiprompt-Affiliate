@@ -45,6 +45,7 @@ import {
   getBooking,
   getBookingLiveTracking,
   getCancellationFee,
+  normalizeScope,
   confirmBookingJob,
   payBookingJob,
   proposeBookingAgreement,
@@ -66,6 +67,7 @@ import {
   toNum,
 } from '@/utils/serviceBooking';
 import { withProviderWord } from '@/utils/serviceTrades';
+import { ScopeLines } from '@/components/services/ScopeLines';
 import { callPhone } from '@/components/rider/riderHelpers';
 
 const TRACK_POLL_MS = 20_000;
@@ -298,6 +300,7 @@ export default function ServiceBookingDetailScreen() {
   const showReview = canReviewBooking(booking) && !reviewed;
   const cancellable = booking.can_cancel ?? isCancellableBooking(booking.status);
   // ให้คะแนนไปแล้ว → ไม่ชวนให้คะแนนซ้ำ
+  const scope = normalizeScope(booking.provider_scope);
   const hint = booking.status === 'completed' && !showReview ? 'ขอบคุณที่ใช้บริการ' : job?.can_chat && booking.status === 'provider_accepted' ? `โทรหรือแชตคุยราคาและเวลากับ${job.provider_word}ได้เลย` : say(info.hint);
 
   return (
@@ -311,6 +314,7 @@ export default function ServiceBookingDetailScreen() {
           </View>
           <BookingStatusPill status={booking.status} word={word} />
         </View>
+        {!!booking.search_note && <NoticeBar tone="warning" icon="clock" text={booking.search_note} style={styles.gapTop} />}
         {!!hint && <NoticeBar tone={info.tone === 'danger' ? 'danger' : 'info'} icon="info" text={hint} style={styles.gapTop} />}
         {booking.status === 'cancelled' && !!booking.cancellation_reason && (
           <Text style={[typography.bodySm, styles.gapTop, { color: colors.textMuted }]}>เหตุผล: {booking.cancellation_reason}</Text>
@@ -358,6 +362,7 @@ export default function ServiceBookingDetailScreen() {
       <SectionHeader title={word ?? 'ผู้ให้บริการ'} />
       <Card3D padding={spacing.lg} style={styles.block}>
         {p && providerName ? (
+          <>
           <View style={styles.row}>
             {providerPhoto ? (
               <Image source={{ uri: providerPhoto }} style={styles.avatar} contentFit="cover" />
@@ -379,6 +384,9 @@ export default function ServiceBookingDetailScreen() {
               <Button3D title="โทร" icon="phone" size="sm" variant="secondary" onPress={() => callPhone(tracking?.provider?.phone || p.phone)} />
             )}
           </View>
+          {!!scope?.years && <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>{`ประสบการณ์ ${scope.years} ปี`}</Text>}
+          {!!scope && <ScopeLines scope={scope} />}
+          </>
         ) : (
           <View style={styles.row}>
             <Icon name="magnifying-glass" size={22} color={colors.textMuted} />

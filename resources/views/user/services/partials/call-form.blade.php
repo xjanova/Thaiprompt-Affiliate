@@ -67,6 +67,7 @@
         // เก็บคำตอบไว้ในแท็บนี้ (ไปเติมเงินแล้วกลับมาไม่ต้องกรอกใหม่) · มีค่าจากเซิร์ฟเวอร์แล้ว = ไม่เอาของเก่ามาทับ
         'draftKey' => 'nvm-sn-draft:'.$cfUser?->id.':'.($service ? 's'.$service->id : 'c'.$category->id),
         'fresh' => ! session()->hasOldInput(),
+        'hoursUrl' => $category ? route('user.services.call-hours', $category) : null,
     ];
     $cfStep = 0;
 @endphp
@@ -171,6 +172,11 @@
             <input id="nvm-sn-at" class="nvm-input nvm-num" type="datetime-local" name="scheduled_at" x-model="at" :min="minAt" :disabled="when === 'now'">
             <small class="nvm-sn-sub">ปรับเวลากันใหม่ได้ตอนคุยกับ{{ $cfWho }}</small>
         </div>
+        <div class="nvm-sn-hint" role="status" x-show="off.message" x-cloak>
+            <svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>
+            <span><span x-text="off.message"></span> <span x-text="when === 'now' ? 'เรียกไว้ก่อนได้ ไม่มีคนรับคืนค่าธรรมเนียมเต็มจำนวน' : 'นัดเวลานี้ได้ แต่อาจไม่มีคนรับ'"></span>
+                <button type="button" class="nvm-link" x-show="off.local" @click="when = 'schedule'; at = off.local; keep()" x-text="'นัด' + off.text"></button></span>
+        </div>
         @error('scheduled_at')<span class="nvm-err">{{ $message }}</span>@enderror
         <span class="nvm-err" x-show="miss === 'when'" x-cloak>กรุณาเลือกวันและเวลานัด</span>
     </fieldset>
@@ -248,6 +254,27 @@
             <small class="nvm-sn-sub">ก่อนรับงาน {{ $cfWho }}เห็นแค่ย่านและระยะทาง ที่อยู่เต็มเปิดให้เห็นหลังรับงาน</small>
         </div>
     </div>
+
+    {{-- ── ใครอาจได้งานนี้ + ขอบเขตงานที่เขาบอกไว้ ── --}}
+    <section class="nvm-field" data-tour="service.detail.people" x-show="people.length" x-cloak aria-live="polite">
+        <div class="nvm-sn-step">{{ $cfWho }}ที่รับงานแบบนี้แถวนี้ <small>ดูขอบเขตงานก่อนเรียก</small></div>
+        <ul class="nvm-sn-people">
+            <template x-for="(p, i) in people" :key="i">
+                <li>
+                    <span class="nvm-sn-people__av"><img x-show="p.photo" :src="p.photo" alt="" loading="lazy"><svg class="nvm-ico" x-show="! p.photo"><use href="#nvm-i-user"/></svg></span>
+                    <div>
+                        <b x-text="p.name"></b>
+                        <small class="nvm-num" x-text="[p.rating > 0 && p.reviews > 0 ? '★ ' + Number(p.rating).toFixed(1) + ' (' + p.reviews + ' รีวิว)' : 'ยังไม่มีรีวิว', p.years ? 'ประสบการณ์ ' + p.years + ' ปี' : ''].filter(Boolean).join(' · ')"></small>
+                        <span class="nvm-chip nvm-chip--ok" x-show="p.ready">พร้อมรับงาน</span>
+                        <p x-show="p.skills.length" x-text="'รับ: ' + p.skills.join(' · ')"></p>
+                        <p x-show="p.does" x-text="'ทำได้: ' + p.does"></p>
+                        <p x-show="p.not" x-text="'ไม่รับ: ' + p.not"></p>
+                    </div>
+                </li>
+            </template>
+        </ul>
+        <small class="nvm-sn-sub">ระบบส่งให้คนที่ตรงและใกล้ที่สุดก่อน รับงานแล้วโทรและแชตคุยรายละเอียดกันได้ทันที</small>
+    </section>
 
     {{-- ── 5. รูปและข้อความ ── --}}
     <div class="nvm-field">
@@ -335,6 +362,7 @@ function nvmServiceCall(cfg) {
         to: { lat: num(cfg.to.lat), lng: num(cfg.to.lng) },
         addresses: cfg.addresses, restored: false,
         target: 'from', minAt: '', quick: [], previews: [], locating: false, locError: '', miss: '', missText: '', busy: false,
+        off: { message: '', text: '', local: '' }, people: [], offTimer: null, offSeq: 0,
 
         init() {
             this.minAt = stamp(new Date(Date.now() + 15 * 60000));
@@ -343,6 +371,30 @@ function nvmServiceCall(cfg) {
                 .filter((q) => q[1].getTime() > Date.now() + 3600000).map((q) => ({ l: q[0], v: stamp(q[1]) }));
             if (cfg.fresh) { this.restore(); }
             this.$nextTick(() => this.mount());
+            ['when', 'at', 'from', 'mode', 'topics'].forEach((k) => this.$watch(k, () => this.askHours()));
+            this.askHours();
+        },
+
+        /** เวลาที่เลือกมีคนทำงานไหม และใครอาจได้งานนี้ — ถามเซิร์ฟเวอร์หลังหยุดเปลี่ยนค่าครู่หนึ่ง ถามไม่ได้ = ไม่แสดงอะไร */
+        askHours() {
+            clearTimeout(this.offTimer);
+            const seq = ++this.offSeq;
+            this.off = { message: '', text: '', local: '' };
+            if (! cfg.hoursUrl || (this.when !== 'now' && ! this.at)) { this.people = []; return; }
+            this.offTimer = setTimeout(async () => {
+                const q = new URLSearchParams(this.when === 'now' ? { urgency: 'now' } : { urgency: 'schedule', at: this.at });
+                this.topics.forEach((t) => q.append('topics[]', t));
+                if (this.mode === 'online') { q.set('mode', 'online'); }
+                if (this.mode !== 'online' && this.from.lat) { q.set('latitude', this.from.lat); q.set('longitude', this.from.lng); }
+                try {
+                    const res = await fetch(cfg.hoursUrl + '?' + q, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                    const body = res.ok ? await res.json() : null;
+                    if (seq !== this.offSeq || ! body || ! body.data) { return; }
+                    this.people = body.data.people || [];
+                    if (! body.data.off_hours) { return; }
+                    this.off = { message: body.data.message || '', text: body.data.next_text || '', local: body.data.next_local || '' };
+                } catch (e) { /* ออฟไลน์อยู่ → เรียกได้ตามปกติ */ }
+            }, 500);
         },
 
         // ── จำคำตอบไว้ในแท็บนี้ ──

@@ -35,7 +35,7 @@ describe('providerSkills', () => {
 
   it('ความถนัดว่างที่ PHP ส่งมาเป็น [] ไม่พัง', () => {
     expect(normalizeSkills({ topics: [], match: [], years: null })).toEqual(EMPTY_SKILLS);
-    expect(normalizeSkills({ topics: ['a'], match: { language: ['en'] }, years: 7 })).toEqual({ topics: ['a'], match: { language: ['en'] }, years: '7' });
+    expect(normalizeSkills({ topics: ['a'], match: { language: ['en'] }, years: 7 })).toEqual({ topics: ['a'], match: { language: ['en'] }, years: '7', does: '', not: '' });
     expect(toGender('other')).toBeNull();
     expect(toGender('female')).toBe('female');
   });
@@ -46,7 +46,7 @@ describe('providerSkills', () => {
     s = toggleMatch(s, 'language', 'zh');
     expect(skillSummary(s)).toBe('เลือกความถนัดไว้ 3 ข้อ');
     s = toggleMatch(toggleTopic(s, 'interpret'), 'language', 'en');
-    expect(s).toEqual({ topics: [], match: { language: ['zh'] }, years: '' });
+    expect(s).toEqual({ topics: [], match: { language: ['zh'] }, years: '', does: '', not: '' });
     expect(skillSummary(undefined)).toBe('รับทุกแบบ');
     expect(skillSummary({ ...EMPTY_SKILLS, years: '5' })).toBe('รับทุกแบบ · ประสบการณ์ 5 ปี');
     expect(cleanYears('99')).toBe('60');
@@ -54,10 +54,12 @@ describe('providerSkills', () => {
   });
 
   it('ส่งเฉพาะประเภทที่เลือกอยู่ และส่งปีเสมอเพื่อให้ล้างได้', () => {
-    const body = skillsBody([3, 4], { 3: { topics: ['a'], match: { q: ['x', 'y'] }, years: '2' }, 9: { topics: ['z'], match: {}, years: '' } });
+    const body = skillsBody([3, 4], { 3: { topics: ['a'], match: { q: ['x', 'y'] }, years: '2', does: ' ล้างแอร์ผนัง ', not: '' }, 9: { ...EMPTY_SKILLS, topics: ['z'] } });
     expect(Object.keys(body)).toEqual(['3', '4']);
     expect(skillsFormEntries(body)).toEqual([
       ['skills[3][years]', '2'],
+      ['skills[3][does]', 'ล้างแอร์ผนัง'],
+      ['skills[3][not]', ''],
       ['skills[3][topics][]', 'a'],
       ['skills[3][match][q][]', 'x'],
       ['skills[3][match][q][]', 'y'],

@@ -8,6 +8,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { WorkHoursEditor } from '@/components/services/WorkHoursEditor';
 import { PhotoBox, pickPhoto } from '@/components/services/ProviderPhoto';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,8 +25,9 @@ import {
   type ProviderRegistrationOptions,
 } from '@/services/api/providerApi';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
-import { groupAreasByProvince, isValidHHmm } from '@/utils/serviceBooking';
+import { groupAreasByProvince } from '@/utils/serviceBooking';
 import { skillsBody, type Gender, type SkillMap } from '@/utils/providerSkills';
+import { defaultWorkHours, workHoursBody, workHoursError, type WorkHours } from '@/utils/workHours';
 import { formatThaiIdCard, isValidBankAccount, isValidThaiMobile, onlyDigits, thaiIdCardError } from '@/utils/thaiId';
 
 const STEPS = ['ข้อมูลส่วนตัว', 'งานที่รับ', 'พื้นที่รับงาน', 'บัญชีรับเงิน', 'เวลาทำงาน'];
@@ -49,8 +51,7 @@ const FIELD_STEP: Record<string, number> = {
   bank_name: 3,
   bank_account_number: 3,
   bank_account_name: 3,
-  working_hours_start: 4,
-  working_hours_end: 4,
+  work_schedule: 4,
   auto_accept: 4,
   accept_terms: 4,
 };
@@ -71,8 +72,7 @@ interface FormState {
   bank_name: string;
   bank_account_number: string;
   bank_account_name: string;
-  working_hours_start: string;
-  working_hours_end: string;
+  hours: WorkHours;
   auto_accept: boolean;
   accept_terms: boolean;
 }
@@ -102,8 +102,7 @@ export default function ProviderRegisterScreen() {
     bank_name: '',
     bank_account_number: '',
     bank_account_name: user?.name || '',
-    working_hours_start: '08:00',
-    working_hours_end: '18:00',
+    hours: defaultWorkHours(),
     auto_accept: false,
     accept_terms: false,
   }));
@@ -170,8 +169,8 @@ export default function ProviderRegisterScreen() {
       if (form.bank_account_name.trim().length < 2) e.bank_account_name = 'กรอกชื่อบัญชีให้ตรงกับสมุดบัญชี';
     }
     if (s === 4) {
-      if (form.working_hours_start && !isValidHHmm(form.working_hours_start)) e.working_hours_start = 'รูปแบบเวลา HH:mm เช่น 08:00';
-      if (form.working_hours_end && !isValidHHmm(form.working_hours_end)) e.working_hours_end = 'รูปแบบเวลา HH:mm เช่น 18:00';
+      const hoursErr = workHoursError(form.hours);
+      if (hoursErr) e.work_schedule = hoursErr;
       if (!form.accept_terms) e.accept_terms = 'ยอมรับเงื่อนไขการเป็นผู้ให้บริการก่อนนะ';
     }
     return e;
@@ -223,8 +222,7 @@ export default function ProviderRegisterScreen() {
         bank_name: form.bank_name,
         bank_account_number: onlyDigits(form.bank_account_number),
         bank_account_name: form.bank_account_name.trim(),
-        working_hours_start: form.working_hours_start || undefined,
-        working_hours_end: form.working_hours_end || undefined,
+        work_schedule: workHoursBody(form.hours),
         auto_accept: form.auto_accept,
       });
       if (!mountedRef.current) return;
@@ -427,13 +425,16 @@ export default function ProviderRegisterScreen() {
 
         {step === 4 && (
           <Card3D padding={spacing.lg} style={styles.block}>
-            <View style={styles.row}>
-              <View style={styles.flex}>
-                <FormField label="เริ่มงาน" value={form.working_hours_start} onChangeText={(t) => set('working_hours_start', t.replace(/[^\d:]/g, '').slice(0, 5))} placeholder="08:00" keyboardType="numbers-and-punctuation" error={err('working_hours_start')} />
-              </View>
-              <View style={styles.flex}>
-                <FormField label="เลิกงาน" value={form.working_hours_end} onChangeText={(t) => set('working_hours_end', t.replace(/[^\d:]/g, '').slice(0, 5))} placeholder="18:00" keyboardType="numbers-and-punctuation" error={err('working_hours_end')} />
-              </View>
+            <Text style={[typography.h3, { color: colors.textStrong }]}>รับงานช่วงไหนบ้าง</Text>
+            <View style={styles.gapTop}>
+              <WorkHoursEditor
+                value={form.hours}
+                onChange={(h) => {
+                  set('hours', h);
+                  setErrors((prev) => (prev.work_schedule ? { ...prev, work_schedule: '' } : prev));
+                }}
+                error={err('work_schedule')}
+              />
             </View>
             <View style={[styles.switchRow, styles.gapTopLg]}>
               <View style={styles.flex}>
@@ -484,7 +485,6 @@ const styles = StyleSheet.create({
   flex2: { flex: 1.6 },
   center: { alignItems: 'center', justifyContent: 'center' },
   block: { marginBottom: spacing.lg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   gapTop: { marginTop: spacing.sm },
   gapTopLg: { marginTop: spacing.lg },
   label: { fontWeight: '600', marginTop: spacing.lg, marginBottom: spacing.xs },
