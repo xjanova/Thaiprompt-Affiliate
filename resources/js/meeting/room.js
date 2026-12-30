@@ -157,6 +157,12 @@ document.addEventListener('alpine:init', () => {
         get hands() { return this.people.filter((p) => p.hand).sort((a, b) => a.hand - b.hand); },
         get canShareScreen() { return !!navigator.mediaDevices?.getDisplayMedia; },
 
+        /** รูปโปรไฟล์เปิดไม่ได้ (เช่นลิงก์รูป LINE หมดอายุ) = วงกลมตัวอักษรแรกของชื่อแทน */
+        letter(name) {
+            const first = [...(name || 'ส').replace(/^[เแโใไ]/, '')][0].replace(/[<>&"']/g, '•');
+            return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#7a4fb5"/><text x="48" y="62" font-size="44" font-family="sans-serif" fill="#fff" text-anchor="middle">${first}</text></svg>`);
+        },
+
         toast(text) {
             this.toastText = text;
             clearTimeout(this._toast);

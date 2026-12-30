@@ -51,7 +51,7 @@
             <div>
                 <div class="mt-preview">
                     <video data-part="preview" autoplay playsinline muted x-show="wantCam"></video>
-                    <div class="mt-face" x-show="!wantCam"><img :src="boot.me.avatar" alt="" referrerpolicy="no-referrer"></div>
+                    <div class="mt-face" x-show="!wantCam"><img :src="boot.me.avatar" alt="" referrerpolicy="no-referrer" @error="$el.src = letter(boot.me.name)"></div>
                     <div class="mt-preview-btns" x-show="phase === 'lobby'">
                         <button type="button" class="mt-btn" :class="wantMic ? 'on' : 'off'" @click="wantMic = !wantMic" :disabled="!moderator && (state.mute_on_join || !state.allow_unmute)">
                             <span x-show="wantMic">@include('meeting._icon', ['name' => 'mic'])</span><span x-show="!wantMic">@include('meeting._icon', ['name' => 'mic-off'])</span>
@@ -140,7 +140,7 @@
                     <template x-for="p in tiles" :key="p.id">
                         <div class="mt-tile" :class="{ 'is-speaking': p.speaking, 'is-me': p.me }" @dblclick="p.cam && pin(p.id)">
                             <video autoplay playsinline muted x-show="p.cam" x-effect="bind($el, p.id, 'camera', p.cam, p.camSid)"></video>
-                            <div class="mt-face" x-show="!p.cam"><img :src="p.avatar" alt="" referrerpolicy="no-referrer" loading="lazy"></div>
+                            <div class="mt-face" x-show="!p.cam"><img :src="p.avatar" alt="" referrerpolicy="no-referrer" loading="lazy" @error="$el.src = letter(p.name)"></div>
                             <span class="mt-hand" x-show="p.hand">✋</span>
                             <div class="mt-name">
                                 <i class="not-italic off" x-show="!p.mic">@include('meeting._icon', ['name' => 'mic-off'])</i>
@@ -181,7 +181,7 @@
                         </div>
                         <template x-for="w in waiting" :key="w.id">
                             <div class="mt-person">
-                                <img :src="w.avatar" alt="" referrerpolicy="no-referrer">
+                                <img :src="w.avatar" alt="" referrerpolicy="no-referrer" @error="$el.src = letter(w.name)">
                                 <div class="who"><div x-text="w.name"></div></div>
                                 <button type="button" class="mt-act small primary" @click="admit(w.id, true)">ให้เข้า</button>
                                 <button type="button" class="mt-act small" @click="admit(w.id, false)">ไม่ให้</button>
@@ -192,7 +192,7 @@
                     <template x-for="p in [...hands, ...people.filter((q) => !q.hand)]" :key="p.id">
                         <div>
                             <div class="mt-person">
-                                <img :src="p.avatar" alt="" referrerpolicy="no-referrer" loading="lazy">
+                                <img :src="p.avatar" alt="" referrerpolicy="no-referrer" loading="lazy" @error="$el.src = letter(p.name)">
                                 <div class="who">
                                     <div x-text="p.name + (p.me ? ' (คุณ)' : '')"></div>
                                     <div class="mt-sub" x-text="(p.hand ? '✋ ยกมือขอพูด · ' : '') + ({ host: 'หัวห้อง', cohost: 'ผู้ช่วยหัวห้อง' }[p.role] || 'สมาชิก') + (p.mic ? ' · เปิดไมค์' : '')"></div>
