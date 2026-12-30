@@ -86,6 +86,14 @@ class BotRental extends Model
     }
 
     /**
+     * Scope: ยังไม่หมดอายุ (แบบรายเดือนที่เลยวันจบแล้วบางแถวยังค้างสถานะ active)
+     */
+    public function scopeCurrent($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', now()));
+    }
+
+    /**
      * Scope: Expired rentals
      */
     public function scopeExpired($query)

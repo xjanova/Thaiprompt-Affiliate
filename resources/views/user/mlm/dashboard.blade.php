@@ -53,7 +53,7 @@
     $kpis = [
         ['PV สะสม', 'Total PV', number_format((float) $member->total_pv), 'images/nova/deco/crystal.webp', 'PV ทีม '.number_format($teamPv)],
         ['แนะนำตรง', 'Direct', number_format((int) $member->total_direct_referrals).' คน', 'images/nova/mascot/welcome.webp', 'ทีมทั้งหมด '.number_format($teamTotal).' คน'],
-        ['รายได้สะสม', 'Earnings', $baht($member->total_earnings), 'images/nova/deco/coins.webp', 'รายได้สายงานทั้งหมด'],
+        ['รายได้สะสม', 'Earnings', $baht($networkIncome), 'images/nova/deco/coins.webp', 'คอมมิชชั่นสายงาน หักส่วนที่ถูกเรียกคืน'],
         ['ยศปัจจุบัน', 'Rank', $rankName($rankInfo['current']) ?? 'ยังไม่มียศ', 'images/nova/deco/lotus.webp', number_format($rankInfo['points']).' คะแนน'],
     ];
 @endphp
@@ -199,11 +199,13 @@
                 </div>
                 <dl class="nvm-kv">
                     <dt>PV เดือนนี้</dt><dd class="nvm-num">{{ number_format((float) ($retentionStatus['monthly_pv'] ?? 0)) }} / {{ number_format((float) ($retentionStatus['required_pv'] ?? 0)) }}</dd>
-                    @if(($retentionStatus['remaining_pv'] ?? 0) > 0)
+                    @if($retentionStatus['by_reading'] ?? false)
+                        <dt>ผ่านด้วย</dt><dd>บิลดูดวงเดือนนี้</dd>
+                    @elseif(($retentionStatus['remaining_pv'] ?? 0) > 0)
                         <dt>ต้องการเพิ่ม</dt><dd class="nvm-num">{{ number_format((float) $retentionStatus['remaining_pv']) }} PV</dd>
                     @endif
                     @if(($retentionStatus['days_since_last_purchase'] ?? null) !== null)
-                        <dt>ซื้อล่าสุด</dt><dd class="nvm-num">{{ $retentionStatus['days_since_last_purchase'] }} วันที่แล้ว</dd>
+                        <dt>ซื้อล่าสุด</dt><dd class="nvm-num">{{ $retentionStatus['days_since_last_purchase'] === 0 ? 'วันนี้' : $retentionStatus['days_since_last_purchase'].' วันที่แล้ว' }}</dd>
                     @endif
                 </dl>
                 @if($retentionStatus['in_grace_period'] ?? false)

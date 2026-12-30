@@ -12,14 +12,14 @@
 @php
     $pct = fn ($part, $whole) => $whole > 0 ? number_format($part / $whole * 100, 1).'%' : '0.0%';
     $funnelSteps = [
-        ['search', 'การเข้าชม', $funnel['visits'], '100%'],
-        ['send', 'คลิกสมัคร', $funnel['clicked_register'], $pct($funnel['clicked_register'], $funnel['visits'])],
-        ['users', 'ผู้มุ่งหวัง', $funnel['leads'], $pct($funnel['leads'], $funnel['visits'])],
+        ['search', 'คนเข้าชม', $funnel['visits'], '100%'],
+        ['users', 'อ่านจนจบหน้า', $funnel['read_to_end'], $pct($funnel['read_to_end'], $funnel['visits'])],
+        ['send', 'กดปุ่มสมัคร', $funnel['clicked_register'], $pct($funnel['clicked_register'], $funnel['visits'])],
         ['check', 'สมัครสำเร็จ', $funnel['conversions'], $pct($funnel['conversions'], $funnel['visits'])],
     ];
 
     // แกนกราฟ: ค่าสูงสุดของทั้งสองชุด (อย่างน้อย 1 กันหารศูนย์)
-    $peak = max(1, collect($daily)->max(fn ($d) => max($d['visits'], $d['leads'])));
+    $peak = max(1, collect($daily)->max(fn ($d) => max($d['visits'], $d['clicks'])));
     // ป้ายวันที่: ช่วงยาวแสดงห่างๆ ไม่ให้ตัวอักษรชนกัน
     $labelEvery = count($daily) > 31 ? 7 : (count($daily) > 10 ? 3 : 1);
 
@@ -65,22 +65,22 @@
 
 <div class="nvm-split">
     <section class="nvm-card nvm-box" aria-labelledby="nvm-ra-day-h" data-tour="marketing.recruit-stats.daily">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Daily</small><h2 id="nvm-ra-day-h">การเข้าชมและผู้มุ่งหวังรายวัน</h2></div></div>
-        <div class="nvm-tr-legend"><span><i></i>การเข้าชม</span><span><i class="is-lead"></i>ผู้มุ่งหวัง</span></div>
+        <div class="nvm-sec-h"><div><small class="nvm-latin">Daily</small><h2 id="nvm-ra-day-h">คนเข้าชมและคนที่กดสมัครรายวัน</h2></div></div>
+        <div class="nvm-tr-legend"><span><i></i>คนเข้าชม</span><span><i class="is-lead"></i>กดปุ่มสมัคร</span></div>
         <div class="nvm-tr-chart">
-            <div class="nvm-tr-chart__in" role="img" aria-label="กราฟแท่งการเข้าชมและผู้มุ่งหวังรายวัน {{ count($daily) }} วัน">
+            <div class="nvm-tr-chart__in" role="img" aria-label="กราฟแท่งคนเข้าชมและคนที่กดสมัครรายวัน {{ count($daily) }} วัน">
                 @foreach($daily as $i => $day)
-                    <div class="nvm-tr-day" title="{{ $day['date']->locale('th')->translatedFormat('j M') }} · เข้าชม {{ number_format($day['visits']) }} · ผู้มุ่งหวัง {{ number_format($day['leads']) }}">
+                    <div class="nvm-tr-day" title="{{ $day['date']->locale('th')->translatedFormat('j M') }} · เข้าชม {{ number_format($day['visits']) }} · กดสมัคร {{ number_format($day['clicks']) }}">
                         <div class="nvm-tr-day__bars">
                             <i style="--h: {{ round($day['visits'] / $peak * 100, 1) }}%"></i>
-                            <i class="is-lead" style="--h: {{ round($day['leads'] / $peak * 100, 1) }}%"></i>
+                            <i class="is-lead" style="--h: {{ round($day['clicks'] / $peak * 100, 1) }}%"></i>
                         </div>
                         <span class="nvm-num">{{ $i % $labelEvery === 0 ? $day['date']->format('j/n') : '' }}</span>
                     </div>
                 @endforeach
             </div>
         </div>
-        @if(collect($daily)->sum('visits') + collect($daily)->sum('leads') === 0)
+        @if(collect($daily)->sum('visits') + collect($daily)->sum('clicks') === 0)
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ยังไม่มีการเข้าชมในช่วงนี้ ลองแชร์ลิงก์หน้า Recruit ดูนะ</p>
         @endif
     </section>
