@@ -7,10 +7,12 @@ use App\Models\MlmGlobalSetting;
 use App\Models\Rank;
 use App\Models\VendorPackage;
 use App\Models\WalletSetting;
+use App\Services\Escrow\EscrowService;
 use App\Services\Gifts\GiftSettings;
 use App\Services\Pricing\NewShopGpFree;
 use App\Services\Pricing\PricingEngine;
 use App\Services\Seller\SellerProductService;
+use App\Services\ServiceTrades\JobPayments;
 use App\Services\ServiceTrades\TradeCatalog;
 use App\Services\Wallet\WalletIncomeSource;
 use App\Services\Wallet\WithdrawalTaxService;
@@ -241,14 +243,20 @@ class IncomePlanRates
     }
 
     /**
-     * เรียกช่าง/บริการ — ลูกค้าจ่ายค่าเรียกให้ระบบต่อบิล ส่วนค่างานสองฝ่ายตกลงและจ่ายกันเอง ผู้ให้บริการได้เต็มจำนวน
-     * เงินค่างานไม่ผ่านกระเป๋า จึงไม่มีค่าธรรมเนียมหรือภาษีตอนถอน
+     * เรียกช่าง/บริการ — ลูกค้าจ่ายค่าเรียกให้ระบบต่อบิล ส่วนค่างานสองฝ่ายตกลงกันเอง
+     * - จ่ายกันเอง: ผู้ให้บริการได้เต็มจำนวน ไม่ผ่านกระเป๋า จึงไม่มีค่าธรรมเนียมหรือภาษีตอนถอน
+     * - จ่ายผ่านแพลตฟอร์ม: หัก GP job_gp% จากผู้ให้บริการ ที่เหลือเข้ากระเป๋า
      *
-     * @return array{call_fee: float}
+     * @return array{call_fee: float, job_gp: float, release_hours: int, platform_pay: bool}
      */
     public function service(): array
     {
-        return ['call_fee' => $this->trades->fee()];
+        return [
+            'call_fee' => $this->trades->fee(),
+            'job_gp' => EscrowService::gpPercent(EscrowService::SERVICE_JOB),
+            'release_hours' => JobPayments::releaseHours(),
+            'platform_pay' => JobPayments::enabled(),
+        ];
     }
 
     /**

@@ -57,7 +57,7 @@
 @elseif($tree === 'mg')
     <p class="nvt-note" role="note">
         <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
-        <b>ผังผู้บริหาร</b> คิดจากค่า GP ของออเดอร์ที่ส่งสำเร็จ ค่าเที่ยวไรเดอร์ และค่าหิ้ว ลึก 20 ชั้น ตามผู้แนะนำตัวจริง
+        <b>ผังผู้บริหาร</b> คิดจากค่า GP ของออเดอร์ที่ส่งสำเร็จและงานบริการที่จ่ายผ่านแพลตฟอร์ม ค่าเที่ยวไรเดอร์ และค่าหิ้ว ลึก 20 ชั้น ตามผู้แนะนำตัวจริง
         <span class="is-yes"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>นับเฉพาะนักธุรกิจ</span>
         <span class="is-no"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ไม่นับคะแนน PV · ไม่ต้องรักษายอด</span>
     </p>

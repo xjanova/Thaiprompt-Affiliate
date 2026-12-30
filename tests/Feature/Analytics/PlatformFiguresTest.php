@@ -8,10 +8,13 @@ use App\Models\User;
 use App\Services\Analytics\PlatformIncome;
 use App\Services\Analytics\PlatformInsights;
 use App\Services\Analytics\SalesBySource;
+use App\Services\Escrow\EscrowService;
 use App\Services\GpSplitService;
 use App\Services\OrderDistributionService;
 use App\Services\Refunds\ShopRefundService;
 use App\Services\RefundService;
+use App\Services\ServiceBookingService;
+use App\Services\Wallet\WalletHoldService;
 use App\Support\Analytics\Period;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -165,6 +168,28 @@ class PlatformFiguresTest extends MoneyTestCase
         $this->assertEqualsWithDelta(950, $sales['buckets']['2026-12-30 15']['net'], 0.001);
         $this->assertSame(1, app(SalesBySource::class)->buyers(now()->startOfDay(), now()), 'คนเดียวซื้อสามที่ = 1 คน');
         $this->assertEqualsWithDelta(70, $this->income('today')['by_revenue']['hotel'], 0.001);
+    }
+
+    public function test_locked_service_money_is_held_for_others_until_the_job_settles(): void
+    {
+        $payer = $this->makeUser('ลูกค้า', 1000);
+        $payee = $this->makeUser('ช่าง');
+        $locked = fn () => collect(app(PlatformIncome::class)->held())->firstWhere('label', 'ล็อกไว้ระหว่างรองานบริการ')['amount'];
+
+        // ค่าเรียก 30 บาท ล็อกไว้ ยังไม่มีคนรับงาน → ไม่ใช่ยอดขาย ไม่ใช่รายได้
+        $this->raw('service_bookings', ['id' => 1, 'booking_number' => 'SB1', 'user_id' => $payer->id, 'service_id' => 1, 'base_price' => 30, 'total_amount' => 30, 'payment_status' => 'paid', 'status' => 'pending', 'scheduled_at' => now()]);
+        $fee = app(WalletHoldService::class)->hold($payer->wallet, 30, ServiceBookingService::HOLD_CALL_FEE, ServiceBookingService::HOLD_REFERENCE, 1, 'ค่าเรียก');
+        $this->assertSame([0.0, 0.0, 30.0], [$this->sales()['net'], $this->income()['revenue'], $locked()]);
+
+        // มีคนรับงาน → ตัดจริง
+        app(WalletHoldService::class)->capture($fee);
+        $this->assertSame([30.0, 0.0], [$this->sales()['net'], $locked()]);
+
+        // ค่างาน 500 บาทจ่ายผ่านระบบ พักไว้จนงานจบ แล้ว GP 10% จึงเป็นรายได้
+        $escrow = app(EscrowService::class)->open(EscrowService::SERVICE_JOB, 1, 'SB1', $payer, $payee, 500);
+        $this->assertSame([0.0, 500.0], [$this->income()['revenue'], $locked()]);
+        app(EscrowService::class)->settle($escrow, 0, 'done');
+        $this->assertSame([50.0, 0.0], [$this->income()['by_revenue']['service'], $locked()]);
     }
 
     public function test_a_source_that_cannot_be_read_is_reported_not_hidden(): void

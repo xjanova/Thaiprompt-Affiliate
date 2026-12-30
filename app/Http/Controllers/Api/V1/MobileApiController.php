@@ -862,6 +862,8 @@ class MobileApiController extends Controller
                     // คำขอถอนถูกหักจาก balance ตั้งแต่ตอนส่งคำขอ → ใช้ได้ = balance · รอดำเนินการ = คำขอที่ยังไม่จบ
                     'availableBalance' => $wallet->availableAmount(),
                     'pendingBalance' => $wallet->pendingWithdrawalAmount(),
+                    // ล็อกไว้ เช่น ค่าธรรมเนียมเรียกบริการระหว่างรอคนรับงาน (หักจาก balance แล้ว)
+                    'heldBalance' => $wallet->heldAmount(),
                     'totalIncome' => round((float) ($statistics['total_income'] ?? 0), 2),
                     'totalExpense' => round((float) ($statistics['total_expense'] ?? 0), 2),
                     'thisMonthIncome' => $statistics['this_month_income'],
@@ -957,6 +959,9 @@ class MobileApiController extends Controller
                             'amount' => round(abs((float) $tx->amount), 2),
                             'title' => $tx->description ?? $this->getTransactionTitle($tx),
                             'status' => $tx->status ?? 'completed',
+                            // held | captured | released (null = รายการทั่วไป)
+                            'holdState' => $tx->holdState(),
+                            'statusLabel' => $tx->status_label,
                             'date' => $tx->created_at->format('d M Y H:i'),
                             'dateRelative' => $tx->created_at->diffForHumans(),
                             'referenceType' => $tx->reference_type,

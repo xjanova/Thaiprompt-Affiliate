@@ -10,6 +10,7 @@ use App\Models\ServiceCategory;
 use App\Services\ServiceBookingService;
 use App\Services\ServicePricingService;
 use App\Services\ServiceTrades\BookingIntakePresenter;
+use App\Services\ServiceTrades\JobPayments;
 use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -43,7 +44,8 @@ class ServiceBookingController extends Controller
         protected ServiceBookingService $bookingService,
         protected ServicePricingService $pricingService,
         protected TradeCatalog $trades,
-        protected BookingIntakePresenter $intakePresenter
+        protected BookingIntakePresenter $intakePresenter,
+        protected JobPayments $jobPayments
     ) {}
 
     /**
@@ -386,6 +388,57 @@ class ServiceBookingController extends Controller
     }
 
     /**
+     * จ่ายค่างานผ่านแพลตฟอร์ม (ระบบพักเงินไว้จนงานเรียบร้อย) {amount: ราคาที่เห็นตอนกด}
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function payJob(Request $request, ServiceBooking $booking)
+    {
+        abort_unless((int) $booking->user_id === (int) auth()->id(), 403);
+        $amount = (float) $this->validateJobPayment($request)['amount'];
+
+        return $this->jobPaymentResult(fn () => $this->jobPayments->pay($booking, $amount),
+            'จ่ายค่างาน '.JobPayments::baht($amount).' แล้ว ระบบพักเงินไว้จนคุณยืนยันว่างานเรียบร้อย');
+    }
+
+    /**
+     * ยืนยันว่างานเรียบร้อย → จ่ายคนรับงานทันที
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function confirmJob(ServiceBooking $booking)
+    {
+        abort_unless((int) $booking->user_id === (int) auth()->id(), 403);
+
+        return $this->jobPaymentResult(fn () => $this->jobPayments->confirm($booking), "จ่ายค่างานให้{$booking->provider_word}แล้ว ขอบคุณที่ยืนยัน");
+    }
+
+    /**
+     * แจ้งปัญหาเรื่องค่างานที่พักไว้ {type, description} → ทีมงานตัดสิน เงินยังไม่ออก
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function reportJob(Request $request, ServiceBooking $booking)
+    {
+        abort_unless((int) $booking->user_id === (int) auth()->id(), 403);
+        $data = $this->validateJobReport($request);
+
+        return $this->jobPaymentResult(fn () => $this->jobPayments->report($booking, $data['type'], $data['description']),
+            'แจ้งทีมงานแล้ว เงินยังพักอยู่ในระบบจนกว่าจะตัดสิน');
+    }
+
+    private function jobPaymentResult(callable $action, string $message)
+    {
+        try {
+            $action();
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', $message);
+    }
+
+    /**
      * รายการจองของฉัน
      *
      * @return \Illuminate\View\View
@@ -471,6 +524,8 @@ class ServiceBookingController extends Controller
             'reason' => 'required|string|max:500',
         ]);
 
+        $hadJobMoney = (bool) $this->jobPayments->of($booking)?->isOpen();
+
         try {
             $this->bookingService->cancelBooking(
                 $booking,
@@ -480,7 +535,8 @@ class ServiceBookingController extends Controller
 
             return redirect()
                 ->route('user.bookings.show', $booking)
-                ->with('success', 'ยกเลิกแล้ว'.($booking->isCallFee() && $booking->payment_status === 'paid' ? ' ไม่คืนค่าธรรมเนียมเพราะมีคนรับงานแล้ว' : ''));
+                ->with('success', 'ยกเลิกแล้ว'.($booking->isCallFee() && $booking->payment_status === 'paid' ? ' ไม่คืนค่าธรรมเนียมเพราะมีคนรับงานแล้ว' : '')
+                    .($hadJobMoney ? ' ค่างานที่พักไว้กลับเข้ากระเป๋าครบแล้ว' : ''));
         } catch (\Exception $e) {
             return redirect()
                 ->back()
