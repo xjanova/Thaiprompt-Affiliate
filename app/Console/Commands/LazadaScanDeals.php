@@ -18,6 +18,7 @@ use App\Services\RiderNotificationService;
 use App\Services\Seller\ProductVariantService;
 use App\Services\Sourcing\SourcingCategories;
 use App\Support\LazadaDealSettings;
+use App\Support\LazadaGiveaway;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -133,7 +134,7 @@ class LazadaScanDeals extends Command
         // ด่านคุณภาพ — ส่วนลดอย่างเดียวเชื่อไม่ได้ (ผู้ขายตั้งราคาก่อนลดเองได้)
         // ต้องมีร่องรอยว่ามีคนซื้อจริงและพอใจจริงประกอบด้วย
         $candidates = collect($found['rows'])
-            ->filter(fn (array $row) => $isDeal($row) && $row['rating'] >= $minRating && $row['review_count'] >= $minReviews && $row['sold_count'] >= $minSold)
+            ->filter(fn (array $row) => ! LazadaGiveaway::matches($row['name']) && $isDeal($row) && $row['rating'] >= $minRating && $row['review_count'] >= $minReviews && $row['sold_count'] >= $minSold)
             ->sortByDesc('discount_percent')->take(self::FEED_MAX)->keyBy('item_id');
         $summary['candidates'] = $candidates->count();
 
@@ -173,7 +174,8 @@ class LazadaScanDeals extends Command
         $lowCommission = 0;
         foreach ($candidates as $itemId => $row) {
             $feedItem = $eligible[(string) $itemId] ?? null;
-            if ($feedItem === null) {
+            // ชื่อในฟีดเป็นอีกภาษากับหน้ารายการได้ จึงดูคำว่าของแถมทั้งสองชื่อ
+            if ($feedItem === null || LazadaGiveaway::matches($feedItem['name'])) {
                 continue;
             }
             $row = LazadaDealScanner::withFeedPrice($row, (float) $feedItem['price']);

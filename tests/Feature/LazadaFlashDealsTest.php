@@ -43,6 +43,9 @@ class LazadaFlashDealsTest extends TestCase
 
     private bool $feedDown = false;
 
+    /** @var array<string, string> เลขสินค้า → ชื่อในฟีด (ไม่ระบุ = ชื่อธรรมดา) */
+    private array $feedNames = [];
+
     /** @var array<int, string> ที่อยู่ทุกแห่งที่เซิร์ฟเวอร์เรียก */
     private array $called = [];
 
@@ -71,7 +74,7 @@ class LazadaFlashDealsTest extends TestCase
             $ids = array_map('strval', json_decode((string) ($query['productIds'] ?? '[]'), true) ?: []);
 
             return Http::response($this->feedDown ? ['code' => 'ApiCallLimit', 'message' => 'x'] : ['code' => '0', 'result' => ['data' => collect($ids)
-                ->filter(fn ($id) => isset($this->feed[$id]))->map(fn ($id) => ['productId' => $id, 'productName' => 'ของ '.$id, 'discountPrice' => (string) $this->feed[$id][0],
+                ->filter(fn ($id) => isset($this->feed[$id]))->map(fn ($id) => ['productId' => $id, 'productName' => $this->feedNames[$id] ?? 'ของ '.$id, 'discountPrice' => (string) $this->feed[$id][0],
                     'totalCommissionRate' => (string) ($this->feed[$id][1] ?? 0.08), 'stock' => 9, 'outOfStock' => $this->feed[$id][2] ?? false])->values()->all()]]);
         });
     }
@@ -115,6 +118,23 @@ class LazadaFlashDealsTest extends TestCase
         $this->assertNull($shown['10001']->fresh()->compare_at_price);
         $this->assertNull($shown['10001']->fresh()->deal_verified_at);
         $this->assertTrue($shown['10004']->fresh()->deal_verified_at->equalTo(now()), 'ชิ้นที่ยังลดอยู่ต้องได้เวลายืนยันใหม่ทุกรอบ');
+    }
+
+    public function test_giveaway_pages_are_dropped_by_the_listing_name_or_the_feed_name(): void
+    {
+        $this->feed = ['10001' => [1000], '10002' => [1000], '10003' => [1000]];
+        // ชื่อไทยในหน้ารายการไม่บอกว่าเป็นของแถม แต่ชื่อในฟีดบอก
+        $this->feedNames = ['10003' => '[Gwp] Butterbear Rainy Umbrella, the Cutest Butter Bear Umbrella.'];
+        $this->scan();
+        $this->search([
+            $this->row('10001', 1000, 2000),
+            $this->row('10002', 1000, 2000, ['name' => '(ของแถม ห้ามกดสั่ง) MEGAMAN หลอดไฟ Bulb A60 5W แสง Cool White']),
+            $this->row('10003', 1000, 2000, ['name' => 'ร่มกันฝนลายหมีเนย']),
+        ]);
+        $this->scan();
+
+        $this->assertSame(['10001'], MarketplaceProduct::pluck('external_product_id')->all());
+        $this->assertSame(['10001'], Product::where('is_affiliate', true)->pluck('external_product_id')->all());
     }
 
     public function test_when_the_feed_is_down_nothing_unconfirmed_is_shown(): void

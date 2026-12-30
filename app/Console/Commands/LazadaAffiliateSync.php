@@ -6,6 +6,7 @@ use App\Models\MarketplaceAccount;
 use App\Models\MarketplacePlatform;
 use App\Models\MarketplaceProduct;
 use App\Services\Marketplace\LazadaAffiliateService;
+use App\Support\LazadaGiveaway;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -103,6 +104,7 @@ class LazadaAffiliateSync extends Command
         // ── 2) เก็บสินค้าหมวดละ perCat (ยิง feed ต่อหมวด แบ่งหน้าลึก) ──
         $byCat = [];
         $noComm = 0;
+        $giveaways = 0;
         foreach ($categories as $cat) {
             $picked = [];
             for ($p = 1; $p <= $catPages && count($picked) < $perCat; $p++) {
@@ -119,6 +121,12 @@ class LazadaAffiliateSync extends Command
                     }
                     if (($it['commission_rate'] ?? 0) <= 0) {
                         $noComm++;
+
+                        continue;
+                    }
+                    // หน้าของแถมต้องไม่กินโควตาของหมวด
+                    if (LazadaGiveaway::matches($it['name'])) {
+                        $giveaways++;
 
                         continue;
                     }
@@ -143,7 +151,7 @@ class LazadaAffiliateSync extends Command
         }
         ksort($byCat);
 
-        $this->info('📦 เก็บได้ '.count($byCat).' หมวด | ข้ามไม่มีค่าคอม: '.$noComm.' | นำเข้าสูงสุด '.array_sum(array_map('count', $byCat)).' ชิ้น');
+        $this->info('📦 เก็บได้ '.count($byCat).' หมวด | ข้ามไม่มีค่าคอม: '.$noComm.' | ข้ามของแถม: '.$giveaways.' | นำเข้าสูงสุด '.array_sum(array_map('count', $byCat)).' ชิ้น');
 
         // ── 3) นำเข้า (ดึงลิงก์ค่าคอมต่อชิ้น) ──
         $imported = 0;

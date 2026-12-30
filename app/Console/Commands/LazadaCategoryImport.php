@@ -8,6 +8,7 @@ use App\Models\MarketplacePlatform;
 use App\Models\MarketplaceProduct;
 use App\Models\ProductCategory;
 use App\Services\Marketplace\LazadaAffiliateService;
+use App\Support\LazadaGiveaway;
 use Illuminate\Console\Command;
 
 /**
@@ -187,7 +188,7 @@ class LazadaCategoryImport extends Command
                 $price = (float) $it['price'];
                 $com = round((float) $it['commission_rate'] * 100, 2);
 
-                if (empty($it['image']) || $it['out_of_stock'] || $price <= 0
+                if (LazadaGiveaway::matches($it['name']) || empty($it['image']) || $it['out_of_stock'] || $price <= 0
                     || $com < $minCom
                     || ($maxPrice > 0 && $price > $maxPrice)) {
                     $r['rejected']++;
