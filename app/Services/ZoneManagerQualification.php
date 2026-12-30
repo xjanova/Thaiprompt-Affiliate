@@ -7,6 +7,7 @@ use App\Models\ClassroomCourse;
 use App\Models\ClassroomEnrollment;
 use App\Models\ClassroomLesson;
 use App\Models\ClassroomLessonProgress;
+use App\Models\FreshMarketOrder;
 use App\Models\Setting;
 use App\Models\ZoneClaim;
 use App\Models\ZoneManagerAppointment;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * 0. กดเข้ารับการสอบเป็นผู้จัดการเขต (ZoneManagerCandidate) — ไม่กดไม่บันทึกผล
  * 1. เรียนจบทุกบทของหลักสูตรที่ต้องรู้
  * 2. สอบผ่านทุกหลักสูตรที่ต้องรู้ → ได้สิทธิ์จองเขต
- * 3. จองเขตแรกแล้วเริ่มจับเวลา: บิลที่สั่งภายในเวลา ในอำเภอที่จองไว้ และแบ่งปันผลแล้ว ต้องครบจำนวน
+ * 3. จองเขตแรกแล้วเริ่มจับเวลา: บิลที่สั่งภายในเวลา ในอำเภอที่จองไว้ และลูกค้าจ่ายสำเร็จแล้ว ต้องครบจำนวน
  * 4. ต้องครบก่อนวันกำหนด (deadline) ไม่ทัน = ระบบปล่อยเขตคืนเอง (ZoneMapService::releaseOverdue)
  *
  * บังคับตอนเพิ่มผู้จัดการเขตคนใหม่ (หน้าแบ่ง GP) และตอนออกหนังสือแต่งตั้ง
@@ -142,7 +143,7 @@ class ZoneManagerQualification
     }
 
     /**
-     * จำไว้ว่าใครครบทุกข้อแล้ว — ระหว่างรออนุมัติ ถ้าเกณฑ์เข้มขึ้นหรือมีบิลคืนเงิน เขตยังไม่ถูกปล่อย
+     * จำไว้ว่าใครครบทุกข้อแล้ว — ระหว่างรออนุมัติ ถ้าเกณฑ์เข้มขึ้น เขตยังไม่ถูกปล่อย (คืนเงินจนบิลต่ำกว่าเกณฑ์ตอนที่ผ่าน = ไม่คุ้มครองแล้ว)
      */
     public function markPassed(): void
     {
@@ -153,7 +154,7 @@ class ZoneManagerQualification
         ZoneManagerCandidate::query()->whereNotNull('trial_started_at')->whereNull('passed_at')
             ->chunkById(200, function ($candidates) {
                 $passed = array_keys(array_filter($this->evaluate($candidates->pluck('user_id')->all()), fn (array $c) => $c['passed']));
-                ZoneManagerCandidate::query()->whereIn('user_id', $passed)->whereNull('passed_at')->update(['passed_at' => now()]);
+                ZoneManagerCandidate::query()->whereIn('user_id', $passed)->whereNull('passed_at')->update(['passed_at' => now(), 'passed_bills' => self::minBills()]);
             });
     }
 
@@ -177,14 +178,19 @@ class ZoneManagerQualification
         foreach ($userIds as $userId) {
             $candidate = $candidates->get($userId);
             $cutoff = $candidate?->trial_started_at !== null ? $candidate->trial_ends_at : $deadline;
-            if ($cutoff !== null && $cutoff->lte(now()) && $candidate?->passed_at === null) {
+            if ($cutoff !== null && $cutoff->lte(now())) {
                 $out[$userId] = $cutoff;
             }
         }
 
         $checks = $this->evaluate(array_keys($out));
 
-        return array_filter($out, fn (int $userId) => ! $checks[$userId]['passed'], ARRAY_FILTER_USE_KEY);
+        return array_filter($out, function (int $userId) use ($checks, $candidates) {
+            $candidate = $candidates->get($userId);
+            $passedBefore = $candidate?->passed_at !== null && $checks[$userId]['bills'] >= (int) $candidate->passed_bills;
+
+            return ! $checks[$userId]['passed'] && ! $passedBefore;
+        }, ARRAY_FILTER_USE_KEY);
     }
 
     /**
@@ -237,7 +243,7 @@ class ZoneManagerQualification
         app(ZoneMapService::class)->releaseOverdue([$userId]);
 
         $restarted = ZoneManagerCandidate::query()->where('user_id', $userId)->where('trial_ends_at', '<', now())
-            ->update(['trial_started_at' => null, 'trial_ends_at' => null, 'passed_at' => null, 'round' => DB::raw('round + 1')]) === 1;
+            ->update(['trial_started_at' => null, 'trial_ends_at' => null, 'passed_at' => null, 'passed_bills' => null, 'round' => DB::raw('round + 1')]) === 1;
         $this->startTrialIfReady($userId);
 
         return $restarted;
@@ -363,7 +369,7 @@ class ZoneManagerQualification
                 $missing[] = 'ยังสอบไม่ผ่าน '.count($unexamined).' หลักสูตร ('.implode(', ', $unexamined).')';
             }
             if ($count < $minBills) {
-                $missing[] = 'บิลที่แบ่งปันผลแล้วในเขต '.number_format($count).' จาก '.number_format($minBills).' บิล'.($status === self::EXPIRED ? ' (หมดเวลาแล้ว)' : '');
+                $missing[] = 'บิลที่ลูกค้าจ่ายแล้วในเขต '.number_format($count).' จาก '.number_format($minBills).' บิล'.($status === self::EXPIRED ? ' (หมดเวลาแล้ว)' : '');
             }
 
             $out[$userId] = [
@@ -433,9 +439,11 @@ class ZoneManagerQualification
     }
 
     /**
-     * จำนวนบิลที่แบ่งปันผลแล้ว ในอำเภอที่แต่ละคนจองอยู่ และสั่งภายในช่วงทำผลงาน (ยังไม่เริ่มจับเวลา = 0)
+     * จำนวนบิลที่ลูกค้าจ่ายสำเร็จ ในอำเภอที่แต่ละคนจองอยู่ และสั่งภายในช่วงทำผลงาน (ยังไม่เริ่มจับเวลา = 0)
      *
-     * - ดูเวลาที่สั่งซื้อ แต่ต้องแบ่งปันผลแล้วก่อนหมดเวลาด้วย: หมดเวลาแล้วไม่ครบ เขตถูกปล่อย บิลจึงไม่นับ
+     * - เจ้าของสั่ง 2026-12-30: บิลสำเร็จ = ลูกค้าจ่ายสำเร็จ ไม่ต้องรอพ้นช่วงคืนสินค้า (เงินปันผลยังแบ่งตามรอบเดิม)
+     *   ออเดอร์จำอำเภอของร้านไว้ตั้งแต่ตอนสั่ง จึงนับได้แม้ร้านยังไม่เสีย GP · ยกเลิกหรือคืนเงินแล้วไม่นับ
+     * - ค่าเที่ยว ค่าหิ้ว งานบริการ และร้านเคลื่อนที่ รู้อำเภอจริงตอนแบ่งเงิน จึงนับจากแถวหัวด้วย
      * - ใช้แถวหัวของการแบ่งเงิน (ตัวเดียวกับ KeymanZoneReport) — บิลที่คืนเงินแล้วไม่นับ
      * - นับได้ก่อนได้รับอนุมัติ: แถวหัวจำอำเภอไว้เสมอ แม้ตอนนั้นส่วนแบ่งเข้ากระเป๋ากลาง
      * - ออเดอร์ที่ไรเดอร์ส่งมี 2 แถว (GP + ค่าเที่ยว) เลขออเดอร์เดียวกัน = 1 บิล
@@ -447,6 +455,9 @@ class ZoneManagerQualification
     {
         $bills = $this->bills($userIds, 'gp_split_orders', 'orders', 'order_id')->selectRaw('c.user_id, o.order_number as bill')
             ->union($this->bills($userIds, 'fresh_market_gp_split_orders', 'fresh_market_orders', 'fresh_market_order_id')->selectRaw('c.user_id, o.order_number as bill'));
+
+        $bills->union($this->paidOrders($userIds, 'orders', 'status', ['paid'], ['cancelled', 'refunded']))
+            ->union($this->paidOrders($userIds, 'fresh_market_orders', 'order_status', ['paid', 'released'], [FreshMarketOrder::STATUS_CANCELLED, FreshMarketOrder::STATUS_DELIVERY_FAILED]));
 
         // ค่าเที่ยว ค่าหิ้ว งานบริการ: เลขบิลจำไว้ในแถวจ่ายเงิน · วันที่สั่งอยู่ที่ตารางงานของแต่ละแบบ
         foreach (['trip' => 'rider_jobs', 'errand' => 'brand_errands', 'service' => 'escrow_payments'] as $type => $table) {
@@ -464,21 +475,47 @@ class ZoneManagerQualification
     }
 
     /**
+     * การจองของคนกลุ่มนี้ × ออเดอร์ที่ลูกค้าจ่ายสำเร็จของร้านในอำเภอนั้น
+     *
+     * @param  array<int, int>  $userIds
+     * @param  array<int, string>  $paid  payment_status ที่ถือว่าจ่ายแล้ว
+     * @param  array<int, string>  $dead  สถานะออเดอร์ที่ไม่นับ
+     */
+    private function paidOrders(array $userIds, string $table, string $statusColumn, array $paid, array $dead): Builder
+    {
+        return $this->inTrial(DB::table((new ZoneClaim)->getTable().' as c')
+            ->join((new ZoneManagerCandidate)->getTable().' as k', 'k.user_id', '=', 'c.user_id')
+            ->join($table.' as o', 'o.zone_amp_code', '=', 'c.amp_code')
+            ->whereIn('c.user_id', $userIds)
+            ->whereIn('o.payment_status', $paid)
+            ->whereNotIn('o.'.$statusColumn, $dead)
+            ->whereNull('o.deleted_at'))
+            ->selectRaw('c.user_id, o.order_number as bill');
+    }
+
+    /**
+     * สั่งหลังจองอำเภอนั้น และอยู่ในช่วงทำผลงาน
+     */
+    private function inTrial(Builder $query): Builder
+    {
+        return $query->whereColumn('o.created_at', '>=', 'c.created_at')
+            ->whereColumn('o.created_at', '>=', 'k.trial_started_at')
+            ->whereColumn('o.created_at', '<=', 'k.trial_ends_at');
+    }
+
+    /**
      * การจองของคนกลุ่มนี้ × บิลที่แบ่งเงินแล้วในอำเภอนั้น
      *
      * @param  array<int, int>  $userIds
      */
     private function bills(array $userIds, string $header, string $source, string $key): Builder
     {
-        return DB::table((new ZoneClaim)->getTable().' as c')
+        return $this->inTrial(DB::table((new ZoneClaim)->getTable().' as c')
             ->join((new ZoneManagerCandidate)->getTable().' as k', 'k.user_id', '=', 'c.user_id')
             ->join($header.' as g', 'g.zone_amp_code', '=', 'c.amp_code')
             ->join($source.' as o', 'o.id', '=', 'g.'.$key)
             ->whereIn('c.user_id', $userIds)
             ->whereNotNull('g.zone_amount')
-            ->whereNull('g.zone_reversed_at')
-            ->whereColumn('o.created_at', '>=', 'c.created_at')
-            ->whereColumn('o.created_at', '>=', 'k.trial_started_at')
-            ->whereColumn('o.created_at', '<=', 'k.trial_ends_at');
+            ->whereNull('g.zone_reversed_at'));
     }
 }
