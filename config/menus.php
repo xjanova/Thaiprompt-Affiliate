@@ -53,18 +53,6 @@ return [
             'accent' => '#1877F2',
         ],
 
-        // 🎥 ห้องประชุมออนไลน์ (2026-12-30)
-        [
-            'id' => 'meeting-rooms',
-            'label' => 'ห้องประชุม',
-            'icon' => 'fas fa-video',
-            'route' => 'meeting.index',
-            'order' => 1,
-            'permissions' => [],
-            'condition' => 'canHostMeetings',
-            'strict_condition' => true,
-        ],
-
         [
             'id' => 'dashboard',
             'label' => 'แดชบอร์ด',
@@ -75,6 +63,19 @@ return [
         ],
 
         // ───────────────────────────── งานประจำวัน — คิวที่รอแอดมินทำ (counter = ตัวเลขงานค้าง ดู AdminWorkQueueService) ─────────────────────────────
+
+        // 🎥 ห้องประชุมออนไลน์ (2026-12-30)
+        [
+            'id' => 'meeting-rooms',
+            'section' => 'daily',
+            'label' => 'ห้องประชุม',
+            'icon' => 'fas fa-video',
+            'route' => 'meeting.index',
+            'order' => 99,
+            'permissions' => [],
+            'condition' => 'canHostMeetings',
+            'strict_condition' => true,
+        ],
 
         [
             'id' => 'withdrawals-pending',
