@@ -104,6 +104,7 @@ class HotelFiguresTest extends TestCase
     public function test_the_year_chart_has_every_month_once_on_the_31st(): void
     {
         $this->assertCount(12, Period::preset('365d')->buckets());
+        $this->book('2026-11-05', '2026-11-06', '2026-11-01 10:00');
         $this->actingAs($this->owner)->get(route('hotel-admin.dashboard', ['period' => '365d']))->assertOk()
             ->assertSee('ก.พ. 69')->assertSee('พ.ย. 69');
     }
