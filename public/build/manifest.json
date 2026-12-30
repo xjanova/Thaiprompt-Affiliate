@@ -17,12 +17,17 @@
     "isEntry": true
   },
   "resources/css/admin-royal.css": {
-    "file": "assets/admin-royal-B2l7uhlk.css",
+    "file": "assets/admin-royal-B93PEjp5.css",
     "src": "resources/css/admin-royal.css",
     "isEntry": true
   },
+  "resources/css/analytics.css": {
+    "file": "assets/analytics-CpKzw0lQ.css",
+    "src": "resources/css/analytics.css",
+    "isEntry": true
+  },
   "resources/css/app.css": {
-    "file": "assets/app-D3k2WvSp.css",
+    "file": "assets/app-D4uuMPEV.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
@@ -32,7 +37,7 @@
     "isEntry": true
   },
   "resources/css/theme-v4.css": {
-    "file": "assets/theme-v4-MnGxUld7.css",
+    "file": "assets/theme-v4-B8jQM69F.css",
     "src": "resources/css/theme-v4.css",
     "isEntry": true
   },
