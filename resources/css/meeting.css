@@ -188,6 +188,41 @@
 .mt-preview video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 .mt-preview-btns { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 10px; }
 
+/* ── เสียง: แถบระดับ ไมค์ และการ์ดของคนแชร์จอ ── */
+.mt-level { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(128, 128, 140, .35); }
+.mt-level i { display: block; height: 100%; border-radius: inherit; background: var(--ok); transform: scaleX(0); transform-origin: 0 50%; transition: transform .1s linear; }
+.mt-level.in-btn { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 4px; background: rgba(0, 0, 0, .22); }
+.mt-level.in-btn i { background: #0c7a3d; }
+.mt-dock-wrap { position: relative; }
+.mt-micwarn { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); z-index: 20; max-width: calc(100vw - 24px); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+.mt-soundrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); text-align: left; }
+.mt-soundrow .ic, .mt-choice .ic { flex: none; width: 24px; height: 24px; }
+.mt-soundrow .who { flex: 1; min-width: 0; }
+.mt-soundrow .mt-level { margin-top: 6px; }
+.mt-sharecard { width: min(460px, 100%); max-height: 100%; overflow-y: auto; padding: 20px; display: grid; gap: 12px; }
+.mt-choice { width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 14px 16px; border-radius: 14px; text-align: left; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); cursor: pointer; }
+.mt-choice:hover { border-color: var(--line-2); }
+.mt-choice.primary { background: var(--accent-grad); color: var(--accent-ink); border-color: transparent; }
+.mt-choice b { display: block; font-size: 16px; }
+.mt-choice small { display: block; font-size: 13px; opacity: .85; }
+.mt-volume { display: flex; align-items: center; gap: 8px; padding: 0 10px; min-height: 42px; }
+.mt-volume input { width: 110px; accent-color: var(--accent); }
+.mt-toast.is-key { background: var(--accent-grad); color: var(--accent-ink); font-weight: 700; font-size: 16px; padding: 14px 22px; }
+
+/* ── กำลังดูจอแชร์หรือสไลด์: ทุกอย่างนิ่ง ไม่มีแสงหรือการเคลื่อนไหวทับภาพ ── */
+.mt-root.is-calm .mt-sparks, .mt-root.is-calm .mt-wave { display: none; }
+.mt-root.is-calm .mt-bg { animation-play-state: paused; }
+.mt-root.is-calm .mt-tile, .mt-root.is-calm .mt-toast { transition: none; }
+.mt-root.is-calm .mt-hand, .mt-root.is-calm .mt-toast, .mt-root.is-calm .mt-tile.is-speaking::before { animation: none; }
+.mt-root.is-calm .mt-focus { backdrop-filter: none; -webkit-backdrop-filter: none; background: #060b1a; }
+.mt-root.is-calm[data-theme="pavilion"] .mt-focus { background: #1d0f30; }
+.mt-root.is-calm[data-theme="market"] .mt-focus { background: #fffdf6; }
+.mt-root.is-calm .mt-tile.is-speaking { box-shadow: none; }
+.mt-root.is-calm .mt-tile.is-speaking::before { box-shadow: inset 0 0 0 3px var(--line-2); }
+/* จอคอม: ป้ายชื่อและแถบเสียงโผล่เมื่อเลื่อนเมาส์เข้าจอแชร์ ไม่บังภาพหรือคำบรรยายของคลิป */
+@media (hover: hover) { .mt-onhover { opacity: 0; } .mt-focus:hover .mt-onhover, .mt-focus:focus-within .mt-onhover { opacity: 1; } }
+@media (min-width: 861px) { .mt-root.is-calm[data-theme="pavilion"] .has-focus .mt-tile.is-speaking { height: 104px; } }
+
 /* ── แสงและการเคลื่อนไหว (จังหวะของช่องคนอยู่ใน resources/js/meeting/motion.js) ── */
 @keyframes mt-breathe { to { transform: scale(1.035); } }
 .mt-ghost { position: fixed; z-index: 5; pointer-events: none; display: grid; place-items: center; border-radius: var(--radius); background: var(--tile); border: 1px solid var(--line-2); }

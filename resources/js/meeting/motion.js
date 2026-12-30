@@ -1,6 +1,6 @@
 /**
  * อนิเมชันของห้องประชุม: คนเข้าโผล่พร้อมแสงวาบ คนออกจางหาย ทุกช่องเลื่อนไปที่ใหม่เอง
- * จอแชร์/สไลด์เปิดตัวพร้อมแสงวิ่ง และเปลี่ยนธีมด้วยคลื่นแสงทั้งจอ
+ * ขยายคนพร้อมแสงวิ่ง และเปลี่ยนธีมด้วยคลื่นแสงทั้งจอ · ระหว่างแชร์จอหรือเปิดสไลด์ทุกอย่างนิ่ง (calm)
  *
  * ขยับเฉพาะ transform / opacity และหยุดทั้งหมดเมื่อเครื่องตั้งค่า "ลดการเคลื่อนไหว"
  */
@@ -22,6 +22,9 @@ function place(el) {
 }
 
 export class TileMotion {
+    /** กำลังแชร์จอหรือเปิดสไลด์: จำตำแหน่งไว้แต่ไม่เล่นอะไร */
+    calm = false;
+
     #grid = null;
 
     #root = null;
@@ -64,7 +67,7 @@ export class TileMotion {
 
     #settle() {
         if (!this.#grid?.isConnected) return;
-        const quiet = still.matches || document.hidden || performance.now() - this.#resizedAt < 250;
+        const quiet = this.calm || still.matches || document.hidden || performance.now() - this.#resizedAt < 250;
         const next = new Map();
         let fresh = 0;
         for (const el of this.#grid.querySelectorAll(':scope > .mt-tile')) {
@@ -98,7 +101,7 @@ export class TileMotion {
 
     #leave(el) {
         const old = this.#last.get(el);
-        if (!old || el.isConnected || still.matches || document.hidden) return;
+        if (!old || el.isConnected || this.calm || still.matches || document.hidden) return;
         const ghost = document.createElement('div');
         ghost.className = 'mt-ghost';
         Object.assign(ghost.style, { left: `${old.x}px`, top: `${old.y}px`, width: `${old.w}px`, height: `${old.h}px` });
@@ -112,7 +115,7 @@ export class TileMotion {
     }
 }
 
-/** จอใหญ่ (แชร์จอ / สไลด์ / ขยายคน) เปิดตัว */
+/** จอใหญ่ตอนขยายคน เปิดตัว */
 export function reveal(el) {
     if (!el || still.matches) return;
     el.animate([
@@ -120,17 +123,6 @@ export function reveal(el) {
         { opacity: 1, transform: 'none', filter: 'none' },
     ], { duration: 640, easing: SPRING });
     sweep(el);
-}
-
-/** พลิกหน้าสไลด์ไปทางซ้ายหรือขวา */
-export function turnPage(el, step) {
-    if (!el || still.matches) return;
-    const side = step > 0 ? 1 : -1;
-    el.animate([
-        { opacity: 0, transform: `perspective(1400px) translateX(${side * 9}%) rotateY(${side * -14}deg) scale(.96)`, filter: 'brightness(1.7)' },
-        { opacity: 1, transform: 'none', filter: 'none' },
-    ], { duration: 460, easing: GLIDE });
-    if (el.parentElement) sweep(el.parentElement);
 }
 
 /** คลื่นแสงทั้งจอตอนเปลี่ยนธีมหรือเข้าห้อง */
