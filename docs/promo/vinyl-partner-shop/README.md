@@ -4,9 +4,9 @@
 
 | ขนาด (กว้าง × สูง) | บนป้าย | ไฟล์ JPG |
 |---|---|---|
-| 100 × 50 ซม. | ไรเดอร์ · โลโก้ · QR | 4725 × 2363 px (120 dpi) |
-| 200 × 80 ซม. | แม่ค้า · โลโก้ · QR · ไรเดอร์ | 7874 × 3150 px (100 dpi) |
-| 300 × 100 ซม. | แม่ค้า · โลโก้ · QR · ไรเดอร์ | 8504 × 2835 px (72 dpi) |
+| 100 × 50 ซม. | น้องพร้อม · โลโก้ · QR · ไรเดอร์ | 4725 × 2363 px (120 dpi) |
+| 200 × 80 ซม. | น้องพร้อม · โลโก้ · QR · ไรเดอร์ | 7874 × 3150 px (100 dpi) |
+| 300 × 100 ซม. | น้องพร้อม · โลโก้ · QR · ไรเดอร์ | 8504 × 2835 px (72 dpi) |
 
 ## ร้านดาวน์โหลดเองบนเว็บ
 
@@ -41,6 +41,8 @@ python docs/promo/vinyl-partner-shop/build.py --name "ชื่อร้าน" 
 
 ## ที่มาของภาพ
 
-- `art/rider.png` `art/owner.png` สร้างด้วย ChatGPT (ไรเดอร์ใช้ `docs/rider-uniform/originals/turnaround.png` เป็นแบบชุด) · `assets.py` ตัดขอบสีหลุดออก
+- ซ้ายคือน้องพร้อมแบบคนจริง (เจ้าของสั่ง 30 ธ.ค. 2569) `art/nongprom.png` สร้างด้วย ChatGPT ใช้หน้าเดียวกับใน MV ไทยพร้อม (ภาพ AI ไม่ใช่คนจริง) · ท่าและชุดอิงมาสคอตในเว็บ `public/images/nova/mascot/present.webp`
+- `art/rider.png` สร้างด้วย ChatGPT (ใช้ `docs/rider-uniform/originals/turnaround.png` เป็นแบบชุด)
+- `assets.py` ตัดขอบสีหลุดของไรเดอร์ออก · น้องพร้อมไม่แต่งขอบ เพราะผมเส้นบางจะกลายเป็นเหลี่ยม
 - `art/logo-*.svg` แปลงจาก `public/images/brand/thaiprompt-logo-light.png` — เปลี่ยนโลโก้เมื่อไรให้รัน `python docs/promo/vinyl-partner-shop/assets.py` ใหม่
 - ลายกนก `docs/promo/brochures/img/brand-kanok-gold.webp` · ฟอนต์ Anuphan จาก `thaiprompt/assets/fonts`
