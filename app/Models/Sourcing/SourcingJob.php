@@ -30,6 +30,9 @@ class SourcingJob extends Model
 
     public const ORIGIN_BUY = 'buy';
 
+    /** ค้นหาของลดราคาให้ Flash Deals หน้าแรก: เก็บผลไว้กับงาน ไม่นำสินค้าเข้าร้านทางการ (LazadaDealFinds) */
+    public const ORIGIN_DEAL = 'deal';
+
     public const OPEN = ['queued', 'leased', 'processing'];
 
     /** เลขน้อยทำก่อน */

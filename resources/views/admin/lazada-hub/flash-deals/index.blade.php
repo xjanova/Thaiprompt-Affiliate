@@ -12,12 +12,12 @@
      🚨 หน้านี้เขียนลง marketplace_settings (คีย์ขึ้นต้น lazada_deals_) เท่านั้น
         และถูกอ่านกลับผ่าน App\Support\LazadaDealSettings ที่เดียว
      ════════════════════════════════════════════════════════════ --}}
-<x-royal.page-header title="Flash Deals หน้าแรก" icon="fa-bolt" sub="ระบบไปอ่าน ราคาก่อนลด จากหน้ารายการของ Lazada เอง แล้วยืนยันกับฟีดว่ากินค่าคอมได้ ก่อนเอาขึ้นหน้าแรก">
+<x-royal.page-header title="Flash Deals หน้าแรก" icon="fa-bolt" sub="Chrome ของเราอ่านราคาก่อนลดจาก Lazada แล้วระบบตรวจราคาจริงและค่าคอมกับฟีดทางการ ก่อนเอาขึ้นหน้าแรก">
         <form method="POST" action="{{ route('admin.lazada-hub.flash-deals.scan') }}">
                 @csrf
                 <button type="submit" class="tr-btn tr-btn-primary" @disabled($isRunning)>
                     <i class="fas {{ $isRunning ? 'fa-spinner fa-spin' : 'fa-bolt' }}" aria-hidden="true"></i>
-                    <span>{{ $isRunning ? 'กำลังกวาด…' : 'กวาดเดี๋ยวนี้' }}</span>
+                    <span>{{ $isRunning ? ($searchesLeft > 0 ? 'กำลังค้น เหลือ '.$searchesLeft.' หน้า' : 'กำลังกวาด…') : 'กวาดเดี๋ยวนี้' }}</span>
                 </button>
             </form>
             <a href="{{ route('home') }}" target="_blank" rel="noopener" class="tr-btn">
@@ -28,6 +28,15 @@
 <div class="space-y-4 md:space-y-5">
 
     @if($errors->any())<div class="tr-card ![border-left:4px_solid_var(--tr-danger)] !text-[.88rem] !text-tr-ink p-5"><i class="fas fa-circle-xmark [color:var(--tr-danger)]"></i> {{ $errors->first() }}</div>@endif
+
+    {{-- ── ไม่มีของใหม่มาหลายวัน (ปิดการกวาดไว้เองไม่เตือน) ── --}}
+    @if($silentSince)
+        <x-royal.alert tone="danger" title="ไม่มีของใหม่ขึ้นหน้าแรกมา {{ (int) abs($silentSince->diffInDays(now())) }} วันแล้ว">
+            ได้ของครั้งสุดท้าย {{ $silentSince->copy()->timezone('Asia/Bangkok')->format('d/m/Y H:i') }} น.
+            @if(!empty($lastRun['note'])) สาเหตุรอบล่าสุด: {{ $lastRun['note'] }} @endif
+            <a class="underline font-semibold" href="{{ route('admin.lazada-hub.sourcing.index') }}">ดูสถานะเครื่อง Chrome</a>
+        </x-royal.alert>
+    @endif
 
     {{-- ── สถานะตอนนี้ ── --}}
     <div class="tr-card flex !items-center !gap-[22px] !flex-wrap p-5" style="{{ $live->isEmpty() ? 'border-left:4px solid var(--tr-warning);' : 'border-left:4px solid var(--tr-success);' }};">
@@ -59,11 +68,11 @@
             </span>
         </div>
 
-        @if(!empty($lastRun['note']))
+        @if(!empty($lastRun['note']) && ! $silentSince)
             <div class="[color:var(--tr-warning)] text-[.8rem] flex-1 min-w-[240px]">
                 <i class="fas fa-triangle-exclamation"></i> {{ $lastRun['note'] }}
             </div>
-        @elseif($live->isEmpty())
+        @elseif($live->isEmpty() && ! $silentSince)
             <div class="[color:var(--tr-warning)] text-[.8rem] flex-1 min-w-[240px]">
                 <i class="fas fa-triangle-exclamation"></i> ยังไม่มีดีล — แถบ Flash Deals หน้าแรกจะไม่แสดงจนกว่าจะกวาดเจอของ
             </div>
@@ -156,16 +165,17 @@
 
         {{-- ── เพดาน + จังหวะ ── --}}
         <div class="tr-card p-5">
-            <div class="font-bold text-tr-ink mb-[2px]"><i class="fas fa-gauge-high [color:var(--deep1)]"></i> เพดานการยิง + จังหวะเวลา</div>
+            <div class="font-bold text-tr-ink mb-[2px]"><i class="fas fa-gauge-high [color:var(--deep1)]"></i> เพดานต่อรอบ + จังหวะเวลา</div>
             <p class="text-tr-muted text-[.8rem] [margin:0_0_14px]">
-                ยิ่งกวาดเยอะยิ่งใช้เวลานานและเสี่ยงโดน Lazada กันบอท — ค่าที่ตั้งไว้ใช้เวลา 1-5 นาทีต่อรอบ
+                Chrome ทยอยค้นรอบละไม่กี่คำ ครบทุกคำในราวหนึ่งวัน · ค่าที่ตั้งไว้ = เปิดหน้าค้น Lazada วันละไม่เกิน {{ number_format($pagesPerDay) }} หน้า
+                · ราคาจริงถามฟีดทางการใหม่ทุกรอบ
             </p>
 
             <div class="grid [grid-template-columns:repeat(auto-fit,minmax(190px,1fr))] gap-[16px]">
                 <div>
-                    <label class="text-tr-muted block text-xs font-semibold mb-[4px]">กวาดกี่หน้าต่อคำค้น</label>
+                    <label class="text-tr-muted block text-xs font-semibold mb-[4px]">ค้นกี่หน้าต่อคำค้น</label>
                     <input type="number" name="pages_per_keyword" value="{{ old('pages_per_keyword', $limits['pages_per_keyword']) }}" min="1" max="5" class="tr-input tr-num !w-[100px]">
-                    <div class="text-tr-muted text-xs mt-[3px]">หน้าละ ~40 ชิ้น</div>
+                    <div class="text-tr-muted text-xs mt-[3px]">หน้าละ ~40 ชิ้น · ยิ่งมาก Chrome ยิ่งเปิดหน้า Lazada ถี่ เสี่ยงถูกขอยืนยันตัวตน</div>
                 </div>
                 <div>
                     <label class="text-tr-muted block text-xs font-semibold mb-[4px]">เก็บของใหม่สูงสุด (ชิ้น/รอบ)</label>
@@ -215,7 +225,7 @@
                 <div>
                     <div class="font-bold text-tr-ink"><i class="fas fa-magnifying-glass [color:var(--deep1)]"></i> คำค้นที่ใช้กวาด</div>
                     <p class="text-tr-muted text-[.8rem] [margin:4px_0_0]">
-                        ระบบเอาคำเหล่านี้ไปค้นบน Lazada แล้วคัดเฉพาะของที่ลดราคาจริง ·
+                        Chrome เอาคำเหล่านี้ไปค้นบน Lazada แล้วระบบคัดเฉพาะของที่ลดราคาจริง ·
                         เลือกหมวดไว้เพื่อให้สินค้าไปอยู่ถูกหมวดบนหน้าร้าน
                     </p>
                 </div>
@@ -248,7 +258,7 @@
             </div>
 
             <div class="text-tr-muted text-[.75rem] mt-[10px]">
-                สูงสุด 40 คำ · คำซ้ำจะถูกตัดออกให้อัตโนมัติ · ยิ่งเยอะยิ่งใช้เวลากวาดนาน
+                สูงสุด 40 คำ · คำซ้ำจะถูกตัดออกให้อัตโนมัติ · คำใหม่ถูกค้นภายในราวหนึ่งวัน หรือกด “กวาดเดี๋ยวนี้” ให้ค้นเลย
             </div>
         </div>
 
@@ -257,7 +267,7 @@
                 <i class="fas fa-floppy-disk"></i> <span>บันทึกการตั้งค่า</span>
             </button>
             <span class="text-tr-muted text-[.8rem] [align-self:center]">
-                บันทึกแล้วมีผลกับรอบกวาดถัดไป · กด “กวาดเดี๋ยวนี้” ถ้าอยากเห็นผลทันที
+                บันทึกแล้วมีผลกับรอบกวาดถัดไป · เกณฑ์ที่แก้ใช้กับผลค้นที่มีอยู่ได้เลย
             </span>
         </div>
     </form>
@@ -310,7 +320,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="full"><x-royal.empty title="ยังไม่มีดีล — กด “กวาดเดี๋ยวนี้” เพื่อให้ระบบไปหาของที่ Lazada ลดราคาจริงมาให้" /></td></tr>
+                        <tr><td colspan="8" class="full"><x-royal.empty title="ยังไม่มีดีล กด “กวาดเดี๋ยวนี้” ให้ Chrome ไปหาของที่ลดราคาจริงมาให้" /></td></tr>
                     @endforelse
                 </tbody>
             </table>

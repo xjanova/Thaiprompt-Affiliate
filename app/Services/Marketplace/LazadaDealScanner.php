@@ -2,111 +2,59 @@
 
 namespace App\Services\Marketplace;
 
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use App\Services\Sourcing\LazadaSource;
 
 /**
- * ⚡ ตัวกวาด "สินค้าที่ Lazada จัดโปรจริง" จากหน้ารายการสินค้าของ Lazada เอง
+ * ⚡ แปลงแถวจากหน้ารายการสินค้าของ Lazada → ข้อมูลดีลที่ใช้ต่อได้
  *
- * ยิง `https://www.lazada.co.th/catalog/?ajax=true&q=<คำค้น>&page=N` ซึ่งคืน JSON
- * ก้อนเดียวกับที่หน้าเว็บของ Lazada ใช้ render — ในนั้นมีของที่ฟีด affiliate ไม่มีให้:
+ * แถวมาจาก `/catalog/?ajax=true&q=<คำค้น>&page=N` ซึ่งมีของที่ฟีด affiliate ไม่มีให้:
  *
- *   price          = ราคาที่ขายอยู่ตอนนี้ (ราคาโปร)
+ *   price          = ราคาที่หน้ารายการโชว์ (บัญชีที่ล็อกอินอยู่เห็นราคาที่หักคูปองแล้ว)
  *   originalPrice  = ราคาก่อนลด  ← ตัวนี้แหละที่ทำให้ทำ Flash Deals จริงได้
  *   discount       = ข้อความ "58% Off" (เราคำนวณ % เองจากตัวเลข ไม่แกะจากข้อความ)
  *   inStock        = ของยังมีอยู่ไหม
  *
- * ✅ วัดจริงบนพร็อด 2026-09-09
- *    - หน้ารายการคืน 40 ชิ้น/หน้า · ~90% มี originalPrice > price จริง
- *    - ราคาที่ได้จากหน้ารายการ **ตรงกับราคาในฟีด affiliate เป๊ะ** (เทียบ 6 ชิ้นแรก ตรงทุกชิ้น)
- *      ⇒ เอา originalPrice จากหน้ารายการมาคู่กับ price ของฟีดได้โดยไม่ขัดกัน
- *    - ของที่กินค่าคอมได้ = 36/40 ⇒ ต้องกรองด้วยฟีดเสมอ (4/40 ไม่มีในโปรแกรม)
- *
- * 🔒 ความปลอดภัย
- *    - โฮสต์ล็อกตายที่ www.lazada.co.th (ไม่รับ URL จากภายนอก) ⇒ ไม่มีช่อง SSRF
- *    - ปิด redirect ทั้งหมด — หน้ารายการตอบ 200 ตรง ๆ ถ้าเจอ 30x แปลว่าคำค้นเพี้ยน ให้ถือว่าไม่มีของ
- *    - ทุกค่าที่คืนออกไปถูกแปลงชนิดแล้ว (ตัวเลข/สตริง) ไม่ส่ง payload ดิบต่อให้ caller
+ * 🚨 คลาสนี้ไม่ยิงหน้า Lazada เอง และห้ามใส่กลับ — Lazada ให้หน้ายืนยันตัวตนกับเซิร์ฟเวอร์เรา
+ *    (วัด 30 ธ.ค. 2569: header `bxpunish: 1` ทุกคำค้นทุกรอบ ตั้งแต่ 9 ก.ย. 2569 ผ่านมารอบเดียว)
+ *    คนอ่านหน้าคือ Chrome ที่เชื่อมกับเว็บ ผ่านคิวเดียวกับการหาสินค้าเข้าร้าน (LazadaDealFinds)
  */
 class LazadaDealScanner
 {
-    /** โฮสต์เดียวที่ยิงได้ — ห้ามรับจากพารามิเตอร์ */
-    private const ENDPOINT = 'https://www.lazada.co.th/catalog/';
+    /**
+     * @param  array<string,mixed>  $data  ผลค้นที่ส่วนขยายใน Chrome ส่งกลับมา
+     * @return array<int,array<string,mixed>> เฉพาะแถวที่แปลงค่าได้ครบ
+     */
+    public function rows(array $data): array
+    {
+        $rows = array_filter((array) ($data['items'] ?? []), 'is_array');
 
-    /** User-Agent ของเบราว์เซอร์จริง — หน้ารายการคืน HTML เปล่าถ้าไม่มี */
-    private const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+        // ข้อมูลมาจากหน้าเว็บ ช่องที่ใช้เป็นข้อความหรือตัวเลขเท่านั้น
+        return array_values(array_filter(array_map(fn (array $row) => $this->normalizeRow(array_filter($row, 'is_scalar')), $rows)));
+    }
 
     /**
-     * กวาดหน้ารายการ 1 หน้า แล้วคืนเฉพาะแถวที่แปลงค่าได้ครบ
+     * ใส่ราคาจากฟีดทางการลงในดีล แล้วคิดส่วนลดใหม่
      *
-     * @param  string  $keyword  คำค้นภาษาไทย/อังกฤษ
-     * @param  int  $page  หน้าที่เท่าไหร่ (เริ่มที่ 1)
-     * @return array<int,array<string,mixed>> รายการสินค้าที่ normalize แล้ว (ว่าง = ยิงไม่ติด/ไม่มีของ)
+     * หน้ารายการโชว์ราคาหลังหักคูปอง ลูกค้าที่ไม่มีคูปองจ่ายแพงกว่านั้น (วัด 40 ชิ้น 30 ธ.ค. 2569: 12 ชิ้นฟีดแพงกว่า
+     * เช่นหน้ารายการ 5,192 ฟีด 7,490 · ไม่มีชิ้นไหนฟีดถูกกว่า) จึงใช้ราคาที่สูงกว่าเสมอ ไม่โชว์ถูกกว่าหรือลดมากกว่าจริง
+     *
+     * @param  array<string,mixed>  $row
+     * @return array<string,mixed>|null null = ราคาจริงไม่ได้ต่ำกว่าราคาก่อนลด
      */
-    public function search(string $keyword, int $page = 1): array
+    public static function withFeedPrice(array $row, float $feedPrice): ?array
     {
-        $keyword = trim($keyword);
-        if ($keyword === '') {
-            return [];
+        $price = round(max((float) $row['price'], $feedPrice), 2);
+        if ($feedPrice <= 0 || $row['original_price'] === null || $price >= $row['original_price']) {
+            return null;
         }
 
-        try {
-            $response = Http::withHeaders([
-                'User-Agent' => self::USER_AGENT,
-                'Accept' => 'application/json,text/plain,*/*',
-                'Accept-Language' => 'th-TH,th;q=0.9,en;q=0.8',
-                'Referer' => 'https://www.lazada.co.th/',
-            ])
-                ->timeout(25)
-                ->retry(2, 1200, throw: false)
-                ->withOptions(['allow_redirects' => false])
-                ->get(self::ENDPOINT, [
-                    'ajax' => 'true',
-                    'q' => $keyword,
-                    'page' => max(1, $page),
-                ]);
-        } catch (\Throwable $e) {
-            Log::warning('LazadaDealScanner ยิงหน้ารายการไม่สำเร็จ', [
-                'keyword' => $keyword,
-                'page' => $page,
-                'error' => $e->getMessage(),
-            ]);
+        return ['price' => $price, 'discount_percent' => self::discount($price, (float) $row['original_price'])] + $row;
+    }
 
-            return [];
-        }
-
-        if (! $response->successful()) {
-            Log::warning('LazadaDealScanner หน้ารายการตอบไม่ปกติ', [
-                'keyword' => $keyword,
-                'page' => $page,
-                'status' => $response->status(),
-            ]);
-
-            return [];
-        }
-
-        // ⚠️ Lazada บางครั้งคืน HTML (captcha/หน้าเปล่า) ทั้งที่ status 200 → json() จะได้ null
-        $rows = data_get($response->json(), 'mods.listItems');
-        if (! is_array($rows)) {
-            Log::warning('LazadaDealScanner ไม่ได้ JSON รายการสินค้า (อาจโดนกันบอท)', [
-                'keyword' => $keyword,
-                'page' => $page,
-            ]);
-
-            return [];
-        }
-
-        $items = [];
-        foreach ($rows as $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-            $item = $this->normalizeRow($row);
-            if ($item !== null) {
-                $items[] = $item;
-            }
-        }
-
-        return $items;
+    /** ส่วนลดคิดจากตัวเลขเสมอ — ข้อความ "58% Off" ของ Lazada บางทีเป็นส่วนลดของคูปอง */
+    private static function discount(float $price, float $original): int
+    {
+        return $original > $price ? (int) round((($original - $price) / $original) * 100) : 0;
     }
 
     /**
@@ -124,15 +72,9 @@ class LazadaDealScanner
         $price = $this->toFloat($row['price'] ?? null);
         $originalPrice = $this->toFloat($row['originalPrice'] ?? null);
 
-        if ($itemId === '' || $name === '' || $price <= 0) {
+        if (! preg_match('/^\d{5,20}$/', $itemId) || $name === '' || $price <= 0) {
             return null;
         }
-
-        // ส่วนลดคำนวณจากตัวเลขเสมอ — ไม่แกะจากข้อความ "58% Off"
-        // (ข้อความนั้นบางทีเป็นส่วนลดของคูปอง ไม่ใช่ส่วนลดของราคาที่แสดง)
-        $discountPercent = ($originalPrice > $price)
-            ? (int) round((($originalPrice - $price) / $originalPrice) * 100)
-            : 0;
 
         $image = trim((string) ($row['image'] ?? ''));
         if ($image !== '' && str_starts_with($image, '//')) {
@@ -148,7 +90,7 @@ class LazadaDealScanner
             'image' => $image,
             'price' => $price,
             'original_price' => $originalPrice > $price ? $originalPrice : null,
-            'discount_percent' => $discountPercent,
+            'discount_percent' => self::discount($price, $originalPrice),
             'in_stock' => (bool) ($row['inStock'] ?? false),
             'seller_name' => mb_substr(trim((string) ($row['sellerName'] ?? '')), 0, 190),
             'seller_id' => trim((string) ($row['sellerId'] ?? '')),
@@ -156,7 +98,7 @@ class LazadaDealScanner
             'brand_id' => trim((string) ($row['brandId'] ?? '')),
             'rating' => round($this->toFloat($row['ratingScore'] ?? null), 2),
             'review_count' => (int) $this->toFloat($row['review'] ?? null),
-            'sold_count' => $this->parseSoldCount((string) ($row['itemSoldCntShow'] ?? '')),
+            'sold_count' => LazadaSource::soldCount((string) ($row['itemSoldCntShow'] ?? '')),
             'url' => 'https://www.lazada.co.th/products/pdp-i'.$itemId.'.html',
         ];
     }
@@ -178,24 +120,5 @@ class LazadaDealScanner
         $clean = preg_replace('/[^0-9.]/', '', $value);
 
         return is_numeric($clean) ? (float) $clean : 0.0;
-    }
-
-    /**
-     * แปลงข้อความยอดขาย "2.3K sold" / "1.2M sold" / "45 sold" → จำนวนเต็ม
-     */
-    private function parseSoldCount(string $text): int
-    {
-        if (! preg_match('/([0-9]+(?:\.[0-9]+)?)\s*([KkMm]?)/', $text, $m)) {
-            return 0;
-        }
-
-        $number = (float) $m[1];
-        $suffix = strtoupper($m[2] ?? '');
-
-        return (int) round(match ($suffix) {
-            'K' => $number * 1000,
-            'M' => $number * 1000000,
-            default => $number,
-        });
     }
 }
