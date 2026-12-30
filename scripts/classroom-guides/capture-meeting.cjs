@@ -12,8 +12,8 @@
  * ผล: public/images/classroom/guides/meeting-rooms/{ขั้น}.webp + resources/classroom-guides/meeting-rooms.shots.json (ตำแหน่งจุดเป็น % ของภาพ)
  *
  * shot ในไฟล์คู่มือ: account · room (ห้องตัวอย่าง) หรือ url · view (phone|desktop) · enter (เข้าไปในห้องแล้ว)
- *   people = คนในห้อง เช่น "mali+mic" "host+mic+speaking" "thana+hand" "host+screen+sound" "somchai@pc+mic" (อีกเครื่องของไอดีเดียวกัน)
- *   do = สิ่งที่ทำก่อนถ่าย: { click } { fill: [ช่อง, ค่า] } { pdf: ช่องไฟล์ } { hand: true } { wait: มิลลิวินาที } { top: ตัวเลือก, px }
+ *   people = คนในห้อง เช่น "mali+mic" "host+mic+speaking" "thana+hand" "host+screen+sound" "host+rec" (กำลังบันทึก) "somchai@pc+mic" (อีกเครื่องของไอดีเดียวกัน)
+ *   do = สิ่งที่ทำก่อนถ่าย: { click } { fill: [ช่อง, ค่า] } { pdf: ช่องไฟล์ } { hand: true } { rec: "on" | "off" } { wait: มิลลิวินาที } { top: ตัวเลือก, px }
  */
 const fs = require('fs');
 const http = require('http');
@@ -76,11 +76,16 @@ function fakeDevices({ phone }) {
     return new MediaStream([...canvas.captureStream(5).getVideoTracks(), ...(window.__stage.shareSound ? [tone()] : [])]);
   };
   window.CaptureController = undefined;
+  // หน้าต่างเลือกโฟลเดอร์ของ Windows สั่งจากสคริปต์ไม่ได้ → ใช้โฟลเดอร์ส่วนตัวของเบราว์เซอร์ชื่อเดียวกับที่คนจริงน่าจะตั้ง
+  if (phone) delete window.showDirectoryPicker;
+  else window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('ประชุมทีม', { create: true });
 }
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const relay = http.createServer((req, res) => { req.resume(); res.setHeader('Content-Type', 'application/json'); res.end('{}'); });
+  // เซิร์ฟเวอร์ถามรีเลย์ว่าใครอยู่ในห้องก่อนให้บันทึก → ตอบด้วยเครื่องที่เปิดหน้าห้องอยู่จริง
+  const inRoom = new Set();
+  const relay = http.createServer((req, res) => { req.resume(); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(req.url.endsWith('/ListParticipants') ? { participants: [...inRoom].map((identity) => ({ identity })) } : {})); });
   await new Promise((ok) => relay.listen(RELAY, '127.0.0.1', ok));
   const bundle = await bundleRoom();
   const entry = bundle.find((f) => f.isEntry);
@@ -120,7 +125,7 @@ function fakeDevices({ phone }) {
     const has = (f) => flags.includes(f);
     return {
       identity: `p${ids.people[room][key]}-${device}`, name: ids.names[key], role: key === 'host' ? 'host' : 'member',
-      mic: has('mic'), speaking: has('speaking'), hand: has('hand') ? 1 : 0, screen: has('screen') ? '/__screen.webp' : null, screenSound: has('sound'),
+      mic: has('mic'), speaking: has('speaking'), hand: has('hand') ? 1 : 0, rec: has('rec'), screen: has('screen') ? '/__screen.webp' : null, screenSound: has('sound'),
     };
   }
 
@@ -175,6 +180,7 @@ function fakeDevices({ phone }) {
       if (enter) {
         await page.locator('button:has-text("เข้าห้อง").primary').first().click();
         await page.waitForSelector('.mt-dock', { timeout: 20000 });
+        inRoom.add(await page.evaluate(() => window.__stageRoom.localParticipant.identity));
         await page.waitForTimeout(1500);
       }
       for (const op of step.shot.do || []) {
@@ -183,6 +189,7 @@ function fakeDevices({ phone }) {
         if (op.pdf) await page.locator(op.pdf).setInputFiles({ name: 'ประชุมทีม.pdf', mimeType: 'application/pdf', buffer: pdf });
         // เซิร์ฟเวอร์บันทึกแล้ว รีเลย์จริงจะกระจายสถานะมือให้ทุกเครื่อง — ตรงนี้แจ้งแทน
         if (op.hand) await page.evaluate(() => { const r = window.__stageRoom; r.localParticipant.attributes = { hand: '1' }; r.emit('participantAttributesChanged'); });
+        if (op.rec) await page.evaluate((rec) => { const r = window.__stageRoom; r.localParticipant.attributes = rec === 'on' ? { rec } : {}; r.emit('participantAttributesChanged'); }, op.rec);
         if (op.top) await page.locator(op.top).filter({ visible: true }).first().evaluate((el, px) => { const box = el.closest('.mt-modal, .mt-scroll'); (box || window).scrollBy({ top: el.getBoundingClientRect().top - px, behavior: 'instant' }); }, op.px || 80);
         await page.waitForTimeout(op.wait || 500);
       }

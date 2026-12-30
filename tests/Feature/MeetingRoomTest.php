@@ -7,6 +7,7 @@ use App\Models\MeetingParticipant;
 use App\Models\MeetingRoom;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\ZoneClaim;
 use App\Services\MenuService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -36,7 +37,7 @@ class MeetingRoomTest extends TestCase
             'meeting.livekit.secret' => str_repeat('s', 40),
         ]);
         Http::fake(['relay.example:8443/*' => Http::response(['participants' => []])]);
-        $this->host = User::factory()->create(['role' => 'admin']);
+        $this->host = User::factory()->create(['role' => 'super_admin']);
         $this->member = User::factory()->create(['role' => 'user']);
     }
 
@@ -55,20 +56,27 @@ class MeetingRoomTest extends TestCase
         return json_decode(base64_decode(strtr(explode('.', $token)[1], '-_', '+/')), true)['video'];
     }
 
-    public function test_only_admin_ceo_and_keymen_see_the_menu_and_create_rooms(): void
+    public function test_only_super_admin_ceo_and_approved_zone_managers_see_the_menu_and_create_rooms(): void
     {
-        $keyman = User::factory()->create(['role' => 'user']);
+        $manager = User::factory()->create(['role' => 'user']);
         $ceo = User::factory()->create(['role' => 'user']);
-        Setting::set('gp_split.keymen_user_ids', json_encode([$keyman->id]), 'json');
+        $admin = User::factory()->create(['role' => 'admin']);
+        // จองเขตไว้แล้วแต่บริษัทยังไม่อนุมัติ = ยังไม่ใช่ผู้จัดการเขต
+        $waiting = User::factory()->create(['role' => 'user']);
+        ZoneClaim::create(['user_id' => $waiting->id, 'amp_code' => '1001', 'pro_code' => '10']);
+        Setting::set('zone_map.manager_user_ids', json_encode([$manager->id]), 'json');
         Setting::set('gp_split.ceo_user_id', $ceo->id);
+        $menu = fn (User $user) => json_encode(app(MenuService::class)->getMenuForRole(str_contains($user->role, 'admin') ? 'admin' : 'user', $user));
 
-        foreach ([$this->host, $keyman, $ceo] as $user) {
+        foreach ([$this->host, $manager, $ceo] as $user) {
             $this->actingAs($user)->get('/meeting')->assertOk()->assertSee('สร้างห้องใหม่');
-            $this->assertStringContainsString('meeting', json_encode(app(MenuService::class)->getMenuForRole($user->role === 'admin' ? 'admin' : 'user', $user)));
+            $this->assertStringContainsString('meeting.index', $menu($user));
         }
-        $this->actingAs($this->member)->get('/meeting')->assertForbidden();
-        $this->actingAs($this->member)->post('/meeting', ['title' => 'x', 'theme' => 'royal'])->assertForbidden();
-        $this->assertStringNotContainsString('meeting.index', json_encode(app(MenuService::class)->getMenuForRole('user', $this->member)));
+        foreach ([$this->member, $admin, $waiting] as $user) {
+            $this->actingAs($user)->get('/meeting')->assertForbidden();
+            $this->actingAs($user)->post('/meeting', ['title' => 'x', 'theme' => 'royal'])->assertForbidden();
+            $this->assertStringNotContainsString('meeting.index', $menu($user));
+        }
         $this->assertSame(0, MeetingRoom::count());
     }
 
@@ -225,6 +233,75 @@ class MeetingRoomTest extends TestCase
         $this->assertCount(4, $this->kicked());
         $this->assertNotContains("p{$me->id}9-aaaaaaaa", $this->kicked());
         $this->actingAs($this->member)->postJson("/meeting/{$room->code}/join", ['check' => true])->assertJson(['state' => 'removed']);
+    }
+
+    /** @return array<int, array{0: string, 1: string}> ป้ายบันทึกที่สั่งไปที่รีเลย์ [เครื่องไหน, สถานะ] */
+    private function marks(): array
+    {
+        return Http::recorded(fn ($r) => str_ends_with($r->url(), 'UpdateParticipant') && isset($r['attributes']['rec']))
+            ->map(fn ($pair) => [$pair[0]['identity'], $pair[0]['attributes']['rec']])->values()->all();
+    }
+
+    public function test_recording_is_announced_to_the_room_and_only_moderators_control_it(): void
+    {
+        $room = $this->room();
+        $this->actingAs($this->member)->postJson("/meeting/{$room->code}/join", ['device' => 'aaaaaaaa'])->assertOk();
+        $me = MeetingParticipant::where('user_id', $this->member->id)->firstOrFail();
+        $host = MeetingParticipant::where('user_id', $this->host->id)->firstOrFail();
+        $hostPc = "p{$host->id}-hhhhhhh1";
+        $memberPc = "p{$me->id}-aaaaaaaa";
+        $record = fn (User $who, array $data) => $this->actingAs($who)->postJson("/meeting/{$room->code}/record", $data);
+
+        // สมาชิกบันทึกไม่ได้ · เครื่องที่ยังไม่อยู่ในห้องบันทึกไม่ได้
+        $this->online([['identity' => $hostPc], ['identity' => $memberPc]]);
+        $record($this->member, ['state' => 'on', 'device' => 'aaaaaaaa'])->assertForbidden();
+        $record($this->host, ['state' => 'on', 'device' => 'hhhhhhh9'])->assertStatus(409);
+        $record($this->host, ['state' => 'off', 'device' => 'hhhhhhh9'])->assertOk();
+        $record($this->host, ['state' => 'nonsense', 'device' => 'hhhhhhh1'])->assertUnprocessable();
+        $this->assertSame([], $this->marks());
+
+        // เริ่ม พัก ต่อ หยุด = ป้ายของเครื่องที่บันทึกเปลี่ยนตาม
+        foreach (['on', 'paused', 'on', 'off'] as $state) {
+            $record($this->host, ['state' => $state, 'device' => 'hhhhhhh1'])->assertOk();
+        }
+        $this->assertSame([[$hostPc, 'on'], [$hostPc, 'paused'], [$hostPc, 'on'], [$hostPc, '']], $this->marks());
+
+        // ผู้ช่วยกำลังบันทึกอยู่: หัวห้องเริ่มซ้อนไม่ได้ แต่สั่งพักหรือหยุดแทนได้ · ผู้ช่วยสั่งเครื่องหัวห้องไม่ได้
+        $me->update(['role' => 'cohost']);
+        $this->online([['identity' => $hostPc], ['identity' => $memberPc, 'attributes' => ['rec' => 'on']]]);
+        $record($this->host, ['state' => 'on', 'device' => 'hhhhhhh1'])->assertStatus(409);
+        $record($this->member, ['state' => 'off', 'device' => 'aaaaaaaa', 'who' => $hostPc])->assertForbidden();
+        $record($this->host, ['state' => 'paused', 'who' => $memberPc])->assertOk();
+        $record($this->host, ['state' => 'off', 'who' => 'p999999-aaaaaaaa'])->assertForbidden();
+        $this->assertSame([[$memberPc, 'paused']], $this->marks());
+
+        // ปลดจากผู้ช่วย = หยุดบันทึกทันที
+        $this->actingAs($this->host)->postJson("/meeting/{$room->code}/person/{$me->id}", ['action' => 'uncohost'])->assertOk();
+        $this->assertContains([$memberPc, ''], $this->marks());
+        $record($this->member, ['state' => 'on', 'device' => 'aaaaaaaa'])->assertForbidden();
+    }
+
+    public function test_recording_does_not_start_when_the_room_cannot_be_told(): void
+    {
+        $room = $this->room();
+        $host = MeetingParticipant::where('user_id', $this->host->id)->firstOrFail();
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake([
+            '*ListParticipants' => Http::response(['participants' => [['identity' => "p{$host->id}-hhhhhhh1"]]]),
+            '*' => Http::response(['msg' => 'down'], 503),
+        ]);
+        $this->actingAs($this->host)->postJson("/meeting/{$room->code}/record", ['state' => 'on', 'device' => 'hhhhhhh1'])
+            ->assertStatus(409)->assertJsonStructure(['message']);
+    }
+
+    public function test_host_turns_the_spotlight_on_for_the_whole_room(): void
+    {
+        $room = $this->room();
+        $this->assertFalse($room->fresh()->sharedState()['spotlight']);
+        $this->postJson("/meeting/{$room->code}/update", ['spotlight' => true])->assertOk()->assertJsonPath('room.spotlight', true);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), 'UpdateRoomMetadata') && str_contains($r['metadata'], '"spotlight":true'));
+        $this->actingAs($this->member)->postJson("/meeting/{$room->code}/update", ['spotlight' => false])->assertForbidden();
+        $this->assertTrue($room->fresh()->spotlight);
     }
 
     public function test_slides_are_private_to_the_room_and_deleted_when_it_ends(): void

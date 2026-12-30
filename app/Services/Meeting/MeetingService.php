@@ -232,6 +232,33 @@ class MeetingService
         $this->updateDevices($room, $participant, ['attributes' => ['hand' => $up ? (string) time() : '']]);
     }
 
+    /**
+     * เริ่ม พัก หรือหยุดบันทึกการประชุม — ไฟล์อยู่ในเครื่องที่กดบันทึก ที่นี่มีหน้าที่ติดป้ายบอกทุกคนในห้อง
+     *
+     * ป้ายเก็บเป็น attribute ของเครื่องที่บันทึก: คนเข้าทีหลังเห็นด้วย และหายเองเมื่อเครื่องนั้นหลุดจากห้อง
+     * ติดป้ายไม่สำเร็จต้องแจ้งกลับ (ห้ามบันทึกโดยที่คนอื่นไม่รู้) จึงไม่กลืนข้อผิดพลาดของรีเลย์
+     *
+     * @param  string  $state  on · paused · off
+     * @return string|null เหตุผลที่ทำไม่ได้ (null = สำเร็จ)
+     */
+    public function record(MeetingRoom $room, string $identity, string $state): ?string
+    {
+        $people = $this->relay->call('ListParticipants', $room->relayName(), ['room' => $room->relayName()])['participants'] ?? [];
+        $recorders = array_column(array_filter($people, fn (array $p) => ($p['attributes']['rec'] ?? '') !== ''), 'identity');
+        if (! in_array($identity, array_column($people, 'identity'), true)) {
+            // ออกจากห้องไปแล้ว ป้ายหายตามเครื่องไปเอง ไม่มีอะไรให้หยุด
+            return $state === 'off' ? null : 'เครื่องนี้ยังไม่อยู่ในห้อง';
+        }
+        if ($state !== 'off' && array_diff($recorders, [$identity]) !== []) {
+            return 'มีคนบันทึกการประชุมอยู่แล้ว';
+        }
+        $this->relay->call('UpdateParticipant', $room->relayName(), [
+            'room' => $room->relayName(), 'identity' => $identity, 'attributes' => ['rec' => $state === 'off' ? '' : $state],
+        ]);
+
+        return null;
+    }
+
     /** เชิญออกจากห้อง (ทุกเครื่องของคนนั้น) */
     public function remove(MeetingRoom $room, MeetingParticipant $target): void
     {
@@ -250,7 +277,8 @@ class MeetingService
                 'avatar' => $target->user?->profile_picture_url,
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'permission' => $this->relayPermission($this->permissions($room, $target)),
-        ]);
+            // ปลดจากผู้ช่วยแล้วบันทึกต่อไม่ได้ (เครื่องนั้นเก็บไฟล์ที่บันทึกไว้แล้วให้เอง)
+        ] + ($on ? [] : ['attributes' => ['rec' => '']]));
     }
 
     /** เก็บสไลด์ PDF ไว้ในที่ส่วนตัว แล้วเปิดให้ทั้งห้องเห็นหน้าแรก */

@@ -2,7 +2,7 @@
 
 /*
  * ห้องประชุมไทยพร้อม (2026-12-30) — ถูก require จาก routes/web.php (มี middleware 'web' แล้ว)
- *   /meeting            ห้องของฉัน + สร้างห้อง (แอดมิน CEO คีย์แมน)
+ *   /meeting            ห้องของฉัน + สร้างห้อง (ผู้ดูแลระบบสูงสุด CEO ผู้จัดการเขต)
  *   /meeting/{code}     ลิงก์เชิญ = หน้าห้อง (สมาชิกที่ล็อกอินแล้ว)
  */
 
@@ -22,6 +22,7 @@ Route::middleware('auth')->prefix('meeting')->name('meeting.')->controller(Meeti
         Route::middleware('throttle:240,1,meeting-host')->group(function () {
             Route::get('/waiting', 'waiting')->name('waiting');
             Route::post('/update', 'update')->name('update');
+            Route::post('/record', 'record')->name('record');
             Route::post('/admit', 'admit')->name('admit');
             Route::post('/mute-all', 'muteAll')->name('mute-all');
             Route::post('/person/{participant}', 'person')->whereNumber('participant')->name('person');

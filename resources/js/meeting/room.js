@@ -9,8 +9,10 @@ import {
     AudioPresets, DisconnectReason, Room, RoomEvent, ScreenSharePresets, Track, VideoPresets,
 } from 'livekit-client';
 import { SlideDeck } from './slides.js';
-import { TileMotion, flash, reveal } from './motion.js';
+import { TileMotion, flash, reveal, settle } from './motion.js';
 import { SoundMeter } from './sound.js';
+import { MeetingRecorder, canRecord } from './recorder.js';
+import { canPickFolder, dropFile, folderReady, forgetFolder, listFiles, loadFolder, lowSpace, pickFolder, readFile, saveFile, writeToFolder } from './vault.js';
 
 const boot = window.__meeting;
 const REACTIONS = ['👏', '👍', '❤️', '😂', '🎉', '🙏'];
@@ -32,6 +34,14 @@ let pendingShare = null;
 let micTrack = null;
 let micSince = 0;
 let micHeard = false;
+// ตัวบันทึกของเครื่องนี้ (null = เครื่องนี้ไม่ได้บันทึก)
+let recorder = null;
+// โฟลเดอร์ที่เลือกไว้เก็บไฟล์บันทึก (null = โฟลเดอร์ดาวน์โหลด)
+let folder = null;
+// คิวเซฟไฟล์: เก็บทีละไฟล์ ไฟล์ที่จบตามมาติด ๆ รอคิว ไม่ถูกข้าม
+let saves = Promise.resolve();
+// ใครเริ่มพูดเมื่อไร ใช้ตัดสินว่าสปอตไลต์ควรย้ายไปหาใคร
+const speakingSince = new Map();
 const stopStream = (stream) => stream?.getTracks().forEach((t) => t.stop());
 // หาชิ้นส่วนจากกรอบหน้าเสมอ — $refs ของ Alpine ใช้ไม่ได้เมื่อปุ่มที่เริ่มเรียกถูกถอดออกจากหน้าไปแล้ว
 let frame = null;
@@ -138,6 +148,18 @@ document.addEventListener('alpine:init', () => {
         others: 0,
         quiet: false,
         hearOwn: false,
+        // สปอตไลต์: ห้องตั้งโดยหัวห้อง (state.spotlight) · mySpot = ที่คนนี้เลือกเองเฉพาะจอตัวเอง (null = ตามห้อง)
+        mySpot: null,
+        spot: null,
+        // บันทึกการประชุม: rec = ใครกำลังบันทึกอยู่ (ทุกคนเห็น) · files = ไฟล์ที่พักอยู่ในเครื่องนี้
+        rec: null,
+        recBusy: false,
+        recTime: '',
+        sharp: false,
+        files: [],
+        fresh: null,
+        folderName: '',
+        saving: 0,
         clock: '',
         menuFor: null,
 
@@ -145,6 +167,15 @@ document.addEventListener('alpine:init', () => {
             frame = this.$el;
             // $watch ถูกเรียกทุกครั้งที่ห้องอัปเดต (เช่นมีคนพูด) แม้ค่าเดิม → ต้องเทียบก่อนเล่นแสง ไม่งั้นจอกระพริบ
             this.$watch('focus', (now, was) => { if (now === 'pin' && was !== 'pin') this.$nextTick(() => reveal(part('focus'))); });
+            this.$watch('spot', (now, was) => { if (now !== was && this.focus === 'spot') this.$nextTick(() => settle(part('big'))); });
+            this.loadFiles();
+            // เพิ่งโหลดหน้าใหม่กลางบันทึก ไฟล์อาจยังถูกแท็บเดิมจองอยู่ชั่วครู่ ดูซ้ำอีกครั้ง
+            setTimeout(() => this.loadFiles(), 9000);
+            if (this.canPickFolder) loadFolder(boot.me.id).then((dir) => { folder = dir || null; this.folderName = dir?.name || ''; });
+            // ปิดแท็บระหว่างบันทึก = ถามก่อน (ถ้าปิดจริง ส่วนที่บันทึกแล้วยังกู้ได้จากหน้านี้)
+            window.addEventListener('beforeunload', (e) => { if (recorder || this.saving) { e.preventDefault(); e.returnValue = ''; } });
+            // ออกจากห้องเมื่อหน้าปิดจริงเท่านั้น — กดยกเลิกในหน้าต่างถามด้านบน ต้องยังอยู่ในห้องและบันทึกต่อ
+            window.addEventListener('pagehide', () => { room?.disconnect(); });
             this.$watch('theme', (now, was) => { if (now !== was && !this.calm) this.$nextTick(() => flash(part('wave'), part('scene'))); });
             this.$watch('modal', (now) => { if (now !== 'nosound') { stopStream(pendingShare); pendingShare = null; } });
             this.$watch('phase', (now) => { if (now === 'room') this.$nextTick(() => flash(part('wave'), part('scene'))); else tileMotion.detach(); });
@@ -194,8 +225,13 @@ document.addEventListener('alpine:init', () => {
         get focus() {
             if (this.sharer) return 'share';
             if (this.state.slides?.showing) return 'slides';
-            return this.pinnedCard ? 'pin' : '';
+            if (this.pinnedCard) return 'pin';
+            return this.spotOn && this.spotCard && this.people.length > 1 ? 'spot' : '';
         },
+        get spotOn() { return this.mySpot ?? !!this.state.spotlight; },
+        get spotCard() { return this.spot ? this.cards.find((p) => p.id === this.spot) : null; },
+        /** คนที่อยู่จอใหญ่ (ขยายเอง หรือสปอตไลต์) */
+        get big() { return this.focus === 'pin' ? this.pinnedCard : this.focus === 'spot' ? this.spotCard : null; },
         get cards() { return [...this.people, ...this.extras]; },
         get pinnedCard() { return this.pinned ? this.cards.find((p) => p.id === this.pinned) : null; },
         /** กำลังดูจอแชร์หรือสไลด์ = หยุดแสงและการเคลื่อนไหวทั้งหมด ไม่ให้รบกวนภาพ */
@@ -203,14 +239,14 @@ document.addEventListener('alpine:init', () => {
         get tiles() {
             const byId = new Map(this.cards.map((p) => [p.id, p]));
             let list = slots.map((id) => byId.get(id)).filter(Boolean);
-            if (this.focus === 'pin') list = list.filter((p) => p.id !== this.pinned);
+            if (this.big) list = list.filter((p) => p.id !== this.big.id);
             if (this.theme === 'market' && this.focus && !this.small) {
                 const main = list.find((p) => p.id === this.lead) || list.find((p) => p.role === 'host') || list[0];
                 if (main) list = [main, ...list.filter((p) => p !== main)];
             }
             return list;
         },
-        get hidden() { return Math.max(0, this.cards.length - this.tiles.length - (this.focus === 'pin' ? 1 : 0)); },
+        get hidden() { return Math.max(0, this.cards.length - this.tiles.length - (this.big ? 1 : 0)); },
         get cols() {
             const n = this.tiles.length + (this.hidden ? 1 : 0);
             if (this.small) return this.focus ? 3 : (n <= 2 ? 1 : 2);
@@ -233,8 +269,9 @@ document.addEventListener('alpine:init', () => {
         get canShareScreen() { return !!navigator.mediaDevices?.getDisplayMedia; },
 
         /** รูปโปรไฟล์เปิดไม่ได้ (เช่นลิงก์รูป LINE หมดอายุ) = วงกลมตัวอักษรแรกของชื่อแทน */
+        initial(name) { return [...(name || 'ส').replace(/^[เแโใไ]/, '')][0] || 'ส'; },
         letter(name) {
-            const first = [...(name || 'ส').replace(/^[เแโใไ]/, '')][0].replace(/[<>&"']/g, '•');
+            const first = this.initial(name).replace(/[<>&"']/g, '•');
             return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#7a4fb5"/><text x="48" y="62" font-size="44" font-family="sans-serif" fill="#fff" text-anchor="middle">${first}</text></svg>`);
         },
 
@@ -311,7 +348,7 @@ document.addEventListener('alpine:init', () => {
             const next = new Room({
                 adaptiveStream: true,
                 dynacast: true,
-                disconnectOnPageLeave: true,
+                disconnectOnPageLeave: false,
                 audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, deviceId: this.picked.audioinput || undefined },
                 videoCaptureDefaults: { resolution: VideoPresets.h360.resolution, deviceId: this.picked.videoinput || undefined, facingMode: 'user' },
                 publishDefaults: {
@@ -343,6 +380,8 @@ document.addEventListener('alpine:init', () => {
             this.keepAwake();
             this.listDevices();
             this.startMeter();
+            // สายหลุดระหว่างบันทึกแล้วต่อใหม่: ป้ายหายไปพร้อมสายเก่า ติดใหม่ให้ทุกคนเห็นก่อน แล้วค่อยบันทึกต่อ
+            if (recorder) this.rejoinRec();
             if (second) this.toast('ไอดีนี้อยู่ในห้องแล้วจากอีกเครื่อง เครื่องนี้จึงปิดไมค์และเสียงไว้ก่อน กันเสียงหอน', 9000);
             else if (this.wantMic && this.can.mic) await this.setMic(true);
             if (this.wantCam && this.can.cam) await this.setCam(true);
@@ -363,8 +402,12 @@ document.addEventListener('alpine:init', () => {
                 this.refresh();
             });
             r.on(RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach((el) => { if (el.tagName === 'AUDIO') el.remove(); }); this.refresh(); });
+            r.on(RoomEvent.ParticipantAttributesChanged, (changed, p) => { if (p === r.localParticipant && 'rec' in changed) this.obeyRec(changed.rec); });
             r.on(RoomEvent.ActiveSpeakersChanged, (list) => {
                 const now = Date.now();
+                const ids = new Set(list.map((p) => tileOf(p.identity)));
+                ids.forEach((id) => { if (!speakingSince.has(id)) speakingSince.set(id, now); });
+                speakingSince.forEach((_t, id) => { if (!ids.has(id)) { speakingSince.delete(id); lastSpoke.set(id, now); } });
                 list.forEach((p) => lastSpoke.set(tileOf(p.identity), now));
                 this.speakers = list.map((p) => p.identity);
                 this.refresh();
@@ -388,6 +431,7 @@ document.addEventListener('alpine:init', () => {
         async onDrop(reason) {
             room = null;
             this.sharing = false;
+            this.holdRec();
             const R = DisconnectReason;
             const ends = {
                 [R.CLIENT_INITIATED]: { title: 'คุณออกจากห้องแล้ว', text: 'กลับเข้าห้องได้ตลอดที่ยังประชุมอยู่', retry: true },
@@ -415,6 +459,8 @@ document.addEventListener('alpine:init', () => {
             } catch { this.onDrop(-1); }
         },
         leaveTo(gone) {
+            this.finishRec();
+            this.toastText = '';
             clearTimeout(this._poll);
             clearInterval(this._meter);
             this.stopPreview();
@@ -435,12 +481,17 @@ document.addEventListener('alpine:init', () => {
             this.quiet = false;
             this._told = false;
             this.sharer = null;
+            this.rec = null;
+            this.spot = null;
+            this.mySpot = null;
+            speakingSince.clear();
             slots = [];
         },
         back() { this.wantMic = this.moderator || (!this.state.mute_on_join && this.state.allow_unmute); this._retries = 0; this.phase = 'lobby'; this.lobbyError = ''; },
-        async leave() { this.modal = ''; await room?.disconnect(); },
+        async leave() { this.modal = ''; await this.finishRec(); await room?.disconnect(); },
         async endForAll() {
             this.modal = '';
+            await this.finishRec();
             try { await api('/end', {}); } catch (e) { this.toast(e.message); }
         },
         async keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* เครื่องไม่รองรับ */ } },
@@ -448,9 +499,8 @@ document.addEventListener('alpine:init', () => {
             const started = Date.now();
             clearInterval(this._clock);
             this._clock = setInterval(() => {
-                const s = Math.floor((Date.now() - started) / 1000);
-                const pad = (n) => String(n).padStart(2, '0');
-                this.clock = (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
+                this.clock = this.span(Date.now() - started);
+                if (recorder) this.recTime = this.span(recorder.ms);
             }, 1000);
         },
 
@@ -458,9 +508,15 @@ document.addEventListener('alpine:init', () => {
         applyState(next) {
             if (!next || !next.theme) return;
             const before = this.state.slides?.url;
+            const lit = !!next.spotlight;
+            if (lit !== this._lit) {
+                if (this._lit !== undefined && this.phase === 'room') this.toast(lit ? 'เปิดสปอตไลต์แล้ว จอใหญ่ตามคนที่กำลังพูด' : 'ปิดสปอตไลต์แล้ว เห็นทุกคนเท่ากัน');
+                this._lit = lit;
+                this.mySpot = null;
+            }
             if (this._paging && next.slides) next.slides.page = this.page;
             this.state = next;
-            tileMotion.calm = this.calm;
+            tileMotion.calm = this.calm || this.spotOn;
             document.title = next.title + ' · ห้องประชุมไทยพร้อม';
             if (next.slides) {
                 this.page = next.slides.page;
@@ -490,7 +546,10 @@ document.addEventListener('alpine:init', () => {
 
         refresh() {
             if (this._raf || !room) return;
-            this._raf = requestAnimationFrame(() => { this._raf = null; this.rebuild(); });
+            // แท็บถูกบังอยู่จะไม่ได้ requestAnimationFrame จึงมีตัวจับเวลาสำรอง (ไฟล์บันทึกต้องเดินต่อ)
+            const go = () => { cancelAnimationFrame(this._raf); clearTimeout(this._late); this._raf = null; this.rebuild(); };
+            this._raf = requestAnimationFrame(go);
+            this._late = setTimeout(go, 250);
         },
         rebuild() {
             if (!room) return;
@@ -524,7 +583,9 @@ document.addEventListener('alpine:init', () => {
             this.people = [...people.values()];
             this.extras = extras;
             this.sharer = sharer;
-            tileMotion.calm = this.calm;
+            this.readRec(all);
+            this.moveSpot();
+            tileMotion.calm = this.calm || this.spotOn;
             if (this.speakers.length) this.lead = tileOf(this.speakers[0]);
             const mine = devices[0];
             this.mic = mine.mic;
@@ -553,11 +614,34 @@ document.addEventListener('alpine:init', () => {
                     .sort((a, b) => (lastSpoke.get(a.id) || 0) - (lastSpoke.get(b.id) || 0))[0];
                 if (out) slots[slots.indexOf(out.id)] = p.id;
             });
+            // สปอตไลต์: คนที่ถูกส่องอยู่ลำดับแรกเสมอ สลับที่กับคนก่อนหน้า ช่องอื่นจึงไม่ขยับตาม
+            const at = this.spotOn ? slots.indexOf(this.spot) : -1;
+            if (at > 0) [slots[0], slots[at]] = [slots[at], slots[0]];
 
             this.$nextTick(() => {
                 // ปล่อยวิดีโอของช่องที่หายไปแล้ว ไม่ให้รีเลย์ส่งภาพทิ้งเปล่า
                 all.forEach((p) => p.videoTrackPublications.forEach((pub) => pub.track?.attachedElements.slice().forEach((el) => { if (!el.isConnected) pub.track.detach(el); })));
             });
+        },
+        /** ย้ายสปอตไลต์ไปหาคนที่กำลังพูด — คนเดิมต้องเงียบสักครู่ก่อน จอใหญ่จึงไม่กระโดดไปมาเมื่อพูดแทรกหรือไอ */
+        moveSpot() {
+            clearTimeout(this._spot);
+            const here = (id) => id && this.people.some((p) => p.id === id);
+            const now = Date.now();
+            const talking = this.speakers.map(tileOf).filter((id, i, all) => all.indexOf(id) === i && here(id));
+            if (!here(this.spot)) this.spot = talking[0] || (this.people.find((p) => p.role === 'host') || this.people[0])?.id || null;
+            const next = talking.find((id) => id !== this.spot);
+            if (!next || talking.includes(this.spot)) return;
+            const wait = Math.max(700 - (now - (speakingSince.get(next) || now)), 900 - (now - (lastSpoke.get(this.spot) || 0)));
+            if (wait <= 0) this.spot = next;
+            else if (this.spotOn) this._spot = setTimeout(() => this.refresh(), wait + 20);
+        },
+        /** หัวห้องกด = ทั้งห้องเห็นเหมือนกัน · สมาชิกกด = เฉพาะจอตัวเอง */
+        toggleSpot() {
+            if (this.moderator) { this.mySpot = null; this.save({ spotlight: !this.state.spotlight }); return; }
+            this.mySpot = !this.spotOn;
+            this.refresh();
+            this.toast(this.mySpot ? 'จอใหญ่ตามคนที่กำลังพูด เฉพาะจอของคุณ' : 'เห็นทุกคนเท่ากัน เฉพาะจอของคุณ');
         },
         /** เสียงที่เครื่องนี้เล่น: เครื่องเงียบ = ไม่เล่นอะไรเลย · ไมค์จากเครื่องอื่นของตัวเองไม่เล่น (วนเข้าไมค์แล้วหอน) นอกจากสั่งเปิดฟัง */
         applySound() {
@@ -698,6 +782,225 @@ document.addEventListener('alpine:init', () => {
             if (document.fullscreenElement) document.exitFullscreen(); else part('focus').requestFullscreen?.();
         },
         get canFull() { return !!document.fullscreenEnabled; },
+
+        // ── บันทึกการประชุม ──────────────────────────────
+        get canRecord() { return this.moderator && canRecord(); },
+        /** ไฟล์ที่ยังไม่แน่ใจว่าอยู่ในเครื่องแล้ว (ดาวน์โหลดอาจถูกยกเลิกหรือถูกบล็อก) */
+        get unsaved() { return this.files.filter((f) => !f.savedIn || f.id === this.fresh?.id); },
+        get recent() { return this.files.filter((f) => f.id === this.fresh?.id); },
+        /** สั่งพักหรือหยุดได้: เครื่องที่บันทึกเอง หรือหัวห้อง */
+        get recMine() { return !!this.rec && (this.rec.me || this.role === 'host'); },
+        /** ป้ายบันทึกมาจากรีเลย์ ทุกคนเห็นตรงกัน และหายเองเมื่อเครื่องที่บันทึกหลุดจากห้อง */
+        readRec(all) {
+            const p = all.find((one) => one.attributes?.rec);
+            const next = p ? { id: p.identity, name: p.name || 'หัวห้อง', state: p.attributes.rec, me: p === room.localParticipant } : null;
+            const was = this.rec;
+            if (next?.id === was?.id && next?.state === was?.state) return;
+            this.rec = next;
+            // เครื่องที่บันทึกเองมีหน้าต่างบอกอยู่แล้ว ไม่ทับข้อความที่บอกว่าทำไมถึงหยุด
+            if (!next) { if (!was.me) this.toast('หยุดบันทึกการประชุมแล้ว'); return; }
+            if (next.state === 'paused') { this.toast('พักการบันทึกไว้ก่อน'); return; }
+            this.toast(was ? 'บันทึกการประชุมต่อแล้ว' : (next.me ? 'เริ่มบันทึกแล้ว ทุกคนในห้องเห็นป้ายกำลังบันทึก' : 'ห้องนี้กำลังบันทึกภาพและเสียง'), was ? 4200 : 7000);
+        },
+        async tellRec(state, who = null) { await api('/record', { state, device: deviceId, ...(who && { who }) }); },
+        /** บอกห้องให้ได้แม้เน็ตสะดุด: ลองซ้ำห่างขึ้นเรื่อย ๆ — still() เป็นเท็จ = เรื่องเปลี่ยนไปแล้ว เลิกบอก */
+        async tellRecSure(state, still) {
+            for (let i = 1; ; i += 1) {
+                try { await this.tellRec(state); return; } catch (e) { if (i > 3) throw e; }
+                await new Promise((ok) => setTimeout(ok, 1500 * i));
+                if (!still()) return;
+            }
+        },
+        /** สายหลุด = พักไว้ก่อน ไม่เก็บภาพและเสียงช่วงที่คนในห้องไม่เห็นป้ายบันทึก */
+        holdRec() {
+            if (recorder?.state !== 'recording') return;
+            recorder.pause();
+            this._recAgain = true;
+            if (this.rec?.me) this.rec = { ...this.rec, state: 'paused' };
+        },
+        /** กลับเข้าห้องแล้ว: ติดป้ายให้ทุกคนเห็นก่อน แล้วบันทึกต่อ (ถ้าก่อนหลุดพักอยู่ ก็พักต่อ) */
+        async rejoinRec() {
+            this.holdRec();
+            const [mine, here] = [recorder, room];
+            const same = () => recorder === mine && room === here;
+            try {
+                await this.tellRecSure(this._recAgain ? 'on' : 'paused', same);
+                if (!same()) return;
+                if (this._recAgain) mine.resume();
+                this._recAgain = false;
+            } catch (e) { if (same()) this.finishRec(e.message); }
+        },
+        /** ภาพและเสียงของห้องตอนนี้สำหรับไฟล์บันทึก (จัดจอเหมือนที่คนบันทึกเห็น) */
+        recScene() {
+            const who = (id) => room && (room.localParticipant.identity === id ? room.localParticipant : room.remoteParticipants.get(id));
+            const video = (id, source) => who(id)?.getTrackPublication(source)?.track;
+            const card = (p) => ({
+                name: p.name, avatar: p.avatar, letter: this.initial(p.name), speaking: p.speaking, cam: p.cam,
+                track: p.cam ? video(p.src, Track.Source.Camera) : null,
+            });
+            const focus = this.focus;
+            return {
+                theme: this.theme, title: this.state.title, focus, tiles: this.tiles.map(card),
+                big: focus === 'share' ? video(this.sharer.id, Track.Source.ScreenShare) : (this.big ? card(this.big) : null),
+                slide: focus === 'slides' && deck.ready ? deck.still(Math.min(this.page, this.pages || 1)) : null,
+                sounds: room ? [room.localParticipant, ...room.remoteParticipants.values()].flatMap((p) => [...p.audioTrackPublications.values()].map((pub) => pub.track?.mediaStreamTrack)) : [],
+            };
+        },
+        async startRec() {
+            if (this.recBusy || recorder || !room || !this.canRecord) return;
+            this.recBusy = true;
+            this._recAgain = false;
+            const here = room;
+            // ออกจากห้อง สายหลุด หรือถูกปลดระหว่างรอ = ไม่เริ่ม
+            const check = () => { if (room !== here || this.phase !== 'room' || !this.moderator) throw new Error('ยังเริ่มบันทึกไม่ได้ ลองกดอีกครั้ง'); };
+            // เปิดเว็บใหม่แล้วเบราว์เซอร์ต้องถามอนุญาตโฟลเดอร์อีกครั้ง ถามตอนกดเริ่ม ไม่ใช่ตอนจบซึ่งอาจไม่มีใครอยู่หน้าจอ
+            const kept = !folder || await folderReady(folder, true);
+            const next = new MeetingRecorder(() => this.recScene(), {
+                title: this.state.title, sharp: this.sharp, owner: boot.me.id,
+                onFail: () => this.finishRec('พื้นที่ในเครื่องไม่พอหรือเครื่องบันทึกต่อไม่ไหว หยุดบันทึกและเก็บส่วนที่ได้ไว้แล้ว'),
+            });
+            try {
+                // บอกทุกคนในห้องให้ได้ก่อน แล้วค่อยเริ่มบันทึก
+                await this.tellRec('on');
+                check();
+                recorder = next;
+                await next.start();
+                check();
+                this.recTime = '00:00';
+                this.modal = '';
+                if (!kept) this.toast(`ยังไม่ได้อนุญาตโฟลเดอร์ ${this.folderName} ไฟล์จะลงโฟลเดอร์ดาวน์โหลดแทน`, 8000);
+                else if (await lowSpace()) this.toast('พื้นที่ว่างในเครื่องเหลือน้อย บันทึกได้ไม่นาน', 8000);
+            } catch (e) {
+                recorder = null;
+                await next.stop().catch(() => {});
+                await dropFile(next.file.id).catch(() => {});
+                this.tellRecSure('off', () => !recorder && !!room).catch(() => {});
+                if (this.phase === 'room') this.toast(/[ก-๙]/.test(e?.message || '') ? e.message : 'เครื่องนี้บันทึกไม่ได้ ลองใช้ Chrome บนคอมพิวเตอร์');
+            }
+            this.recBusy = false;
+        },
+        /** พัก = หยุดเก็บทันทีแล้วค่อยบอกห้อง · บันทึกต่อ = บอกห้องก่อนแล้วค่อยเก็บ */
+        async pauseRec() {
+            if (this.recBusy || !this.recMine || !room) return;
+            this.recBusy = true;
+            const here = room;
+            const paused = this.rec.state === 'paused';
+            const held = this.rec.me && !paused && recorder?.state === 'recording';
+            try {
+                if (held) recorder.pause();
+                await this.tellRec(paused ? 'on' : 'paused', this.rec.id);
+                if (this.rec?.me && paused && room === here) recorder?.resume();
+            } catch (e) {
+                // พักไม่สำเร็จและป้ายยังขึ้นว่ากำลังบันทึก = บันทึกต่อ ไม่ให้หยุดเงียบ ๆ โดยไม่มีใครรู้
+                if (held && room === here && here.localParticipant.attributes.rec === 'on') recorder?.resume();
+                this.toast(e.message);
+            }
+            this.recBusy = false;
+        },
+        async stopRec() {
+            if (this.recBusy || !this.recMine) return;
+            this.recBusy = true;
+            // ป้ายค้างทั้งที่เครื่องนี้หยุดบันทึกไปแล้ว (บอกห้องไม่สำเร็จ) = กดหยุดอีกครั้งเพื่อเอาป้ายออก
+            if (this.rec.me && recorder) await this.finishRec();
+            else try { await this.tellRec('off', this.rec.id); } catch (e) { this.toast(e.message); }
+            this.recBusy = false;
+        },
+        /** หัวห้องสั่งเครื่องนี้พัก บันทึกต่อ หรือหยุด (หรือเครื่องนี้ถูกปลดจากผู้ช่วย) */
+        obeyRec(state) {
+            if (!recorder) return;
+            if (!state) this.finishRec('หัวห้องหยุดการบันทึกแล้ว ไฟล์อยู่ในเครื่องนี้');
+            else if (state === 'paused') recorder.pause();
+            else recorder.resume();
+        },
+        /** ปิดไฟล์ เซฟลงเครื่อง และเอาป้ายบันทึกออก (เรียกซ้ำได้) */
+        async finishRec(why = '') {
+            const done = recorder;
+            if (!done) return;
+            recorder = null;
+            this._recAgain = false;
+            const file = await done.stop();
+            if (room) this.tellRecSure('off', () => !recorder && !!room).catch(() => {});
+            else this.rec = null;
+            await this.loadFiles();
+            // พื้นที่เต็มจนปิดไฟล์ในที่พักไม่ลง: ชิ้นที่เก็บไปแล้วยังอยู่ ต้องเซฟได้
+            if (file.bytes > 5000 && !this.files.some((f) => f.id === file.id)) this.files.unshift({ ...file });
+            this.fresh = this.files.find((f) => f.id === file.id) || null;
+            if (this.phase === 'room') { this.modal = 'recorded'; if (why) this.toast(why, 8000); }
+            // ไม่รอจนเก็บเสร็จ: กดออกจากห้องต้องออกทันที ไฟล์เก็บต่อในหน้าถัดไปเอง
+            if (this.fresh) this.saveRec(this.fresh);
+        },
+        async loadFiles() {
+            try { this.files = (await listFiles()).filter((f) => f.owner === boot.me.id && f.id !== recorder?.file.id); } catch { this.files = []; }
+        },
+        /** เซฟไฟล์: ลงโฟลเดอร์ที่เลือกไว้ก่อน ลงไม่ได้ค่อยใช้โฟลเดอร์ดาวน์โหลด · ask = คนกดเอง ถามอนุญาตได้ */
+        saveRec(f, ask = false) {
+            saves = saves.then(() => this.saveOne(f, ask));
+            return saves;
+        },
+        async saveOne(f, ask) {
+            this.saving = f.id;
+            const dir = await folderReady(folder, ask) ? folder : null;
+            try {
+                const blob = await readFile({ ...f });
+                let savedIn = '';
+                if (dir) {
+                    try {
+                        await writeToFolder(dir, this.fileName(f), blob);
+                        savedIn = dir.name;
+                    } catch { this.toast(`เก็บลงโฟลเดอร์ ${dir.name} ไม่ได้ ส่งไปโฟลเดอร์ดาวน์โหลดแทน`, 8000); }
+                }
+                if (!savedIn) {
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = this.fileName(f);
+                    link.click();
+                    setTimeout(() => URL.revokeObjectURL(link.href), 600000);
+                }
+                // รายการบนจออาจถูกโหลดใหม่ระหว่างเซฟ จึงแก้ตัวที่แสดงอยู่ด้วย
+                [f, ...this.files.filter((x) => x.id === f.id)].forEach((x) => Object.assign(x, { saved: true, savedIn }));
+                await saveFile({ ...f }).catch(() => {});
+            } catch { this.toast('เซฟไฟล์ไม่สำเร็จ ลองกดเซฟอีกครั้ง'); }
+            this.saving = 0;
+        },
+        async dropRec(f) {
+            if (!window.confirm('ลบไฟล์บันทึกนี้ออกจากเบราว์เซอร์? ไฟล์ที่เซฟลงเครื่องแล้วไม่ถูกลบ')) return;
+            await dropFile(f.id).catch(() => {});
+            await this.loadFiles();
+        },
+        get canPickFolder() { return canPickFolder(); },
+        async chooseFolder() {
+            try {
+                folder = await pickFolder(boot.me.id);
+                this.folderName = folder.name;
+                this.toast(`ไฟล์บันทึกจะเก็บไว้ที่โฟลเดอร์ ${folder.name}`);
+            } catch (e) { if (e?.name !== 'AbortError') this.toast('ใช้โฟลเดอร์นี้ไม่ได้ ลองเลือกโฟลเดอร์อื่น'); }
+        },
+        async clearFolder() {
+            await forgetFolder(boot.me.id).catch(() => {});
+            folder = null;
+            this.folderName = '';
+        },
+        fileState(f) {
+            if (this.saving === f.id) return 'กำลังเก็บไฟล์…';
+            if (!f.saved) return 'ยังไม่ได้เซฟ';
+            return f.savedIn ? `อยู่ในโฟลเดอร์ ${f.savedIn}` : 'ส่งไปโฟลเดอร์ดาวน์โหลดแล้ว';
+        },
+        fileName(f) {
+            const d = new Date(f.at);
+            const pad = (n) => String(n).padStart(2, '0');
+            const title = (f.title || 'ห้องประชุม').replace(/[\\/:*?"<>|\p{Cc}]/gu, ' ').trim().slice(0, 60);
+            return `${title} ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}.${pad(d.getMinutes())}.${f.type.includes('mp4') ? 'mp4' : 'webm'}`;
+        },
+        fileInfo(f) {
+            const mb = f.bytes / 1048576;
+            return `${this.span(f.ms)} · ${mb >= 1000 ? (mb / 1024).toFixed(1) + ' GB' : Math.max(1, Math.round(mb)) + ' MB'}`;
+        },
+        fileDate(f) { return new Date(f.at).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); },
+        span(ms) {
+            const s = Math.max(0, Math.floor(ms / 1000));
+            const pad = (n) => String(n).padStart(2, '0');
+            return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
+        },
 
         // ── แชทและอีโมจิ ──────────────────────────────
         async publish(data) {

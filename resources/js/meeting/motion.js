@@ -125,6 +125,12 @@ export function reveal(el) {
     sweep(el);
 }
 
+/** จอใหญ่เปลี่ยนคนตามสปอตไลต์: จางเข้านุ่ม ๆ ไม่มีแสงวาบ เพราะเปลี่ยนบ่อยตามคนพูด */
+export function settle(el) {
+    if (!el || still.matches) return;
+    el.animate([{ opacity: .15, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: GLIDE });
+}
+
 /** คลื่นแสงทั้งจอตอนเปลี่ยนธีมหรือเข้าห้อง */
 export function flash(wave, scene) {
     if (still.matches) return;
