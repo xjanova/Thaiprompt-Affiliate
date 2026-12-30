@@ -171,7 +171,7 @@ class WorkHoursTest extends ServiceCallTestCase
         // หลับอยู่ ไม่ตอบ
         $booking->forceFill(['provider_response_deadline' => now()->subMinute()])->save();
         $this->assertSame(1, $this->bookings()->dispatchPendingBookings()['expired']);
-        $this->assertNull($booking->fresh()->provider_id);
+        $this->assertSame('provider_rejected', $booking->fresh()->status);
         $this->assertTrue((bool) ServiceBookingAction::where('booking_id', $booking->id)->where('action', 'rejected')->first()->metadata['off_shift']);
         $this->assertEquals($rate, $provider->fresh()->acceptance_rate);
         // ยังไม่ถึงเวลางาน = ไม่ถามซ้ำ
@@ -185,7 +185,7 @@ class WorkHoursTest extends ServiceCallTestCase
         // ตื่นแล้วแต่ไม่ตอบ = นับเป็นปฏิเสธตามเดิม
         $booking->fresh()->forceFill(['provider_response_deadline' => now()->subMinute()])->save();
         $this->bookings()->dispatchPendingBookings();
-        $this->assertNull($booking->fresh()->provider_id);
+        $this->assertSame('provider_rejected', $booking->fresh()->status);
         $this->assertSame([$provider->id], $this->bookings()->providersWhoDeclined($booking->fresh()));
     }
 
@@ -209,7 +209,9 @@ class WorkHoursTest extends ServiceCallTestCase
 
         Sanctum::actingAs($this->buyer);
         $this->getJson("/api/v1/service-categories/{$this->trade->id}/hours?urgency=now")->assertOk()->assertJsonPath('data.off_hours', true);
-        $this->get(route('user.services.category', $this->trade))->assertOk()->assertSee('call-hours', false);
+        // หน้าเรียกมีที่อยู่ให้ถามเวลา (ในสคริปต์ / ถูก escape ไว้)
+        $page = (string) $this->get(route('user.services.category', $this->trade))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('~category[\\\\/]+'.$this->trade->id.'[\\\\/]+hours~', $page);
     }
 
     // ── การตั้งค่า ──
