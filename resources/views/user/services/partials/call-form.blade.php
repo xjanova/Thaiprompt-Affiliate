@@ -67,6 +67,7 @@
         // เก็บคำตอบไว้ในแท็บนี้ (ไปเติมเงินแล้วกลับมาไม่ต้องกรอกใหม่) · มีค่าจากเซิร์ฟเวอร์แล้ว = ไม่เอาของเก่ามาทับ
         'draftKey' => 'nvm-sn-draft:'.$cfUser?->id.':'.($service ? 's'.$service->id : 'c'.$category->id),
         'fresh' => ! session()->hasOldInput(),
+        'hoursUrl' => $category ? route('user.services.call-hours', $category) : null,
     ];
     $cfStep = 0;
 @endphp
@@ -170,6 +171,11 @@
             <label class="nvm-sr" for="nvm-sn-at">วันและเวลานัด</label>
             <input id="nvm-sn-at" class="nvm-input nvm-num" type="datetime-local" name="scheduled_at" x-model="at" :min="minAt" :disabled="when === 'now'">
             <small class="nvm-sn-sub">ปรับเวลากันใหม่ได้ตอนคุยกับ{{ $cfWho }}</small>
+        </div>
+        <div class="nvm-sn-hint" role="status" x-show="off.message" x-cloak>
+            <svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>
+            <span><span x-text="off.message"></span> <span x-text="when === 'now' ? 'เรียกไว้ก่อนได้ ไม่มีคนรับคืนค่าธรรมเนียมเต็มจำนวน' : 'นัดเวลานี้ได้ แต่อาจไม่มีคนรับ'"></span>
+                <button type="button" class="nvm-link" x-show="off.local" @click="when = 'schedule'; at = off.local; keep()" x-text="'นัด' + off.text"></button></span>
         </div>
         @error('scheduled_at')<span class="nvm-err">{{ $message }}</span>@enderror
         <span class="nvm-err" x-show="miss === 'when'" x-cloak>กรุณาเลือกวันและเวลานัด</span>
@@ -334,6 +340,7 @@ function nvmServiceCall(cfg) {
         to: { lat: num(cfg.to.lat), lng: num(cfg.to.lng) },
         addresses: cfg.addresses, restored: false,
         target: 'from', minAt: '', quick: [], previews: [], locating: false, locError: '', miss: '', missText: '', busy: false,
+        off: { message: '', text: '', local: '' }, offTimer: null, offSeq: 0,
 
         init() {
             this.minAt = stamp(new Date(Date.now() + 15 * 60000));
@@ -342,6 +349,26 @@ function nvmServiceCall(cfg) {
                 .filter((q) => q[1].getTime() > Date.now() + 3600000).map((q) => ({ l: q[0], v: stamp(q[1]) }));
             if (cfg.fresh) { this.restore(); }
             this.$nextTick(() => this.mount());
+            ['when', 'at', 'from', 'mode'].forEach((k) => this.$watch(k, () => this.askHours()));
+            this.askHours();
+        },
+
+        /** เวลาที่เลือกมีคนทำงานไหม — ถามเซิร์ฟเวอร์หลังหยุดเปลี่ยนค่าครู่หนึ่ง ถามไม่ได้ = ไม่แสดงอะไร */
+        askHours() {
+            clearTimeout(this.offTimer);
+            const seq = ++this.offSeq;
+            this.off = { message: '', text: '', local: '' };
+            if (! cfg.hoursUrl || (this.when !== 'now' && ! this.at)) { return; }
+            this.offTimer = setTimeout(async () => {
+                const q = new URLSearchParams(this.when === 'now' ? { urgency: 'now' } : { urgency: 'schedule', at: this.at });
+                if (this.mode !== 'online' && this.from.lat) { q.set('latitude', this.from.lat); q.set('longitude', this.from.lng); }
+                try {
+                    const res = await fetch(cfg.hoursUrl + '?' + q, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                    const body = res.ok ? await res.json() : null;
+                    if (seq !== this.offSeq || ! body || ! body.data || ! body.data.off_hours) { return; }
+                    this.off = { message: body.data.message || '', text: body.data.next_text || '', local: body.data.next_local || '' };
+                } catch (e) { /* ออฟไลน์อยู่ → เรียกได้ตามปกติ */ }
+            }, 500);
         },
 
         // ── จำคำตอบไว้ในแท็บนี้ ──

@@ -10,7 +10,7 @@
             <div class="nvm-ph__txt">
                 <div class="nvm-eyebrow nvm-latin">Job settings</div>
                 <h1 id="pv-set-h">ตั้งค่ารับงาน</h1>
-                <p class="nvm-ph__lead">บอกระบบว่าจะรับงานที่ไหน และให้กดรับแทนหรือไม่</p>
+                <p class="nvm-ph__lead">บอกระบบว่าจะรับงานเมื่อไร ที่ไหน และให้กดรับแทนหรือไม่</p>
             </div>
             <img class="nvm-ph__art" src="{{ asset('images/nova/account/key.webp') }}" alt="" width="200" height="200">
         </div>
@@ -20,6 +20,10 @@
 
     <form method="POST" action="{{ route('provider.settings.update') }}" class="nvm-form" x-data="{ sent: false }" x-on:submit="sent ? $event.preventDefault() : sent = true">
         @csrf @method('PUT')
+        <section id="hours" class="nvm-card nvm-box" aria-labelledby="pv-hr-h" data-tour="provider.settings.hours">
+            <div class="nvm-sec-h"><div><small class="nvm-latin">Working hours</small><h2 id="pv-hr-h">เวลาทำงาน</h2></div></div>
+            @include('provider.partials.work-hours')
+        </section>
         <section class="nvm-card nvm-box" aria-labelledby="pv-ar-h" data-tour="provider.settings.areas">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Areas</small><h2 id="pv-ar-h">พื้นที่รับงาน</h2></div></div>
             @include('provider.partials.area-picker')

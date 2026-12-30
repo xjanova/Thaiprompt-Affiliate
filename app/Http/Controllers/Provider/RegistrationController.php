@@ -13,6 +13,7 @@ use App\Services\Ekyc\EkycGate;
 use App\Services\ImageUploadService;
 use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
+use App\Services\ServiceTrades\WorkHours;
 use App\Support\ProviderPanel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ class RegistrationController extends Controller
 {
     use ResolvesServiceProvider;
 
-    public function __construct(private ProviderSkills $skills) {}
+    public function __construct(private ProviderSkills $skills, private WorkHours $hours) {}
 
     private const PHONE = 'regex:/^0[0-9]{8,9}$/';
 
@@ -123,14 +124,17 @@ class RegistrationController extends Controller
             'bank_account_number' => ['required', 'string', self::BANK_ACCOUNT],
             'bank_account_name' => 'required|string|max:255',
             'auto_accept' => 'nullable|boolean',
+            'work_schedule' => 'nullable|array',
             'accept_terms' => 'accepted',
         ], self::MESSAGES);
+        // ฟอร์มที่เปิดค้างไว้ก่อนมีช่องนี้ไม่ส่งมา = ไม่แตะเวลาทำงาน
+        $hours = $request->has('work_schedule') ? $this->hours->fields($request->input('work_schedule')) : [];
 
         $stored = [];
         $replaced = [];
 
         try {
-            DB::transaction(function () use ($request, $validated, $user, $provider, &$stored, &$replaced) {
+            DB::transaction(function () use ($request, $validated, $hours, $user, $provider, &$stored, &$replaced) {
                 $images = app(ImageUploadService::class);
                 $fields = [
                     'name' => $validated['display_name'],
@@ -150,7 +154,7 @@ class RegistrationController extends Controller
                     'rejection_reason' => null,
                     'is_verified' => false,
                     'is_active' => false, // รอทีมงานอนุมัติก่อน
-                ];
+                ] + $hours;
 
                 if ($request->hasFile('id_card_photo')) {
                     // ดิสก์ส่วนตัว: รูปบัตรเปิดผ่านลิงก์สาธารณะไม่ได้
@@ -325,7 +329,7 @@ class RegistrationController extends Controller
     }
 
     /**
-     * ตั้งค่ารับงาน: พื้นที่ ระยะทาง รับงานอัตโนมัติ
+     * ตั้งค่ารับงาน: เวลาทำงาน พื้นที่ ระยะทาง รับงานอัตโนมัติ
      *
      * @return \Illuminate\View\View|\Illuminate\Http\RedirectResponse
      */
@@ -360,11 +364,13 @@ class RegistrationController extends Controller
             'service_areas' => 'required_without:service_all_areas|array|max:20',
             'service_areas.*' => 'integer|exists:service_areas,id',
             'max_distance_km' => 'required|numeric|min:1|max:100',
+            'work_schedule' => 'nullable|array',
         ], self::MESSAGES);
+        $hours = $request->has('work_schedule') ? $this->hours->fields($request->input('work_schedule')) : [];
 
         try {
-            DB::transaction(function () use ($validated, $provider) {
-                $provider->update([
+            DB::transaction(function () use ($validated, $hours, $provider) {
+                $provider->update($hours + [
                     'auto_accept_bookings' => (bool) ($validated['auto_accept'] ?? false),
                     'service_all_areas' => (bool) ($validated['service_all_areas'] ?? false),
                     'max_distance_km' => $validated['max_distance_km'],
@@ -417,6 +423,7 @@ class RegistrationController extends Controller
             'pickedCategories' => array_map('intval', (array) old('categories', $provider?->categories->modelKeys() ?? [])),
             'pickedAreas' => array_map('intval', (array) old('service_areas', $provider?->areas->modelKeys() ?? [])),
             'photoUrl' => $provider ? ProviderPanel::photoUrl($provider) : null,
+            'workHours' => $this->hours->present($provider),
         ];
     }
 

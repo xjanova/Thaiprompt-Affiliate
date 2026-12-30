@@ -86,6 +86,7 @@
                 <small>{{ $job ? 'ค่าธรรมเนียม' : 'ราคารวม' }}</small>
                 <b class="nvm-foil nvm-num">฿{{ number_format((float) $bk->total_amount, 2) }}</b>
             </div>
+            @if($searchNote ?? null)<p class="nvm-ph__lead" role="status">{{ $searchNote }}</p>@endif
             @if($trackable || $bk->canCancel() || $canReview)
                 <div class="nvm-os-acts nvm-os-acts--ph" data-tour="service.booking.actions">
                     @if($trackable && ! ($job['online'] ?? false))

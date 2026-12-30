@@ -24,7 +24,7 @@ import { getAddresses, type Address } from '@/services/api/shopApi';
 import { getWallet } from '@/services/api';
 import { newIdempotencyKey } from '@/services/api/client';
 import { normalizeTpixPayment, rememberTpixPayment } from '@/services/api/tpixApi';
-import { createServiceCall, isInsufficientBalance } from '@/services/api/serviceBookingApi';
+import { createServiceCall, getCallHours, isInsufficientBalance, type CallHours } from '@/services/api/serviceBookingApi';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { FRESH_FIX_MAX_AGE_MS, getCurrentCoords } from '@/services/location';
 import { buildDayOptions, buildTimeSlots, combineDayTime } from '@/utils/serviceBooking';
@@ -93,6 +93,9 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
   const [wallet, setWallet] = useState<number | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // เวลาที่เลือกไม่มีคนทำงาน → บอกก่อนกดเรียก
+  const [off, setOff] = useState<CallHours | null>(null);
+
   const mountedRef = useRef(true);
   const submittingRef = useRef(false);
   const idemRef = useRef<{ sig: string; key: string } | null>(null);
@@ -138,6 +141,40 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
   useEffect(() => {
     set({ scheduledAt: day && time ? combineDayTime(day.date, time) : null });
   }, [day, time, set]);
+
+  // ถามเวลาทำงานทุกครั้งที่เปลี่ยนเวลาหรือหมุด (หน่วงกันถามรัว)
+  const lat = online ? null : draft.point?.latitude ?? null;
+  const lng = online ? null : draft.point?.longitude ?? null;
+  useEffect(() => {
+    if (!isAuthenticated || (!now && !draft.scheduledAt)) {
+      setOff(null);
+      return undefined;
+    }
+    let alive = true;
+    const t = setTimeout(async () => {
+      const res = await getCallHours(categoryId, { urgency: now ? 'now' : 'schedule', at: now ? null : draft.scheduledAt, latitude: lat, longitude: lng });
+      if (alive && mountedRef.current) setOff(res?.off_hours ? res : null);
+    }, 500);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [isAuthenticated, categoryId, now, draft.scheduledAt, lat, lng]);
+
+  /** วันและช่องเวลาถัดไปที่มีคนทำงาน (null = ไม่มีช่องให้เลือก เช่น ดึกหลัง 22:00) */
+  const nextSlot = useMemo(() => {
+    const at = off?.next_at ? new Date(off.next_at) : null;
+    const d = at && days.find((x) => x.date.toDateString() === at.toDateString());
+    if (!at || !d) return null;
+    const slot = buildTimeSlots(d.date, { startHour: 6, endHour: 22 }).find((s) => Date.parse(combineDayTime(d.date, s) ?? '') >= at.getTime());
+    return slot ? { day: d.key, slot } : null;
+  }, [off, days]);
+  const pickNextSlot = () => {
+    if (!nextSlot) return;
+    set({ urgency: 'schedule' });
+    setDayKey(nextSlot.day);
+    setTime(nextSlot.slot);
+  };
 
   // ---------- คำตอบ ----------
   const answer = (q: TradeQuestion, value: string | string[]) =>
@@ -409,6 +446,12 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
         </>
       )}
       {err('scheduled_at')}
+      {!!off?.message && (
+        <View style={styles.block}>
+          <NoticeBar tone="warning" icon="clock" text={`${off.message}${now ? ' เรียกตอนนี้ได้ แต่อาจไม่มีคนรับ' : ''}`} />
+          {!!nextSlot && <Button3D title={`นัด${off.next_text ?? 'เวลาถัดไป'}`} variant="secondary" size="sm" icon="calendar" onPress={pickNextSlot} style={styles.gapTop} />}
+        </View>
+      )}
 
       {/* ---------- สถานที่ ---------- */}
       <SectionHeader title={form.place === 'roadside' ? 'รถจอดอยู่ตรงไหน' : form.place === 'route' ? `${form.routeLabels[0]}และ${form.routeLabels[1]}` : 'ให้ไปที่ไหน'} />

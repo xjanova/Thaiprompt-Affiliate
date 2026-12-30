@@ -108,6 +108,8 @@ export interface ServiceBooking {
   display_name?: string | null;
   status_text?: string | null;
   can_cancel?: boolean;
+  /** กำลังหาคนแต่ทุกคนอยู่นอกเวลาทำงาน → ข้อความบอกเวลาถัดไป */
+  search_note?: string | null;
   /** สรุปงานตามอาชีพ (null = การจองรุ่นเก่า) */
   job?: TradeJob | null;
   provider?: BookingProvider | null;
@@ -211,6 +213,30 @@ export const getTradeForm = async (categoryId: number): Promise<ApiResult<{ form
   const form = normalizeTradeForm(res.data);
   if (!form) return { success: false, message: 'โหลดแบบฟอร์มไม่สำเร็จ ลองใหม่นะ' } as ApiResult<never>;
   return { ...res, data: { form, category: res.data?.category ?? null } };
+};
+
+export interface CallHours {
+  off_hours: boolean;
+  next_at: string | null;
+  next_text: string | null;
+  message: string | null;
+}
+
+/** GET /service-categories/{id}/hours — เวลาที่เลือกมีคนทำงานไหม (ถามก่อนกดเรียก · ตอบไม่ได้ = ไม่แสดงอะไร) */
+export const getCallHours = async (
+  categoryId: number,
+  ask: { urgency: 'now' | 'schedule'; at?: string | null; latitude?: number | null; longitude?: number | null }
+): Promise<CallHours | null> => {
+  const params: Record<string, string | number> = { urgency: ask.urgency };
+  if (ask.at) params.at = ask.at;
+  if (ask.latitude != null && ask.longitude != null) {
+    params.latitude = ask.latitude;
+    params.longitude = ask.longitude;
+  }
+  const res = await apiGet<any>(`/service-categories/${categoryId}/hours`, params);
+  if (!res.success || !res.data) return null;
+  const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+  return { off_hours: res.data.off_hours === true, next_at: text(res.data.next_at), next_text: text(res.data.next_text), message: text(res.data.message) };
 };
 
 // =====================================================

@@ -3,9 +3,14 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Models\ServiceBooking;
+use App\Models\ServiceCategory;
 use App\Services\ImageUploadService;
+use App\Services\ServiceBookingService;
 use App\Services\ServiceTrades\TradeCatalog;
+use App\Services\ServiceTrades\WorkHours;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -107,9 +112,61 @@ trait HandlesServiceCalls
     protected function serviceCallPlacedMessage(ServiceBooking $booking, bool $assigned): string
     {
         $who = $booking->provider_word;
+        $note = $assigned ? null : $this->offHoursNote($booking);
 
-        return $assigned
+        return $note !== null ? 'เรียกแล้ว '.$note : ($assigned
             ? "เรียกแล้ว กำลังรอ{$who}กดรับ"
-            : "เรียกแล้ว กำลังหา{$who}ใกล้คุณ ถ้าไม่มีคนรับ คืนค่าธรรมเนียมให้เต็มจำนวน";
+            : "เรียกแล้ว กำลังหา{$who}ใกล้คุณ ถ้าไม่มีคนรับ คืนค่าธรรมเนียมให้เต็มจำนวน");
+    }
+
+    /** กำลังหาคนอยู่แต่ทุกคนอยู่นอกเวลาทำงาน → บอกลูกค้าตรง ๆ ว่าเริ่มมีคนเมื่อไร (null = ไม่มีอะไรต้องบอก) */
+    protected function offHoursNote(ServiceBooking $booking): ?string
+    {
+        $off = app(ServiceBookingService::class)->offHours($booking);
+        if ($off === null) {
+            return null;
+        }
+        $who = $booking->provider_word;
+        $next = $off['next_text'];
+
+        return $booking->isUrgentNow()
+            ? "ตอนนี้ยังไม่มี{$who}อยู่ในเวลาทำงาน ระบบยังหาให้ต่อ".($next ? " ถ้าไม่รีบ ยกเลิกแล้วนัด{$next}ได้ ก่อนมีคนรับคืนค่าธรรมเนียมเต็มจำนวน" : ' ถ้าไม่มีคนรับ คืนค่าธรรมเนียมให้เต็มจำนวน')
+            : "ยังไม่มี{$who}ทำงานในเวลาที่นัดไว้ ระบบหาให้จนใกล้เวลานัด".($next ? " เวลาถัดไปที่มีคนทำงานคือ{$next}" : '').' ถ้าไม่มีคนรับ คืนค่าธรรมเนียมให้เต็มจำนวน';
+    }
+
+    /**
+     * ก่อนกดเรียก: เวลาที่เลือกมีคนทำงานไหม (เว็บและแอปถามเส้นเดียวกัน)
+     *
+     * GET ?urgency=now|schedule&at=&latitude=&longitude=
+     */
+    public function callHours(Request $request, ServiceCategory $category): JsonResponse
+    {
+        abort_unless($category->is_active, 404);
+        $data = $request->validate([
+            'urgency' => 'nullable|in:now,schedule',
+            'at' => 'nullable|required_unless:urgency,now|date',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+        ]);
+        $urgent = ($data['urgency'] ?? null) === 'now';
+        $off = app(ServiceBookingService::class)->offHoursAt(
+            $category,
+            $urgent,
+            $urgent ? null : Carbon::parse($data['at']),
+            isset($data['latitude']) ? (float) $data['latitude'] : null,
+            isset($data['longitude']) ? (float) $data['longitude'] : null,
+            (int) $request->user()->id
+        );
+        $who = app(TradeCatalog::class)->forCategory($category)['provider'];
+
+        return response()->json(['success' => true, 'data' => [
+            'off_hours' => $off !== null,
+            'next_at' => $off['next_at'] ?? null,
+            // ช่องเลือกเวลาบนเว็บไม่มีโซน → ส่งเวลาไทยแบบไม่มีโซนไปด้วย
+            'next_local' => isset($off['next_at']) ? Carbon::parse($off['next_at'])->setTimezone(WorkHours::TIMEZONE)->format('Y-m-d\\TH:i') : null,
+            'next_text' => $off['next_text'] ?? null,
+            'message' => $off === null ? null : ($urgent ? "ตอนนี้ยังไม่มี{$who}อยู่ในเวลาทำงาน" : "เวลานี้ยังไม่มี{$who}ทำงาน")
+                .(isset($off['next_text']) ? " เริ่มมีคนอีกครั้ง{$off['next_text']}" : ''),
+        ]]);
     }
 }

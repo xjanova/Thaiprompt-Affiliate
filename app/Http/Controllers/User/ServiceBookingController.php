@@ -451,6 +451,7 @@ class ServiceBookingController extends Controller
             'booking' => $booking,
             'job' => $this->intakePresenter->present($booking, BookingIntakePresenter::CUSTOMER),
             'providerYears' => $booking->provider?->yearsIn($booking->jobCategoryId()),
+            'searchNote' => $this->offHoursNote($booking),
             'pageTitle' => 'การจอง #'.$booking->booking_number,
         ]);
     }

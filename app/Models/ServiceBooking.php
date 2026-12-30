@@ -656,8 +656,10 @@ class ServiceBooking extends Model
 
     /**
      * Provider ปฏิเสธงาน
+     *
+     * @param  bool  $offShift  ไม่ตอบเพราะอยู่นอกเวลาทำงาน → ไม่นับเสียอัตรารับงาน และส่งงานนี้ให้อีกครั้งได้เมื่อเข้างาน
      */
-    public function rejectByProvider(string $reason): void
+    public function rejectByProvider(string $reason, bool $offShift = false): void
     {
         if (! $this->isAwaitingProvider()) {
             throw new \Exception('งานนี้ไม่อยู่ในสถานะที่ปฏิเสธได้แล้ว ('.$this->status_text.')');
@@ -675,14 +677,14 @@ class ServiceBooking extends Model
         ]);
 
         // อัพเดทสถิติ provider
-        if ($this->provider) {
+        if ($this->provider && ! $offShift) {
             $this->provider->incrementRejected();
         }
 
         $this->logAction('provider_rejected', [
             'reason' => $reason,
             'response_minutes' => $responseMinutes,
-        ]);
+        ] + ($offShift ? ['off_shift' => true] : []));
     }
 
     /**

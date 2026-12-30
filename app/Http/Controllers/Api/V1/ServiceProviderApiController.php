@@ -14,6 +14,7 @@ use App\Services\ServiceTrades\BookingIntakePresenter;
 use App\Services\ServiceTrades\ProviderAvailability;
 use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
+use App\Services\ServiceTrades\WorkHours;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,8 @@ class ServiceProviderApiController extends Controller
     public function __construct(
         protected ServiceBookingService $bookingService,
         protected BookingIntakePresenter $intakePresenter,
-        protected ProviderSkills $skills
+        protected ProviderSkills $skills,
+        protected WorkHours $hours
     ) {}
 
     /**
@@ -152,10 +154,15 @@ class ServiceProviderApiController extends Controller
             'accept_terms.accepted' => 'กรุณายอมรับข้อกำหนดและเงื่อนไข',
         ]);
 
+        // เวลาทำงานรายวัน (แอปรุ่นก่อนส่งแค่ working_hours_start/end)
+        $hours = $request->filled('work_schedule') ? $this->hours->fields($request->input('work_schedule')) : [
+            'working_hours_start' => $validated['working_hours_start'] ?? null,
+            'working_hours_end' => $validated['working_hours_end'] ?? null,
+        ];
         $stored = [];
 
         try {
-            $provider = DB::transaction(function () use ($request, $validated, $user, &$stored) {
+            $provider = DB::transaction(function () use ($request, $validated, $hours, $user, &$stored) {
                 $idCardPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('id_card_photo'), 'providers/id-cards', 'local', 2400); // ดิสก์ส่วนตัว (เดิม 'private' ไม่มีอยู่จริง → สมัครพังทุกครั้ง)
                 $stored[] = ['local', $idCardPath];
 
@@ -187,14 +194,12 @@ class ServiceProviderApiController extends Controller
                     'auto_accept_bookings' => $autoAccept,
                     'service_all_areas' => (bool) ($validated['service_all_areas'] ?? false),
                     'max_distance_km' => $validated['max_distance_km'] ?? 20,
-                    'working_hours_start' => $validated['working_hours_start'] ?? null,
-                    'working_hours_end' => $validated['working_hours_end'] ?? null,
                     'rider_id' => $rider?->id,
                     'status' => 'offline',
                     'verification_status' => 'pending',
                     'is_verified' => false,
                     'is_active' => false,
-                ]);
+                ] + $hours);
 
                 $provider->categories()->sync($this->skills->syncPayload($validated['categories'], $validated['skills'] ?? null));
                 $provider->areas()->sync(array_unique($validated['service_areas'] ?? []));
@@ -269,15 +274,25 @@ class ServiceProviderApiController extends Controller
             'bank_account_number.regex' => 'เลขบัญชีไม่ถูกต้อง',
         ]);
 
+        $hours = match (true) {
+            $request->filled('work_schedule') => $this->hours->fields($request->input('work_schedule')),
+            $request->hasAny(['working_hours_start', 'working_hours_end']) => $this->hours->legacyFields(
+                $provider,
+                $request->has('working_hours_start') ? ($validated['working_hours_start'] ?? null) : $provider->working_hours_start,
+                $request->has('working_hours_end') ? ($validated['working_hours_end'] ?? null) : $provider->working_hours_end
+            ),
+            default => [],
+        };
+
         $oldPhoto = $provider->profile_photo;
         $newPhoto = null;
 
         try {
-            DB::transaction(function () use ($request, $validated, $provider, &$newPhoto) {
+            DB::transaction(function () use ($request, $validated, $hours, $provider, &$newPhoto) {
                 $fields = collect($validated)->only([
                     'display_name', 'description', 'phone', 'gender', 'service_all_areas', 'max_distance_km',
-                    'working_hours_start', 'working_hours_end', 'bank_name', 'bank_account_name',
-                ])->all();
+                    'bank_name', 'bank_account_name',
+                ])->all() + $hours;
 
                 if (isset($validated['display_name'])) {
                     $fields['name'] = $validated['display_name'];
@@ -659,6 +674,8 @@ class ServiceProviderApiController extends Controller
             'max_distance_km' => (float) ($provider->max_distance_km ?: 20),
             'working_hours_start' => $provider->working_hours_start ? substr((string) $provider->working_hours_start, 0, 5) : null,
             'working_hours_end' => $provider->working_hours_end ? substr((string) $provider->working_hours_end, 0, 5) : null,
+            // เวลาทำงานรายวัน + ตอนนี้อยู่ในเวลาไหม
+            'work_hours' => $this->hours->present($provider),
             'is_rider' => $provider->rider_id !== null,
             'categories' => $provider->categories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'icon' => $c->icon, 'color' => $c->color, 'skills' => $this->skills->saved($c)])->values(),
             'areas' => $provider->areas->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'province' => $a->province])->values(),

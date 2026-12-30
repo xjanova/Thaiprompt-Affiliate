@@ -306,6 +306,7 @@ export default function ServiceBookingDetailScreen() {
           </View>
           <BookingStatusPill status={booking.status} word={word} />
         </View>
+        {!!booking.search_note && <NoticeBar tone="warning" icon="clock" text={booking.search_note} style={styles.gapTop} />}
         {!!hint && <NoticeBar tone={info.tone === 'danger' ? 'danger' : 'info'} icon="info" text={hint} style={styles.gapTop} />}
         {booking.status === 'cancelled' && !!booking.cancellation_reason && (
           <Text style={[typography.bodySm, styles.gapTop, { color: colors.textMuted }]}>เหตุผล: {booking.cancellation_reason}</Text>

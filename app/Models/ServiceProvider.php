@@ -51,7 +51,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property float|null $auto_accept_max_distance_km
  * @property int|null $auto_accept_max_daily_bookings
  * @property float|null $max_distance_km
- * @property string|null $working_hours_start
+ * @property array|null $work_schedule เวลาทำงานรายวัน อ่านและเขียนผ่าน App\Services\ServiceTrades\WorkHours (null = รับได้ทุกเวลา)
+ * @property string|null $working_hours_start เวลาเดียวทุกวันของแอปรุ่นก่อน
  * @property string|null $working_hours_end
  * @property float|null $current_latitude
  * @property float|null $current_longitude
@@ -109,6 +110,7 @@ class ServiceProvider extends Model
         'service_all_areas',
         'working_hours_start',
         'working_hours_end',
+        'work_schedule',
         'current_latitude',
         'current_longitude',
         'last_location_update',
@@ -144,6 +146,10 @@ class ServiceProvider extends Model
         // อีเมลช่างไม่ต้องไปถึงลูกค้า (การจองคืน relation provider ทั้งก้อน)
         'email',
         'gender',
+        // เวลาที่อยู่และไม่อยู่บ้านของผู้รับงาน ลูกค้าไม่ต้องเห็น
+        'work_schedule',
+        'working_hours_start',
+        'working_hours_end',
         'deleted_at',
     ];
 
@@ -173,6 +179,7 @@ class ServiceProvider extends Model
         'last_location_update' => 'datetime',
         'accepts_delivery_jobs' => 'boolean',
         'service_all_areas' => 'boolean',
+        'work_schedule' => 'array',
     ];
 
     // ===========================================

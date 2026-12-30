@@ -10,7 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
@@ -380,6 +380,20 @@ export default function ProviderHomeScreen() {
           />
         </LinearGradient>
       </Card3D>
+
+      {online && p.work_hours && !p.work_hours.on_shift && (
+        <NoticeBar
+          tone="info"
+          icon="clock"
+          text={`อยู่นอกเวลาทำงานของคุณ${p.work_hours.next_shift_text ? ` เริ่มอีกครั้ง${p.work_hours.next_shift_text}` : ''} ระหว่างนี้ยังได้งานนัดที่ตรงเวลา${p.work_hours.urgent_anytime ? ' และงานด่วนที่ต้องกดรับเอง' : ''}`}
+          style={styles.block}
+        />
+      )}
+      {p.work_hours && !p.work_hours.confirmed && (
+        <Pressable onPress={() => router.push('/provider/profile' as never)} accessibilityRole="button" style={styles.block}>
+          <NoticeBar tone="gold" icon="clock" text="ยังไม่ได้ตั้งเวลาทำงาน ตอนนี้ได้งานทุกเวลา แตะเพื่อเลือกวันและเวลาที่สะดวก" />
+        </Pressable>
+      )}
 
       <View style={styles.grid}>
         <StatTile label="รายได้วันนี้" icon="money" tone="gold" value={<PriceText amount={me.stats.today_earnings} size="lg" tone="gold" />} onPress={() => router.push('/provider/earnings' as never)} style={styles.gridItem} />
