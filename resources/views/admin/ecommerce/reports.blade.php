@@ -51,8 +51,8 @@
 
 @section('content')
 <x-royal.page-header title="รายงานยอดขาย" icon="fa-chart-column" :sub="'ช่วง '.(\Illuminate\Support\Carbon::parse($dateFrom)->format('d/m/Y')).' – '.(\Illuminate\Support\Carbon::parse($dateTo)->format('d/m/Y'))">
-        <a href="{{ route('admin.unified-reports.export', ['type' => 'ecommerce', 'period' => $period ?? 'month']) }}" class="tr-btn"><i class="fas fa-file-pdf" aria-hidden="true"></i> ส่งออก</a>
-            <a href="{{ route('admin.unified-reports.export-csv', ['type' => 'ecommerce', 'period' => $period ?? 'month']) }}" class="tr-btn"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
+        <a href="{{ route('admin.unified-reports.export', ['type' => 'ecommerce', 'period' => 'custom', 'start_date' => $dateFrom, 'end_date' => $dateTo]) }}" class="tr-btn"><i class="fas fa-file-pdf" aria-hidden="true"></i> ส่งออก</a>
+            <a href="{{ route('admin.unified-reports.export-csv', ['type' => 'ecommerce', 'period' => 'custom', 'start_date' => $dateFrom, 'end_date' => $dateTo]) }}" class="tr-btn"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
     </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">

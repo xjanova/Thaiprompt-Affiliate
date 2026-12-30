@@ -1,96 +1,101 @@
-{{-- รายงานภาพรวมผู้บริหาร: สรุปทุกระบบพร้อมกราฟและส่งออก --}}
+{{-- ภาพรวมแพลตฟอร์ม: ขายได้เท่าไร เหลือเป็นของไทยพร้อมเท่าไร และควรทำอะไรต่อ (ข้อมูลจาก PlatformOverview) --}}
 @extends('layouts.admin-royal')
 
-@section('title', $pageTitle ?? 'รายงานภาพรวมผู้บริหาร')
+@section('title', $pageTitle)
 
 @section('content')
 @include('admin.unified-reports._head', [
-    'title' => 'รายงานภาพรวมผู้บริหาร', 'icon' => 'fa-chart-column', 'type' => 'executive', 'csv' => true,
-    'sub' => 'ช่วงเวลา: '.($summary['period']['start'] ?? '-').' ถึง '.($summary['period']['end'] ?? '-'),
+    'title' => $pageTitle, 'icon' => 'fa-chart-line', 'type' => 'executive', 'csv' => true,
+    'sub' => 'ขายได้เท่าไร เหลือเป็นของไทยพร้อมเท่าไร และควรทำอะไรต่อ',
 ])
 
 @php
-    $users = $summary['users'] ?? [];
-    $revenue = $summary['revenue'] ?? [];
-    $mlm = $summary['mlm'] ?? [];
-    $shop = $summary['ecommerce'] ?? [];
-    $wallet = $summary['wallet'] ?? [];
-    $net = $wallet['net_flow'] ?? 0;
-    $revenueTrends = collect($trends['revenue'] ?? []);
-    $userTrends = collect($trends['users'] ?? []);
-    $sources = ['ecommerce' => 'E-commerce', 'hotel' => 'โรงแรม', 'pos' => 'POS', 'service' => 'บริการ'];
+    use App\Services\Analytics\PlatformIncome;
+    use App\Services\Analytics\SalesBySource;
+
+    $baht = fn ($v) => ($v < 0 ? '-' : '').'฿'.number_format(abs($v));
+    $income = $overview['income'];
+    // แท่งยาวเทียบกับรายการที่มากที่สุดในกลุ่มรายได้ ทั้งรายได้และรายจ่ายใช้ไม้บรรทัดเดียวกัน
+    $longest = max(array_merge([0.01], $income['by_revenue'], $income['by_cost']));
+    $lines = fn (array $values, array $labels) => collect($values)->filter(fn ($v) => abs($v) >= 0.01)->sortDesc()
+        ->map(fn ($v, $k) => ['label' => $labels[$k], 'value' => $baht($v), 'share' => max(0, $v / $longest * 100), 'href' => null])->values()->all();
+    $earned = $lines($income['by_revenue'], PlatformIncome::REVENUE_LABELS);
+    $spent = $lines($income['by_cost'], PlatformIncome::COST_LABELS);
+
+    $sources = collect($overview['sources']);
+    $selling = $sources->filter(fn ($s) => $s['net'] != 0 || $s['previous'] != 0 || $s['failed']);
+    $quiet = $sources->reject(fn ($s) => $s['net'] != 0 || $s['previous'] != 0 || $s['failed'])->pluck('label');
 @endphp
 
 <div class="space-y-4 md:space-y-5">
-    <x-royal.stats :items="[
-        ['label' => 'ผู้ใช้ทั้งหมด', 'value' => number_format($users['total'] ?? 0), 'icon' => 'fa-users', 'tone' => 'info', 'note' => '+'.number_format($users['new'] ?? 0).' ใหม่'],
-        ['label' => 'รายได้รวม', 'value' => '฿'.number_format($revenue['total'] ?? 0, 2), 'icon' => 'fa-baht-sign', 'tone' => 'success'],
-        ['label' => 'Affiliates', 'value' => number_format($mlm['total_affiliates'] ?? 0), 'icon' => 'fa-people-group', 'note' => '+'.number_format($mlm['new_affiliates'] ?? 0).' ใหม่'],
-        ['label' => 'คำสั่งซื้อ', 'value' => number_format($shop['total_orders'] ?? 0), 'icon' => 'fa-bag-shopping', 'tone' => 'warning', 'note' => number_format($shop['completed_orders'] ?? 0).' สำเร็จ'],
-    ]" />
+    @if($overview['failed'] !== [])
+        <x-royal.alert tone="warning" title="ยอดด้านล่างยังไม่ครบ">
+            อ่านข้อมูล{{ collect($overview['failed'])->map(fn ($k) => SalesBySource::SOURCES[$k]['label'])->join(' ') }}ไม่สำเร็จ ลองเปิดหน้านี้ใหม่อีกครั้ง
+        </x-royal.alert>
+    @endif
 
-    <div class="tr-report">
-        @include('admin.unified-reports._chart', ['title' => 'แนวโน้มรายได้', 'icon' => 'fa-chart-line', 'cfg' => [
-            'type' => 'line', 'money' => true,
-            'labels' => $revenueTrends->pluck('date')->all(),
-            'series' => [['label' => 'รายได้', 'data' => $revenueTrends->pluck('total')->all(), 'color' => '--tr-chart']],
-        ]])
+    <div class="an-kpis">
+        @foreach($overview['metrics'] as $key => $metric)
+            <x-analytics.kpi :metric="$metric" :hero="$key === 'sales'" />
+        @endforeach
+    </div>
 
-        <x-royal.card title="รายได้ตามแหล่ง" icon="fa-money-bill-trend-up" flush>
-            <div class="tr-table-wrap">
-                <table class="tr-table">
-                    <thead><tr><th>แหล่ง</th><th class="num">รายได้</th></tr></thead>
-                    <tbody>
-                        @foreach($sources as $key => $label)
-                            <tr>
-                                <td data-label="แหล่ง">{{ $label }}</td>
-                                <td data-label="รายได้" class="num">฿{{ number_format($revenue[$key] ?? 0, 2) }}</td>
-                            </tr>
-                        @endforeach
-                        <tr>
-                            <td data-label="แหล่ง"><strong>รวม</strong></td>
-                            <td data-label="รายได้" class="num"><strong>฿{{ number_format($revenue['total'] ?? 0, 2) }}</strong></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+    <x-royal.card title="ควรทำอะไรต่อ" icon="fa-lightbulb" hint="คิดจากข้อมูลจริงในระบบ" flush>
+        <x-analytics.insights :items="$overview['insights']" />
+    </x-royal.card>
+
+    <x-royal.card title="แนวโน้ม" icon="fa-chart-line">
+        <x-analytics.line-chart :open="$period->isOpen()" title="แนวโน้มของแพลตฟอร์ม" :labels="$overview['chart']['labels']" :previous-labels="$overview['chart']['previous_labels']" :series="[
+            'sales' => ['label' => 'ยอดขาย', 'unit' => 'baht'] + $overview['chart']['sales'],
+            'income' => ['label' => 'รายได้ไทยพร้อม', 'unit' => 'baht'] + $overview['chart']['income'],
+            'orders' => ['label' => 'ออเดอร์', 'unit' => 'count'] + $overview['chart']['orders'],
+        ]" />
+    </x-royal.card>
+
+    <div class="grid xl:grid-cols-2 gap-4 md:gap-5 items-start">
+        <x-royal.card title="ยอดขายมาจากไหน" icon="fa-store" flush>
+            @if($selling->isEmpty())
+                <x-royal.empty title="ยังไม่มียอดขายในช่วงเวลานี้" icon="fa-store" />
+            @else
+                <ul class="an-bars">
+                    @foreach($selling as $s)
+                        <li><a class="an-bar" href="{{ route($s['route']) }}">
+                            <span class="an-bar-l">{{ $s['label'] }}</span>
+                            <span class="an-bar-v">{{ $s['failed'] ? 'อ่านไม่ได้' : $baht($s['net']) }}</span>
+                            <span class="an-track" aria-hidden="true">@if($s['share'] > 0)<i style="width:{{ min(100, $s['share']) }}%"></i>@endif</span>
+                            <span class="an-bar-s">{{ number_format($s['share'], $s['share'] < 10 ? 1 : 0) }}% ของทั้งหมด {{ number_format($s['orders']) }} รายการ</span>
+                            <span class="an-bar-s"><x-analytics.delta :change="$s['change']" :previous="$s['previous']" /></span>
+                        </a></li>
+                    @endforeach
+                </ul>
+            @endif
+            <p class="an-foot pt-3">
+                @if($overview['refunded'] > 0)คืนเงินลูกค้าไปแล้ว {{ $baht($overview['refunded']) }} ({{ number_format($overview['refund_rate'], 1) }}%) หักออกจากยอดด้านบนแล้ว @endif
+                @if($quiet->isNotEmpty() && $selling->isNotEmpty())ไม่มียอดทั้งช่วงนี้และช่วงก่อน: {{ $quiet->join(', ') }}@endif
+            </p>
+        </x-royal.card>
+
+        <x-royal.card title="เหลือเป็นของไทยพร้อมเท่าไร" icon="fa-scale-balanced" flush>
+            <x-slot:actions><a class="tr-link" href="{{ route('admin.platform-revenue.index') }}">รายการเงิน</a></x-slot:actions>
+            <p class="an-sub">รายได้</p>
+            @if($earned === [])<p class="an-foot">ยังไม่มีรายได้ในช่วงเวลานี้</p>@else<x-analytics.bars :items="$earned" />@endif
+            <p class="an-sum"><span>รวมรายได้</span><b>{{ $baht($income['revenue']) }}</b></p>
+            <p class="an-sub">จ่ายออก</p>
+            @if($spent === [])<p class="an-foot">ยังไม่มีรายจ่ายในช่วงเวลานี้</p>@else<x-analytics.bars :items="$spent" cost />@endif
+            <p class="an-sum"><span>รวมจ่ายออก</span><b>{{ $baht($income['cost']) }}</b></p>
+            <p class="an-sum"><span>คงเหลือ</span><b class="{{ $income['net'] < 0 ? 'text-tr-danger' : '' }}">{{ $baht($income['net']) }}</b></p>
+            <p class="an-foot">ยังไม่หักค่าเซิร์ฟเวอร์ ค่าแรง ภาษี และต้นทุนสินค้าของร้านทางการ</p>
         </x-royal.card>
     </div>
 
-    <div class="grid gap-4 md:gap-5">
-        @include('admin.unified-reports._chart', ['title' => 'ผู้ใช้ใหม่', 'icon' => 'fa-user-plus', 'cfg' => [
-            'type' => 'bar',
-            'labels' => $userTrends->pluck('date')->all(),
-            'series' => [['label' => 'ผู้ใช้ใหม่', 'data' => $userTrends->pluck('count')->all(), 'color' => '--tr-gold-line']],
-        ]])
-    </div>
+    <x-royal.card title="เงินที่ถือไว้แทนคนอื่น" icon="fa-vault" hint="ยอดตอนนี้ ไม่ใช่รายได้">
+        <dl class="tr-dl">
+            @foreach($overview['held'] as $row)
+                <div><dt>{{ $row['label'] }}</dt><dd class="tr-num">{{ $baht($row['amount']) }}</dd></div>
+            @endforeach
+        </dl>
+    </x-royal.card>
 
-    <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
-        <x-royal.card title="คอมมิชชั่นสายงาน" icon="fa-hand-holding-dollar">
-            <dl class="tr-dl">
-                <div><dt>คอมมิชชั่นรวม</dt><dd class="tr-num">฿{{ number_format($mlm['total_commissions'] ?? 0, 2) }}</dd></div>
-                <div><dt>จ่ายแล้ว</dt><dd class="tr-num text-tr-success">฿{{ number_format($mlm['paid_commissions'] ?? 0, 2) }}</dd></div>
-                <div><dt>รอจ่าย</dt><dd class="tr-num text-tr-warning">฿{{ number_format($mlm['pending_commissions'] ?? 0, 2) }}</dd></div>
-            </dl>
-        </x-royal.card>
-
-        <x-royal.card title="กระเป๋าเงิน" icon="fa-wallet">
-            <dl class="tr-dl">
-                <div><dt>ยอดคงเหลือรวม</dt><dd class="tr-num">฿{{ number_format($wallet['total_balance'] ?? 0, 2) }}</dd></div>
-                <div><dt>ฝากรวม</dt><dd class="tr-num">฿{{ number_format($wallet['total_deposits'] ?? 0, 2) }}</dd></div>
-                <div><dt>ถอนรวม</dt><dd class="tr-num">฿{{ number_format($wallet['total_withdrawals'] ?? 0, 2) }}</dd></div>
-                <div><dt>Net Flow</dt><dd class="tr-num {{ $net >= 0 ? 'text-tr-success' : 'text-tr-danger' }}">฿{{ number_format($net, 2) }}</dd></div>
-            </dl>
-        </x-royal.card>
-    </div>
-
-    <x-royal.stats :items="[
-        ['label' => 'AI Bot', 'value' => number_format($summary['ai_bot']['total_bots'] ?? 0), 'icon' => 'fa-robot', 'tone' => 'info', 'note' => number_format($summary['ai_bot']['active_bots'] ?? 0).' ใช้งานอยู่', 'href' => route('admin.unified-reports.ai_bot', ['period' => $period])],
-        ['label' => 'โรงแรม', 'value' => '฿'.number_format($summary['hotel']['total_revenue'] ?? 0, 0), 'icon' => 'fa-hotel', 'note' => number_format($summary['hotel']['total_bookings'] ?? 0).' การจอง', 'href' => route('admin.unified-reports.hotel', ['period' => $period])],
-        ['label' => 'POS', 'value' => '฿'.number_format($summary['pos']['total_revenue'] ?? 0, 0), 'icon' => 'fa-cash-register', 'note' => number_format($summary['pos']['total_transactions'] ?? 0).' ธุรกรรม', 'href' => route('admin.unified-reports.pos', ['period' => $period])],
-        ['label' => 'Crypto/TPIX', 'value' => number_format($summary['crypto']['total_volume'] ?? 0, 4), 'icon' => 'fa-coins', 'tone' => 'warning', 'note' => number_format($summary['crypto']['total_transactions'] ?? 0).' ธุรกรรม', 'href' => route('admin.unified-reports.crypto', ['period' => $period])],
-    ]" />
-
-    <p class="tr-hint text-right">รายงานสร้างเมื่อ: {{ \Illuminate\Support\Carbon::parse($summary['generated_at'] ?? now())->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</p>
+    <p class="tr-hint">คำนวณเมื่อ {{ \Illuminate\Support\Carbon::parse($overview['generated_at'])->timezone(config('app.timezone'))->format('H:i') }} น. คำนวณใหม่ทุก 5 นาที</p>
 </div>
 @endsection

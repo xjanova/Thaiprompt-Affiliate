@@ -21,12 +21,12 @@
     </x-royal.page-header>
 
     <x-royal.stats :items="[
-        ['label' => 'ยอดรวมทั้งหมด', 'value' => '฿'.number_format($totals['total_balance'], 2), 'icon' => 'fa-wallet'],
-        ['label' => 'รายได้วันนี้', 'value' => '+฿'.number_format($totals['today_income'], 2), 'icon' => 'fa-arrow-up', 'tone' => 'success'],
-        ['label' => 'จ่ายออกวันนี้', 'value' => '-฿'.number_format($totals['today_expense'], 2), 'icon' => 'fa-arrow-down', 'tone' => 'danger'],
-        ['label' => 'รายได้เดือนนี้', 'value' => '+฿'.number_format($totals['month_income'], 2), 'icon' => 'fa-calendar-plus', 'tone' => 'info'],
-        ['label' => 'จ่ายออกเดือนนี้', 'value' => '-฿'.number_format($totals['month_expense'], 2), 'icon' => 'fa-calendar-minus', 'tone' => 'warning'],
-        ['label' => 'ภาษีรอนำส่ง (ไม่ใช่รายได้)', 'value' => '฿'.number_format($totals['withheld_tax'], 2), 'icon' => 'fa-landmark'],
+        ['label' => 'เงินของไทยพร้อม', 'value' => '฿'.number_format($totals['own_balance'], 2), 'icon' => 'fa-wallet'],
+        ['label' => 'ถือไว้แทนคนอื่น', 'value' => '฿'.number_format($totals['held_balance'], 2), 'icon' => 'fa-vault', 'note' => 'ผู้ขาย ภาษี และกองทุน'],
+        ['label' => 'รายได้วันนี้', 'value' => '฿'.number_format($totals['today_income'], 2), 'icon' => 'fa-arrow-up', 'tone' => 'success'],
+        ['label' => 'จ่ายออกวันนี้', 'value' => '฿'.number_format($totals['today_expense'], 2), 'icon' => 'fa-arrow-down', 'tone' => 'danger'],
+        ['label' => 'รายได้เดือนนี้', 'value' => '฿'.number_format($totals['month_income'], 2), 'icon' => 'fa-calendar-plus', 'tone' => 'info'],
+        ['label' => 'จ่ายออกเดือนนี้', 'value' => '฿'.number_format($totals['month_expense'], 2), 'icon' => 'fa-calendar-minus', 'tone' => 'warning'],
     ]" />
 
     @if($wallets->isEmpty())
@@ -42,10 +42,10 @@
                     </div>
                     <div class="tr-num text-3xl font-bold text-tr-ink mt-3">฿{{ number_format($wallet->balance, 2) }}</div>
                     <dl class="tr-dl mt-3 text-sm">
-                        <div><dt>รายได้วันนี้</dt><dd class="tr-num text-tr-success">+฿{{ number_format($wallet->today_income, 2) }}</dd></div>
-                        <div><dt>จ่ายออกวันนี้</dt><dd class="tr-num text-tr-danger">-฿{{ number_format($wallet->today_expense, 2) }}</dd></div>
-                        <div><dt>รายได้เดือนนี้</dt><dd class="tr-num text-tr-success">+฿{{ number_format($wallet->month_income, 2) }}</dd></div>
-                        <div><dt>จ่ายออกเดือนนี้</dt><dd class="tr-num text-tr-danger">-฿{{ number_format($wallet->month_expense, 2) }}</dd></div>
+                        <div><dt>เงินเข้าวันนี้</dt><dd class="tr-num text-tr-success">+฿{{ number_format($wallet->today_income, 2) }}</dd></div>
+                        <div><dt>เงินออกวันนี้</dt><dd class="tr-num text-tr-danger">-฿{{ number_format($wallet->today_expense, 2) }}</dd></div>
+                        <div><dt>เงินเข้าเดือนนี้</dt><dd class="tr-num text-tr-success">+฿{{ number_format($wallet->month_income, 2) }}</dd></div>
+                        <div><dt>เงินออกเดือนนี้</dt><dd class="tr-num text-tr-danger">-฿{{ number_format($wallet->month_expense, 2) }}</dd></div>
                     </dl>
                     @if($wallet->description)<p class="mt-3 text-sm text-tr-muted">{{ $wallet->description }}</p>@endif
                 </a>

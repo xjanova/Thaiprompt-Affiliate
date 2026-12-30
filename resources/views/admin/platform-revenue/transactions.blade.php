@@ -38,7 +38,7 @@
                                 <td data-label="จำนวน" class="num">@include('admin.platform-revenue.partials.amount')</td>
                                 <td data-label="ยอดหลังรายการ" class="num">฿{{ number_format($tx->balance_after, 2) }}</td>
                                 <td data-label="รายละเอียด">{{ \Illuminate\Support\Str::limit($tx->description, 80) }}</td>
-                                <td data-label="อ้างอิง">{{ $tx->reference_type ? $tx->reference_type.'#'.$tx->reference_id : '-' }}</td>
+                                <td data-label="อ้างอิง">{{ $tx->source_type ? $tx->source_type.'#'.$tx->source_id : '-' }}</td>
                                 <td data-label="เวลา" class="whitespace-nowrap"><span>{{ $tx->created_at->format('d/m/Y') }}<span class="sub">{{ $tx->created_at->format('H:i') }} น.</span></span></td>
                             </tr>
                         @endforeach
