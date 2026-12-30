@@ -8,6 +8,7 @@ use App\Models\MarketplaceCommission;
 use App\Models\MarketplaceOrder;
 use App\Models\MarketplacePlatform;
 use App\Models\MarketplaceProduct;
+use App\Support\LazadaDealSettings;
 
 /**
  * Lazada Hub — แดชบอร์ดภาพรวม
@@ -67,6 +68,7 @@ class DashboardController extends Controller
             'platform' => $platform,
             'accounts' => $accounts,
             'stats' => $stats,
+            'dealsSilentSince' => LazadaDealSettings::silentSince(),
         ]);
     }
 }

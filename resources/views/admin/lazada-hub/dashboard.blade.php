@@ -16,7 +16,11 @@
 
 <div class="space-y-4 md:space-y-5">
 
-    {{-- ── Flash ── --}}
+    @if($dealsSilentSince)
+        <x-royal.alert tone="danger" title="Flash Deals หน้าแรกไม่มีของใหม่มา {{ (int) abs($dealsSilentSince->diffInDays(now())) }} วันแล้ว">
+            <a class="underline font-semibold" href="{{ route('admin.lazada-hub.flash-deals.index') }}">ดูสาเหตุและวิธีแก้</a>
+        </x-royal.alert>
+    @endif
 
     {{-- ── สถานะการเชื่อมต่อ ── --}}
     @if($stats['connections_total'] === 0)

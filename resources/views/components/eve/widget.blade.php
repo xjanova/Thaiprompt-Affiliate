@@ -41,6 +41,10 @@
 @once
 <style>
 .eve-w{position:fixed;right:18px;bottom:18px;z-index:99990;font-family:inherit}
+/* แถบชวนติดตั้งแอป (x-pwa.install) อยู่มุมเดียวกัน: ตอนแถบโชว์ ปุ่มลอยขยับขึ้นไปอยู่เหนือแถบ */
+/* กรอบนอกโปร่งใสต้องไม่รับคลิก ไม่งั้นคลุมปุ่ม "ติดตั้ง" ทั้งที่มองเห็น */
+.eve-w{pointer-events:none}.eve-w>*{pointer-events:auto}
+.eve-floating{margin-bottom:var(--tp-pwa-lift,0px);transition:margin-bottom .25s}
 .eve-pill{display:flex;align-items:center;background:linear-gradient(135deg,#7a5cff,#9b7bff);border-radius:999px;box-shadow:0 10px 28px rgba(90,60,180,.4);transition:transform .15s}
 .eve-pill:hover{transform:translateY(-2px)}
 .eve-fab{display:flex;align-items:center;gap:8px;cursor:pointer;background:none;color:#fff;border:none;border-radius:999px;padding:6px 6px 6px 6px;font-family:inherit}

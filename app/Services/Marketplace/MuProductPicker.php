@@ -5,6 +5,8 @@ namespace App\Services\Marketplace;
 use App\Models\FortuneProductOffer;
 use App\Models\MarketplaceProduct;
 use App\Models\MarketplaceSetting;
+use App\Support\LazadaGiveaway;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -438,13 +440,11 @@ class MuProductPicker
             //    และพูลรายกลุ่มยังไม่ถึง 60 ชิ้น จึงยังไม่โดนตัด (pixiu 48 · charm 25 · zodiac 16)
             //    📌 วันไหนกลุ่มไหนโตเกิน 60 ชิ้น จะเจอกับดักเดียวกันทันที ให้กลับมาคิดใหม่ตรงนี้
             if ($randomSample) {
-                return $q->inRandomOrder()->limit(self::CANDIDATE_LIMIT)->get();
+                return $this->firstBuyable($q->inRandomOrder());
             }
 
             // เรียงตาม "ค่าคอมเป็นบาท" ให้ของที่ทำเงินได้จริงเข้ารอบก่อน
-            return $q->orderByRaw('COALESCE(NULLIF(commission_amount, 0), price * commission_rate / 100) DESC')
-                ->limit(self::CANDIDATE_LIMIT)
-                ->get();
+            return $this->firstBuyable($q->orderByRaw('COALESCE(NULLIF(commission_amount, 0), price * commission_rate / 100) DESC'));
         } catch (\Throwable $e) {
             Log::warning('MuProductPicker: ดึงผู้เข้ารอบล้มเหลว (ไม่กระทบ flow หลัก)', [
                 'group' => $group,
@@ -453,6 +453,25 @@ class MuProductPicker
 
             return collect();
         }
+    }
+
+    /**
+     * ผู้เข้ารอบชุดแรกตามลำดับที่เรียงไว้ ไม่นับหน้าของแถมที่ซื้อไม่ได้
+     *
+     * ต้องตัดก่อนจำกัดจำนวน: ของแถมตั้งราคา 99,999 ค่าคอมเป็นบาทจึงสูงสุดของตาราง ถ้าตัดทีหลังจะเบียดของจริงออกจาก 60 ชิ้นแรก
+     *
+     * @param  Builder<MarketplaceProduct>  $q  เรียงลำดับมาแล้ว
+     * @return Collection<int,MarketplaceProduct>
+     */
+    private function firstBuyable(Builder $q): Collection
+    {
+        $ids = $q->pluck('name', 'id')
+            ->reject(fn (?string $name) => LazadaGiveaway::matches($name))
+            ->keys()
+            ->take(self::CANDIDATE_LIMIT);
+        $rows = MarketplaceProduct::whereIn('id', $ids)->get()->keyBy('id');
+
+        return $ids->map(fn (int $id) => $rows->get($id))->filter()->values();
     }
 
     /**

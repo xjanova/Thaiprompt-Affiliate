@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $state = ['active' => ['success', 'fa-circle-check', 'ใช้งานอยู่'], 'inactive' => ['neutral', 'fa-circle-xmark', 'ไม่ใช้งาน'], 'blocked' => ['danger', 'fa-ban', 'บล็อก'], 'expired' => ['warning', 'fa-clock', 'หมดอายุ'], 'pending' => ['warning', 'fa-clock', 'รอเปิดใช้งาน']][$nfcCard->status] ?? ['neutral', 'fa-circle', $nfcCard->status];
+    $state = ['active' => ['success', 'fa-circle-check', 'ใช้งานอยู่'], 'inactive' => ['neutral', 'fa-circle-xmark', 'ไม่ใช้งาน'], 'blocked' => ['danger', 'fa-ban', 'บล็อก'], 'suspended' => ['warning', 'fa-circle-pause', 'พักการใช้งาน'], 'expired' => ['warning', 'fa-clock', 'หมดอายุ'], 'pending' => ['warning', 'fa-clock', 'รอเปิดใช้งาน']][$nfcCard->status] ?? ['neutral', 'fa-circle', $nfcCard->status];
     $expires = old('expires_at', $nfcCard->expires_at?->format('Y-m-d'));
 @endphp
 <div class="space-y-4 md:space-y-5">

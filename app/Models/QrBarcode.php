@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Qr\QrSourceService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -169,7 +170,14 @@ class QrBarcode extends Model
      */
     public function getEncodedAttribute(): string
     {
-        return $this->is_dynamic ? $this->short_url_full : (string) $this->content;
+        if ($this->is_dynamic) {
+            return $this->short_url_full;
+        }
+
+        // QR หน้าร้านแบบฝังตรงที่เก็บไว้ก่อนหน้านี้ถือลิงก์ตาม slug ซึ่งพังเมื่อแก้ชื่อร้าน → วาดใหม่ด้วยเลขร้าน
+        return $this->source_type === QrSourceService::STORE && $this->source_id
+            ? route('qr.shop', $this->source_id)
+            : (string) $this->content;
     }
 
     /**

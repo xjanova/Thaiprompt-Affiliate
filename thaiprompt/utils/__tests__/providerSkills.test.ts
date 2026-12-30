@@ -53,7 +53,7 @@ describe('providerSkills', () => {
     expect(cleanYears('0ก')).toBe('');
   });
 
-  it('ส่งเฉพาะประเภทที่เลือกอยู่ และส่งปีเสมอเพื่อให้ล้างได้', () => {
+  it('ส่งเฉพาะประเภทที่เลือกอยู่ และส่งปีกับขอบเขตงานเสมอเพื่อให้ล้างได้', () => {
     const body = skillsBody([3, 4], { 3: { topics: ['a'], match: { q: ['x', 'y'] }, years: '2', does: ' ล้างแอร์ผนัง ', not: '' }, 9: { ...EMPTY_SKILLS, topics: ['z'] } });
     expect(Object.keys(body)).toEqual(['3', '4']);
     expect(skillsFormEntries(body)).toEqual([
@@ -64,6 +64,9 @@ describe('providerSkills', () => {
       ['skills[3][match][q][]', 'x'],
       ['skills[3][match][q][]', 'y'],
       ['skills[4][years]', ''],
+      // ประเภทที่ไม่ได้กรอกก็ต้องส่งค่าว่าง: server ถือว่าไม่ส่งสองช่องนี้มา = แอปรุ่นเก่า แล้วคงข้อความเดิมไว้
+      ['skills[4][does]', ''],
+      ['skills[4][not]', ''],
     ]);
   });
 

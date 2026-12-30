@@ -17,6 +17,13 @@ return [
         'url' => 'https://www.youtube.com/@thaiprompt',
     ],
 
+    // หนังแนะนำบริษัทที่ฉายในหน้า /about (คลิปสาธารณะในช่องข้างบน)
+    'about_film' => [
+        'id' => 'EeEGhYxfUGI',
+        'seconds' => 289,
+        'published_at' => '2026-12-29T15:35:00+07:00',
+    ],
+
     // ที่เก็บไฟล์ (disk local = ไม่เปิดสาธารณะ ต้องผ่าน controller ที่ตรวจสิทธิ์เท่านั้น)
     'directory' => 'marketing-library',
 

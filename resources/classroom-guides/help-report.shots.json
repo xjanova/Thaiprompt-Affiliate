@@ -7,11 +7,18 @@
     "height": 1055,
     "marks": [
      {
-      "id": "site.about#start",
-      "x": 2.82,
-      "y": 44.33,
-      "w": 94.36,
-      "h": 6.99
+      "id": "site.about#screen",
+      "x": 3.22,
+      "y": 10.31,
+      "w": 93.56,
+      "h": 24.84
+     },
+     {
+      "id": "site.about#scenes",
+      "x": 0.77,
+      "y": 49.84,
+      "w": 98.46,
+      "h": 40.65
      }
     ]
    },
@@ -21,11 +28,11 @@
     "height": 1055,
     "marks": [
      {
-      "id": "site.about#products",
+      "id": "site.about#services",
       "x": 2.82,
-      "y": 9.85,
+      "y": 9.83,
       "w": 94.36,
-      "h": 18.47
+      "h": 80.93
      }
     ]
    },
@@ -35,25 +42,11 @@
     "height": 1055,
     "marks": [
      {
-      "id": "site.about#services",
+      "id": "site.about#start",
       "x": 2.82,
-      "y": 9.78,
+      "y": 9.82,
       "w": 94.36,
-      "h": 80.98
-     }
-    ]
-   },
-   {
-    "image": "images/classroom/guides/help-report/about-4.webp",
-    "width": 488,
-    "height": 1055,
-    "marks": [
-     {
-      "id": "site.about#wallet",
-      "x": 11.79,
-      "y": 9.85,
-      "w": 79.49,
-      "h": 6.66
+      "h": 50.95
      }
     ]
    }

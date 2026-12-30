@@ -8,7 +8,10 @@ use App\Jobs\ScanLazadaDealsJob;
 use App\Models\MarketplaceSetting;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\Sourcing\SourcingWorker;
+use App\Services\Marketplace\LazadaDealFinds;
 use App\Support\LazadaDealSettings;
+use App\Support\SourcingSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
@@ -18,7 +21,7 @@ use Illuminate\Support\Facades\Cache;
  * แอดมินคุมได้ 4 อย่างจากหน้านี้:
  *   1. คำค้นที่ใช้กวาด (+ หมวดปลายทางบนหน้าร้าน)
  *   2. เกณฑ์คัดของ — ส่วนลด / ค่าคอม / ช่วงราคา / ด่านคุณภาพ (เรตติ้ง-รีวิว-ยอดขาย)
- *   3. เพดานการยิง + อายุความสดของดีล
+ *   3. เพดานต่อรอบ + อายุความสดของดีล
  *   4. กดกวาดเดี๋ยวนี้ / ล้างดีลออกจากหน้าแรกทันที
  *
  * 🚨 ทุกค่าที่บันทึกจากหน้านี้ลง `marketplace_settings` และถูกอ่านกลับผ่าน
@@ -27,10 +30,10 @@ use Illuminate\Support\Facades\Cache;
  */
 class FlashDealsController extends Controller
 {
-    /** เพิ่มคำค้นได้สูงสุดกี่คำ — มากกว่านี้รอบกวาดจะนานเกินอายุ job */
+    /** เพิ่มคำค้นได้สูงสุดกี่คำ — มากกว่านี้ Chrome ต้องเปิดหน้าค้น Lazada มากเกินไปต่อวัน */
     private const MAX_SEEDS = 40;
 
-    public function index()
+    public function index(LazadaDealFinds $finds)
     {
         $freshHours = LazadaDealSettings::freshHours();
 
@@ -45,14 +48,20 @@ class FlashDealsController extends Controller
             ->limit(60)
             ->get();
 
+        $limits = LazadaDealSettings::limits();
+        $seeds = LazadaDealSettings::seeds();
+
         return view('admin.lazada-hub.flash-deals.index', [
             'pageTitle' => 'Flash Deals',
             'enabled' => LazadaDealSettings::enabled(),
             'filters' => LazadaDealSettings::filters(),
-            'limits' => LazadaDealSettings::limits(),
+            'limits' => $limits,
             'freshHours' => $freshHours,
             'rescanHours' => LazadaDealSettings::rescanHours(),
-            'seeds' => LazadaDealSettings::seeds(),
+            'seeds' => $seeds,
+            'pagesPerDay' => LazadaDealFinds::pagesPerDay(count($seeds), $limits['pages_per_keyword']),
+            'silentSince' => LazadaDealSettings::silentSince(),
+            'searchesLeft' => $finds->waiting(),
             'categories' => ProductCategory::where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'name', 'slug']),
@@ -177,18 +186,35 @@ class FlashDealsController extends Controller
     }
 
     /**
-     * กวาดเดี๋ยวนี้ — โยนเข้าคิว (ใช้เวลา 1-5 นาที ยิงในคำขอเว็บตรง ๆ ไม่ได้)
+     * กวาดเดี๋ยวนี้ — ให้ Chrome ค้นคำที่ผลไม่ใหม่พอ ครบแล้วงานในคิวตรวจราคาจริงและเอาขึ้นหน้าแรกต่อเอง
      */
-    public function scan(Request $request)
+    public function scan(LazadaDealFinds $finds)
     {
         // 🔒 กันกดรัว: Cache::add เป็น atomic บน redis — ใครได้ true คนนั้นได้ dispatch
         if (! Cache::add(ScanLazadaDealsJob::LOCK_KEY, now()->toIso8601String(), ScanLazadaDealsJob::LOCK_TTL)) {
-            return back()->with('error', 'กำลังกวาดอยู่แล้ว — รอรอบนี้จบก่อน (ปกติ 1-5 นาที) แล้วรีเฟรชหน้านี้');
+            return back()->with('error', 'กำลังกวาดอยู่แล้ว รอรอบนี้จบก่อนแล้วรีเฟรชหน้านี้');
+        }
+
+        // ไม่มีเครื่องพร้อม = ใช้ผลค้นที่มีอยู่ (ไม่ปล่อยให้แอดมินรอของที่ไม่มีใครไปค้น)
+        $ready = SourcingWorker::anyReady();
+        if ($ready) {
+            $finds->ask(LazadaDealSettings::seeds(), LazadaDealSettings::limits()['pages_per_keyword'], true);
+        }
+        $left = $ready ? $finds->waiting() : 0;
+        if ($left > 0) {
+            // เว้นจังหวะตามค่าตั้ง + เวลาสุ่มและเวลาอ่านหน้า
+            $seconds = $left * (SourcingSettings::get('page_gap_seconds') + 20);
+            Cache::put(LazadaDealFinds::WAIT_KEY, true, $seconds + ScanLazadaDealsJob::LOCK_TTL);
+            Cache::put(ScanLazadaDealsJob::LOCK_KEY, now()->toIso8601String(), $seconds + ScanLazadaDealsJob::LOCK_TTL);
+
+            return back()->with('success', "ให้ Chrome ค้น Lazada แล้ว {$left} หน้า ใช้เวลาราว ".(int) ceil($seconds / 60).' นาที ค้นครบแล้วระบบตรวจราคาจริงและเอาขึ้นหน้าแรกเอง ไม่ต้องรอที่หน้านี้');
         }
 
         ScanLazadaDealsJob::dispatch();
 
-        return back()->with('success', 'สั่งกวาดแล้ว — ใช้เวลา 1-5 นาที กดรีเฟรชหน้านี้เพื่อดูผล');
+        return back()->with($ready ? 'success' : 'warning', $ready
+            ? 'ผลค้นยังใหม่อยู่ กำลังตรวจราคาจริงกับฟีดแล้วเอาขึ้นหน้าแรก ใช้เวลาราว 1-2 นาที'
+            : $finds->whyNothing().' ตอนนี้ใช้ผลค้นล่าสุดเท่าที่มีไปก่อน');
     }
 
     /**

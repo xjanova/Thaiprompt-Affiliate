@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\StorefrontController;
-use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\Request;
 
@@ -49,20 +48,8 @@ class HomeController extends Controller
      */
     public function about()
     {
-        // สินค้าแนะนำ (เฉพาะสินค้าที่พร้อมขายจริง: active + ไม่ซ่อน + ไม่บล็อก)
-        $products = Product::publicVisible()
-            ->with('images')
-            ->latest('published_at')
-            ->take(8)
-            ->get();
-
-        // สถิติแพลตฟอร์มสำหรับโชว์บนหน้ารู้จักเรา (นับจากฐานข้อมูลจริงที่เดียวกับหน้าสมัคร)
-        $stats = \App\Support\PublicStats::all();
-
-        return view('frontend.home-v4', [
-            'products' => $products,
-            'stats' => $stats,
-        ]);
+        // ตัวเลขนับจากฐานข้อมูลจริงที่เดียวกับหน้าสมัคร
+        return view('frontend.about', ['stats' => \App\Support\PublicStats::all()]);
     }
 
     /**

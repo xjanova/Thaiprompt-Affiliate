@@ -144,6 +144,7 @@ class LazadaDealScannerTest extends TestCase
             '2.3K sold' => 2300,
             '1.2M sold' => 1200000,
             '45 sold' => 45,
+            'ขายแล้ว 1.5 หมื่น ชิ้น' => 15000,
             'ขายแล้ว' => 0,
             '' => 0,
         ];
@@ -152,5 +153,32 @@ class LazadaDealScannerTest extends TestCase
             $item = $this->normalize($this->sampleRow(['itemSoldCntShow' => $text]));
             $this->assertSame($expected, $item['sold_count'], "แปลง \"{$text}\" ผิด");
         }
+    }
+
+    /** ราคาที่โชว์ต้องไม่ถูกกว่าฟีดทางการ และส่วนลดต้องคิดจากราคานั้น (ตัวเลขจริง 30 ธ.ค. 2569) */
+    public function test_the_feed_price_replaces_a_coupon_price(): void
+    {
+        $row = $this->normalize($this->sampleRow(['price' => '5192', 'originalPrice' => '7790']));
+        $this->assertSame(33, $row['discount_percent']);
+
+        $real = LazadaDealScanner::withFeedPrice($row, 7490.0);
+        $this->assertSame(7490.0, $real['price']);
+        $this->assertSame(4, $real['discount_percent']);
+        $this->assertSame(7790.0, $real['original_price'], 'ราคาก่อนลดต้องเป็นตัวเลขที่ Lazada โชว์ ห้ามคิดเอง');
+
+        $this->assertSame(5192.0, LazadaDealScanner::withFeedPrice($row, 5000.0)['price']);
+        $this->assertNull(LazadaDealScanner::withFeedPrice($row, 7790.0), 'ราคาจริงเท่าราคาก่อนลด = ไม่ใช่ดีล');
+        $this->assertNull(LazadaDealScanner::withFeedPrice($row, 0.0), 'ฟีดไม่บอกราคา = ยืนยันไม่ได้');
+    }
+
+    /** ข้อมูลจากหน้าเว็บที่รูปแบบผิดต้องถูกทิ้ง ไม่ทำให้ทั้งหน้าล้ม */
+    public function test_broken_rows_do_not_spoil_the_page(): void
+    {
+        $rows = (new LazadaDealScanner)->rows(['items' => ['x', ['itemId' => ['1'], 'name' => 'a', 'price' => '9'],
+            $this->sampleRow(['itemId' => 'abc']), $this->sampleRow(['image' => ['x'], 'icons' => [['text' => 'a']]])]]);
+
+        $this->assertSame(['5223874171'], array_column($rows, 'item_id'));
+        $this->assertSame('', $rows[0]['image']);
+        $this->assertSame([], (new LazadaDealScanner)->rows([]));
     }
 }
