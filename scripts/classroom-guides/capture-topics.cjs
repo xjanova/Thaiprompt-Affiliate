@@ -239,7 +239,7 @@ async function shoot(page) {
       const at = new URL(page.url());
       if (at.pathname !== url.split(/[?#]/)[0] && !shot.redirect) throw new Error(`ถูกพาไป ${at.pathname}`);
       await page.evaluate(() => document.fonts && document.fonts.ready);
-      if (topic.screen) await settled(page); else await page.waitForTimeout(900);
+      if (topic.screen) await settled(page); else await page.waitForTimeout(shot.wait || 900); // shot.wait = หน้าที่มีภาพเคลื่อนไหวตอนเปิด (เช่น ม่านโรงหนัง)
       for (const [sel, value] of shot.fill || []) await page.locator(sel).first().fill(value);
       for (const sel of shot.click || []) { await page.locator(sel).first().click({ timeout: 5000 }); await page.waitForTimeout(500); }
       await tidy(page);

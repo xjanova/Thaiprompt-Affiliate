@@ -268,6 +268,36 @@ class AdminShopPagesTest extends TestCase
             ->assertSee($product->name);
     }
 
+    /**
+     * รูปที่เก็บในเครื่องเรา (เช่นของจาก Lazada ที่ร้านทางการขาย) เคยได้ที่อยู่ /storage//storage/... รูปจึงไม่ขึ้น
+     */
+    public function test_product_pages_show_images_stored_on_our_own_disk(): void
+    {
+        config(['filesystems.default' => 'local']); // เหมือนเว็บจริง
+        $product = $this->seedShop()['product'];
+        $pages = [route('admin.ecommerce.products.index'), route('admin.ecommerce.products.show', $product), route('admin.ecommerce.products.edit', $product)];
+        $see = function (string $src) use ($pages) {
+            foreach ($pages as $url) {
+                $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('src="'.$src.'"', false)->assertDontSee('storage//storage', false);
+            }
+        };
+
+        $product->forceFill(['main_image_url' => 'products/official/a.jpg'])->saveQuietly();
+        $see('/storage/products/official/a.jpg');
+
+        $product->forceFill(['main_image_url' => 'https://img.example/b.jpg'])->saveQuietly();
+        $see('https://img.example/b.jpg');
+
+        // ไม่มีรูปหลัก → ใช้รูปแรกในแกลเลอรี
+        $product->forceFill(['main_image_url' => null])->saveQuietly();
+        $product->images()->delete();
+        $product->images()->create(['image_url' => 'products/gallery/c.jpg', 'sort_order' => 0]);
+        $see('/storage/products/gallery/c.jpg');
+
+        $product->images()->delete();
+        $this->assertNull($product->fresh()->primary_image_url);
+    }
+
     public function test_tracking_actions_no_longer_crash(): void
     {
         $data = $this->seedShop();

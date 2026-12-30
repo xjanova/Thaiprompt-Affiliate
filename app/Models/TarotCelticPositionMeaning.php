@@ -29,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $advice_th
  * @property array|null $keywords_th
  * @property int $intensity_level 1-5
- * @property string $emotional_tone positive|neutral|negative|mixed
+ * @property string $emotional_tone ข้อความสั้น (เช่น positive, challenging, หวังและกลัว) ไม่ได้จำกัดเป็นชุดค่าตายตัว
  * @property bool $is_active
  */
 class TarotCelticPositionMeaning extends Model

@@ -7,6 +7,7 @@ use App\Models\MarketplaceAccount;
 use App\Models\MarketplacePlatform;
 use App\Models\MarketplaceProduct;
 use App\Services\Marketplace\LazadaAffiliateService;
+use App\Support\LazadaGiveaway;
 use Illuminate\Console\Command;
 
 /**
@@ -221,6 +222,7 @@ class LazadaMuPasteImport extends Command
 
             // ── ด่านคัดกรอง — บันทึกเหตุผลไว้ให้ตรวจย้อนหลังได้ ──
             $reject = match (true) {
+                LazadaGiveaway::matches($it['name']) => 'หน้าของแถม ชื่อบอกว่าไม่ได้ขาย',
                 empty($it['image']) => 'ไม่มีรูป (ส่งเข้าแชทไม่ได้)',
                 $it['out_of_stock'] => 'ของหมดสต็อก',
                 $minCom > 0 && $com < $minCom => "ค่าคอมต่ำกว่า {$minCom}%",

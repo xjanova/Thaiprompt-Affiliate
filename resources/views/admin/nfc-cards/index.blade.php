@@ -23,7 +23,7 @@
         <label class="block"><span class="tr-label"><i class="fas fa-circle-info" aria-hidden="true"></i> สถานะ</span>
             <select name="status" class="tr-select">
                 <option value="">ทั้งหมด</option>
-                @foreach(['active' => 'ใช้งานอยู่', 'inactive' => 'ไม่ใช้งาน', 'pending' => 'รอเปิดใช้งาน', 'blocked' => 'บล็อก', 'expired' => 'หมดอายุ'] as $value => $label)
+                @foreach(['active' => 'ใช้งานอยู่', 'inactive' => 'ไม่ใช้งาน', 'pending' => 'รอเปิดใช้งาน', 'blocked' => 'บล็อก', 'suspended' => 'พักการใช้งาน', 'expired' => 'หมดอายุ'] as $value => $label)
                     <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
                 @endforeach
             </select></label>
@@ -58,7 +58,7 @@
                     @foreach($cards as $card)
                         @php
                             $cardType = ['standard' => ['neutral', 'fa-star', 'มาตรฐาน'], 'premium' => ['info', 'fa-gem', 'พรีเมียม'], 'vip' => ['warning', 'fa-crown', 'วีไอพี']][$card->card_type] ?? ['neutral', 'fa-credit-card', $card->card_type];
-                            $cardState = ['active' => ['success', 'fa-circle-check', 'ใช้งานอยู่'], 'inactive' => ['neutral', 'fa-circle-xmark', 'ไม่ใช้งาน'], 'blocked' => ['danger', 'fa-ban', 'บล็อก'], 'expired' => ['warning', 'fa-clock', 'หมดอายุ'], 'pending' => ['warning', 'fa-clock', 'รอเปิดใช้งาน']][$card->status] ?? ['neutral', 'fa-circle', $card->status];
+                            $cardState = ['active' => ['success', 'fa-circle-check', 'ใช้งานอยู่'], 'inactive' => ['neutral', 'fa-circle-xmark', 'ไม่ใช้งาน'], 'blocked' => ['danger', 'fa-ban', 'บล็อก'], 'suspended' => ['warning', 'fa-circle-pause', 'พักการใช้งาน'], 'expired' => ['warning', 'fa-clock', 'หมดอายุ'], 'pending' => ['warning', 'fa-clock', 'รอเปิดใช้งาน']][$card->status] ?? ['neutral', 'fa-circle', $card->status];
                         @endphp
                         <tr>
                             <td data-label="บัตร"><span class="tr-code">{{ $card->card_number }}</span><span class="sub">{{ $card->card_name ?? '-' }}</span></td>

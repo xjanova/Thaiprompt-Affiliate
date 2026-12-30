@@ -1068,37 +1068,14 @@ class Product extends Model
     }
 
     /**
-     * Get primary image URL (main_image_url or first image)
+     * รูปหลักของสินค้า (ไม่มีรูปหลัก = ใช้รูปแรกในแกลเลอรี)
      *
-     * รองรับทั้ง relative path และ full URL
+     * main_image_url และ url ของรูปในแกลเลอรีแปลงเป็นที่อยู่เว็บมาแล้ว
+     * ห้ามครอบ Storage::url() ซ้ำ ไม่งั้นได้ /storage//storage/... แล้วรูปไม่ขึ้น
      */
     public function getPrimaryImageAttribute(): ?string
     {
-        // If main_image_url exists, use it
-        if ($this->main_image_url) {
-            // ตรวจสอบว่าเป็น full URL หรือไม่
-            if (filter_var($this->main_image_url, FILTER_VALIDATE_URL)) {
-                // เป็น full URL อยู่แล้ว (https://...)
-                return $this->main_image_url;
-            }
-
-            // เป็น relative path (products/xxx.webp)
-            return Storage::url($this->main_image_url);
-        }
-
-        // Otherwise, use first image from images relationship
-        // Use eager loaded relationship to avoid N+1 query
-        $firstImage = $this->images->first();
-        if ($firstImage && $firstImage->image_url) {
-            // ตรวจสอบว่าเป็น full URL หรือไม่
-            if (filter_var($firstImage->image_url, FILTER_VALIDATE_URL)) {
-                return $firstImage->image_url;
-            }
-
-            return Storage::url($firstImage->image_url);
-        }
-
-        return null;
+        return $this->main_image_url ?: $this->images->first()?->url;
     }
 
     /**

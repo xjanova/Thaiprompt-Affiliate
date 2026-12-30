@@ -10,6 +10,7 @@ use App\Models\ProductCategory;
 use App\Models\VendorStore;
 use App\Services\Seller\ProductVariantService;
 use App\Services\Sourcing\SourcingCategories;
+use App\Support\LazadaGiveaway;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -87,6 +88,7 @@ class LazadaPublishStorefront extends Command
         $created = 0;
         $updated = 0;
         $skipped = 0;
+        $giveaways = 0;
 
         // 🚨 (2026-08-28) เลิกกรองด้วย "รายชื่อ source" — มันตกรุ่นทุกครั้งที่มีตัวนำเข้าใหม่
         //
@@ -104,8 +106,15 @@ class LazadaPublishStorefront extends Command
             ->where('is_active', true)
             ->whereNotNull('affiliate_url')
             ->when($maxPrice > 0, fn ($q) => $q->where('price', '<=', $maxPrice))
-            ->chunkById(100, function ($rows) use (&$created, &$updated, &$skipped, $store, $categoryId, $commissionPerPv, $dividendPercent, $visible) {
+            ->chunkById(100, function ($rows) use (&$created, &$updated, &$skipped, &$giveaways, $store, $categoryId, $commissionPerPv, $dividendPercent, $visible) {
                 foreach ($rows as $mp) {
+                    // ชิ้นที่อยู่บนหน้าร้านแล้วก็ไม่แตะ ไม่งั้น --visible จะเปิดของแถมที่ถูกซ่อนไว้กลับมา
+                    if (LazadaGiveaway::matches($mp->name)) {
+                        $giveaways++;
+
+                        continue;
+                    }
+
                     try {
                         $commissionAmount = (float) ($mp->commission_amount ?? 0);
                         $pv = round($commissionAmount * ($dividendPercent / 100) / $commissionPerPv, 2);
@@ -174,8 +183,8 @@ class LazadaPublishStorefront extends Command
         $store->update(['total_products' => Product::where('store_id', $store->id)->count()]);
 
         $this->newLine();
-        $this->info(sprintf('✅ เสร็จ — สร้าง %d, อัพเดท %d, ข้าม %d | รวมในร้าน %d ชิ้น %s',
-            $created, $updated, $skipped, $store->total_products, $visible ? '(โชว์แล้ว)' : '(ซ่อนไว้ รอ --visible)'));
+        $this->info(sprintf('✅ เสร็จ — สร้าง %d, อัพเดท %d, ข้าม %d, ไม่ขึ้นร้านเพราะเป็นของแถม %d | รวมในร้าน %d ชิ้น %s',
+            $created, $updated, $skipped, $giveaways, $store->total_products, $visible ? '(โชว์แล้ว)' : '(ซ่อนไว้ รอ --visible)'));
 
         return self::SUCCESS;
     }

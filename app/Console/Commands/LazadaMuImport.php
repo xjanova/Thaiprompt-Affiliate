@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\VendorStore;
 use App\Services\Seller\ProductVariantService;
+use App\Support\LazadaGiveaway;
 use Database\Seeders\MuCategorySeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -212,10 +213,19 @@ class LazadaMuImport extends Command
         $byGroup = [];
         /** @var array<int,string> รายการที่ถูกตีกลับเพราะไม่ใช่ของสายมู (รายงานท้ายสุด) */
         $rejected = [];
+        /** @var array<int,string> หน้าของแถมที่ซื้อไม่ได้ (รายงานท้ายสุด) */
+        $giveaways = [];
 
         foreach ($items as $pid => $it) {
             $meta = $wanted[$pid] ?? ['key' => 'charm', 'slug' => 'sai-mu-charm', 'is_mu' => true];
             $group = $meta['key'];
+
+            if (LazadaGiveaway::matches($it['name'])) {
+                $skipped++;
+                $giveaways[] = $pid.' | '.mb_substr($it['name'], 0, 46);
+
+                continue;
+            }
 
             // ข้ามของที่ "ไม่ใช่สายมู" (ชื่อไปพ้องกับสินค้าอุปโภคบริโภค) — กันขึ้นร้านผิดหมวด
             // ⚠️ บล็อกลิสต์นี้ใช้กับ "หมวดสายมู" เท่านั้น
@@ -420,6 +430,13 @@ class LazadaMuImport extends Command
             $this->warn('🚫 ตีกลับ '.count($rejected).' ชิ้น (ชื่อบ่งชี้ว่าไม่ใช่ของสายมู — ลบออกจากไฟล์ลิสต์ได้เลย):');
             foreach ($rejected as $r) {
                 $this->line('   '.$r);
+            }
+        }
+        if ($giveaways) {
+            $this->newLine();
+            $this->warn('🎁 ข้ามหน้าของแถม '.count($giveaways).' ชิ้น (ชื่อบอกว่าไม่ได้ขาย ลบออกจากไฟล์ลิสต์ได้เลย):');
+            foreach ($giveaways as $g) {
+                $this->line('   '.$g);
             }
         }
 

@@ -5,6 +5,7 @@ namespace App\Services\Sourcing;
 use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingPurchase;
 use App\Models\Sourcing\SourcingWorker;
+use App\Services\Marketplace\LazadaDealFinds;
 use App\Services\RiderNotificationService;
 use App\Support\SourcingSettings;
 use Illuminate\Support\Facades\Cache;
@@ -135,6 +136,10 @@ class SourcingQueue
             Log::error('Sourcing: ประมวลผลงานไม่สำเร็จ', ['job' => $job->id, 'type' => $job->type, 'error' => $e->getMessage()]);
             $this->fail($job, 'server', 'เว็บประมวลผลไม่สำเร็จ รายละเอียดอยู่ใน log', $retry);
         }
+
+        if ($job->status === 'done' && $job->origin === SourcingJob::ORIGIN_DEAL) {
+            app(LazadaDealFinds::class)->settled();
+        }
     }
 
     /** งานที่เครื่องรับไปแล้วเงียบ → กลับเข้าคิว · ครบจำนวนครั้ง → ล้มเหลว */
@@ -231,6 +236,9 @@ class SourcingQueue
         }
         if ($job->type === SourcingJob::ORDER) {
             app(SourcingBuyer::class)->failed($job, $code, $message);
+        }
+        if ($final && $job->origin === SourcingJob::ORIGIN_DEAL) {
+            app(LazadaDealFinds::class)->settled();
         }
     }
 }
