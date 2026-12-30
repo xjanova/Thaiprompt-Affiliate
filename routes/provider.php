@@ -79,6 +79,7 @@ Route::middleware(['auth', 'verified'])->prefix('provider')->name('provider.')->
 
         // คืนงานที่รับไว้ (ไปไม่ได้) · ข้อตกลงราคา/เวลา
         Route::post('/{booking}/withdraw', [ServiceBookingController::class, 'withdraw'])->middleware('throttle:10,1,web-provider-withdraw')->name('withdraw');
+        Route::post('/{booking}/payment/return', [ServiceBookingController::class, 'returnPayment'])->middleware('throttle:10,1,web-provider-payment')->name('payment.return');
         Route::post('/{booking}/agreement', [ServiceBookingController::class, 'proposeAgreement'])->middleware('throttle:20,1,web-provider-agreement')->name('agreement');
         Route::post('/{booking}/agreement/respond', [ServiceBookingController::class, 'respondAgreement'])->middleware('throttle:20,1,web-provider-agreement')->name('agreement.respond');
 

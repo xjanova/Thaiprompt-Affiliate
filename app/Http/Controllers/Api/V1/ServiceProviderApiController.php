@@ -11,6 +11,8 @@ use App\Models\ServiceCategory;
 use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
 use App\Services\ServiceTrades\BookingIntakePresenter;
+use App\Services\ServiceTrades\JobPayments;
+use App\Services\ServiceTrades\ProviderIncome;
 use App\Services\ServiceTrades\ProviderAvailability;
 use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
@@ -36,7 +38,9 @@ class ServiceProviderApiController extends Controller
     public function __construct(
         protected ServiceBookingService $bookingService,
         protected BookingIntakePresenter $intakePresenter,
-        protected ProviderSkills $skills
+        protected ProviderSkills $skills,
+        protected JobPayments $jobPayments,
+        protected ProviderIncome $income
     ) {}
 
     /**
@@ -466,7 +470,18 @@ class ServiceProviderApiController extends Controller
      */
     public function complete(Request $request, ServiceBooking $booking): JsonResponse
     {
-        return $this->lifecycle($request, $booking, fn () => $this->bookingService->completeService($booking), $booking->isCallFee() ? 'จบงานแล้ว รับค่างานจากลูกค้าโดยตรงได้เลย' : 'จบงานแล้ว รายได้เข้ากระเป๋าเงินของคุณ');
+        return $this->lifecycle($request, $booking, fn () => $this->bookingService->completeService($booking),
+            fn () => $booking->isCallFee() ? $this->jobPayments->doneText($booking) : 'จบงานแล้ว รายได้เข้ากระเป๋าเงินของคุณ');
+    }
+
+    /**
+     * คืนค่างานที่ลูกค้าจ่ายผ่านแพลตฟอร์มเต็มจำนวน
+     *
+     * POST /api/v1/provider/bookings/{booking}/payment/return
+     */
+    public function returnPayment(Request $request, ServiceBooking $booking): JsonResponse
+    {
+        return $this->lifecycle($request, $booking, fn () => $this->jobPayments->giveBack($booking, (int) $booking->provider_id), 'คืนค่างานให้ลูกค้าแล้ว');
     }
 
     /**
@@ -488,33 +503,34 @@ class ServiceProviderApiController extends Controller
             ->where('status', 'completed')
             ->where('completed_at', '>=', $from);
 
-        $daily = (clone $base)
-            ->selectRaw('DATE(completed_at) as date, SUM(provider_earnings) as total, COUNT(*) as jobs')
-            ->groupBy('date')
-            ->orderBy('date', 'desc')
-            ->get()
-            ->map(fn ($r) => ['date' => (string) $r->date, 'total' => round((float) $r->total, 2), 'jobs' => (int) $r->jobs]);
+        $summary = $this->income->since($provider, $from);
+        $today = $this->income->summary($provider, 'today');
+        $daily = collect($summary['daily'])->sortByDesc('date')->values()
+            ->map(fn (array $day) => ['date' => $day['date'], 'total' => $day['wallet'], 'jobs' => $day['jobs']]);
 
-        $recent = (clone $base)->with(['service:id,name', 'category:id,name'])->latest('completed_at')->limit(20)->get()
+        $recent = (clone $base)->with(['service:id,name', 'category:id,name', 'jobPayment'])->latest('completed_at')->limit(20)->get()
             ->map(fn ($b) => [
                 'id' => $b->id,
                 'booking_number' => $b->booking_number,
                 'service_name' => $b->display_name,
                 'agreed_price' => $b->agreed_price !== null ? round((float) $b->agreed_price, 2) : null,
                 'completed_at' => optional($b->completed_at)->toIso8601String(),
-                'earnings' => round((float) $b->provider_earnings, 2),
+                'earnings' => ProviderIncome::ofJob($b)['wallet'],
+                'held' => ProviderIncome::ofJob($b)['held'],
+                'via_platform' => $b->jobPayment !== null,
             ]);
 
         return response()->json([
             'success' => true,
             'data' => [
                 'days' => $days,
-                'total' => round((float) (clone $base)->sum('provider_earnings'), 2),
-                'jobs' => (clone $base)->count(),
+                'total' => $summary['wallet'],
+                'jobs' => $summary['jobs'],
+                // ค่างานที่จบแล้วแต่ยังพักไว้ในระบบ (ก่อนหัก GP)
+                'held' => $summary['held'],
                 // ค่างานที่ตกลงกับลูกค้าเอง (รับเงินโดยตรง ไม่ผ่านระบบ)
-                'agreed_total' => round((float) (clone $base)->sum('agreed_price'), 2),
-                'today' => round((float) ServiceBooking::where('provider_id', $provider->id)
-                    ->where('status', 'completed')->whereDate('completed_at', today())->sum('provider_earnings'), 2),
+                'agreed_total' => $summary['direct'],
+                'today' => $today['wallet'],
                 'lifetime' => round((float) ($provider->total_earnings ?? 0), 2),
                 'daily' => $daily,
                 'recent' => $recent,
@@ -580,7 +596,7 @@ class ServiceProviderApiController extends Controller
     /**
      * รันขั้นตอนงาน (เดินทาง/เริ่ม/จบ) ของช่างเจ้าของงาน — ข้อผิดพลาดจาก state guard ตอบ 422 ภาษาไทย
      */
-    protected function lifecycle(Request $request, ServiceBooking $booking, callable $action, string $message): JsonResponse
+    protected function lifecycle(Request $request, ServiceBooking $booking, callable $action, string|\Closure $message): JsonResponse
     {
         $provider = $this->provider($request);
         if (! $provider || (int) $booking->provider_id !== (int) $provider->id) {
@@ -606,7 +622,7 @@ class ServiceProviderApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => $message,
+            'message' => $message instanceof \Closure ? $message() : $message,
             'data' => $this->presentBooking($booking, true),
         ]);
     }
@@ -675,8 +691,7 @@ class ServiceProviderApiController extends Controller
         return [
             'new' => $provider->bookings()->whereIn('status', ServiceBooking::AWAITING_PROVIDER_STATUSES)->count(),
             'active' => $provider->bookings()->whereIn('status', ServiceBooking::COMPLETABLE_STATUSES)->count(),
-            'today_earnings' => round((float) $provider->bookings()->where('status', 'completed')
-                ->whereDate('completed_at', today())->sum('provider_earnings'), 2),
+            'today_earnings' => $this->income->summary($provider, 'today')['wallet'],
         ];
     }
 

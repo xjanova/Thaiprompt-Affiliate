@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Models\ServiceBooking;
 use App\Services\ImageUploadService;
+use App\Services\ServiceTrades\JobPayments;
 use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -86,6 +87,25 @@ trait HandlesServiceCalls
         }
     }
 
+    /** @return array{amount: float} ราคาที่ลูกค้าเห็นตอนกดจ่าย */
+    protected function validateJobPayment(Request $request): array
+    {
+        return $request->validate(['amount' => 'required|numeric|min:0.01|max:9999999'], ['amount.required' => 'ไม่พบราคาที่จะจ่าย กรุณาเปิดหน้านี้ใหม่']);
+    }
+
+    /** @return array{type: string, description: string} */
+    protected function validateJobReport(Request $request): array
+    {
+        return $request->validate([
+            'type' => 'required|in:'.implode(',', array_keys(JobPayments::REPORT_TYPES)),
+            'description' => 'required|string|min:5|max:2000',
+        ], [
+            'type.required' => 'กรุณาเลือกเรื่องที่มีปัญหา',
+            'description.required' => 'กรุณาเล่าว่าเกิดอะไรขึ้น',
+            'description.min' => 'เล่าเพิ่มอีกนิด ทีมงานจะได้ช่วยถูก',
+        ]);
+    }
+
     /**
      * @return array{price?: mixed, scheduled_at?: ?string, note?: ?string}
      */
@@ -109,7 +129,7 @@ trait HandlesServiceCalls
         $who = $booking->provider_word;
 
         return $assigned
-            ? "เรียกแล้ว กำลังรอ{$who}กดรับ"
-            : "เรียกแล้ว กำลังหา{$who}ใกล้คุณ ถ้าไม่มีคนรับ คืนค่าธรรมเนียมให้เต็มจำนวน";
+            ? "เรียกแล้ว กำลังรอ{$who}กดรับ ค่าธรรมเนียมล็อกไว้ก่อน ตัดเมื่อรับงาน"
+            : "เรียกแล้ว กำลังหา{$who}ใกล้คุณ ค่าธรรมเนียมล็อกไว้ก่อน ไม่มีคนรับก็ปลดล็อกคืนเต็มจำนวน";
     }
 }

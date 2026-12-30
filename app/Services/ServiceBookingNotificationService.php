@@ -171,7 +171,7 @@ class ServiceBookingNotificationService
         [$title, $message, $priority] = match ($event) {
             'booking_accepted' => ["✅ {$who}รับงานแล้ว", "{$providerName} รับงาน {$serviceName} แล้ว".($booking->isCallFee() ? ' · โทรคุยราคาและเวลาในระบบได้เลย' : " · เลขที่จอง {$number}"), 'high'],
             'booking_rejected' => ["{$who}ไม่สะดวกรับงาน", "การจอง {$number} กำลังหา{$who}คนใหม่ให้ หรือยกเลิกได้ในแอป", 'high'],
-            'searching_again' => ["{$who}ไปไม่ได้แล้ว", "กำลังหา{$who}คนใหม่ให้ ถ้าหาไม่ได้จะคืนค่าธรรมเนียมเต็มจำนวน", 'high'],
+            'searching_again' => ["{$who}ไปไม่ได้แล้ว", "กำลังหา{$who}คนใหม่ให้ ค่าธรรมเนียมยังล็อกไว้ ถ้าหาไม่ได้จะคืนเต็มจำนวน", 'high'],
             'agreement_proposed' => ["{$who}ส่งสรุปให้ยืนยัน", $this->agreementText($booking).' · เปิดดูแล้วกดตกลงหรือขอคุยเพิ่ม', 'high'],
             'agreement_accepted' => ["{$who}ตกลงแล้ว", $this->agreementText($booking), 'high'],
             'agreement_declined' => ["{$who}ขอคุยเพิ่ม", $this->agreementText($booking), 'high'],
@@ -180,6 +180,9 @@ class ServiceBookingNotificationService
             'booking_cancelled' => ['❌ การจองถูกยกเลิก', $booking->payment_status === 'refunded'
                 ? "การจอง {$number} ถูกยกเลิก · คืนเงินเข้ากระเป๋าแล้ว"
                 : "การจอง {$number} ถูกยกเลิก", 'high'],
+            'job_confirm_due' => ["{$who}แจ้งว่างานเสร็จแล้ว", 'ตรวจงานแล้วกดยืนยันเพื่อจ่ายค่างาน หรือแจ้งปัญหา ถ้าไม่กดอะไร ระบบจ่ายให้เองใน '.ServiceTrades\JobPayments::releaseHours().' ชั่วโมง', 'high'],
+            'job_refunded' => ["{$who}คืนค่างานให้แล้ว", "ค่างานของ {$number} กลับเข้ากระเป๋าของคุณแล้ว", 'high'],
+            'job_decided' => ['ทีมงานตัดสินเรื่องค่างานแล้ว', "ดูผลของงาน {$number} ได้ในหน้างาน", 'high'],
             default => ['แจ้งเตือนการจองบริการ', "เลขที่จอง {$number}", 'normal'],
         };
 
@@ -209,6 +212,10 @@ class ServiceBookingNotificationService
             'agreement_accepted' => ['ลูกค้าตกลงแล้ว', $this->agreementText($booking), 'high'],
             'agreement_declined' => ['ลูกค้าขอคุยเพิ่ม', $this->agreementText($booking), 'high'],
             'booking_cancelled' => ['❌ ลูกค้ายกเลิกการจอง', "การจอง {$number} ({$serviceName}) ถูกยกเลิกแล้ว", 'high'],
+            'job_paid' => ['ลูกค้าจ่ายค่างานแล้ว', "ระบบพักเงินของงาน {$number} ไว้ จบงานแล้วลูกค้ายืนยัน เงินเข้ากระเป๋าคุณทันที", 'high'],
+            'job_released' => ['ค่างานเข้ากระเป๋าแล้ว', "งาน {$number} ({$serviceName}) หัก GP แล้ว ดูยอดได้ในกระเป๋าเงิน", 'high'],
+            'job_disputed' => ['ลูกค้าแจ้งปัญหาเรื่องค่างาน', "เงินของงาน {$number} พักไว้จนกว่าทีมงานจะตัดสิน คุยกับลูกค้าในแชตได้", 'high'],
+            'job_decided' => ['ทีมงานตัดสินเรื่องค่างานแล้ว', "ดูผลของงาน {$number} ได้ในหน้างาน", 'high'],
             default => ['แจ้งเตือนงานบริการ', "เลขที่จอง {$number}", 'normal'],
         };
 

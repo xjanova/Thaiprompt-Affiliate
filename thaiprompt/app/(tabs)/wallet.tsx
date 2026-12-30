@@ -32,7 +32,7 @@ import { getWallet, getWalletTransactions, getKycStatus } from '@/services/api';
 import { normalizeOwnWallets, type OwnWallet } from '@/services/api/accountApi';
 import { isFeatureEnabled } from '@/config/appConfig';
 import { walletTransactionTitle } from '@/utils/storePolicy';
-import { shouldReloadOnFocus, toMoney } from '@/utils/walletMath';
+import { shouldReloadOnFocus, toMoney, walletTxStatus } from '@/utils/walletMath';
 import {
   Button3D,
   EmptyState,
@@ -68,6 +68,8 @@ interface WalletData {
   balance: number;
   availableBalance: number;
   pendingBalance: number;
+  /** ล็อกไว้ ยังไม่ตัด (server รุ่นเก่าไม่ส่ง) */
+  heldBalance?: number;
   totalIncome: number;
   totalExpense: number;
   thisMonthIncome: number;
@@ -116,6 +118,9 @@ const STATUS_PILL: Record<string, { label: string; tone: Tone } | undefined> = {
   processing: { label: 'กำลังดำเนินการ', tone: 'info' },
   failed: { label: 'ไม่สำเร็จ', tone: 'danger' },
   cancelled: { label: 'ยกเลิก', tone: 'neutral' },
+  // เงินที่ล็อกไว้ (walletTxStatus)
+  held: { label: 'ล็อกไว้', tone: 'warning' },
+  released: { label: 'คืนแล้ว', tone: 'neutral' },
 };
 
 // =====================================================
@@ -250,7 +255,7 @@ export default function WalletScreen() {
           amount: Number(tx.amount) || 0,
           // นโยบาย Google Play: รายได้จากระบบเครือข่ายแสดงเป็น "ค่าแนะนำ" (ไม่มีคำว่าคอมมิชชั่น/ชั้น)
           title: walletTransactionTitle(tx.title, tx.referenceType, tx.type === 'in'),
-          status: tx.status || 'completed',
+          status: walletTxStatus(tx.status, tx.holdState),
           date: tx.date,
           dateRelative: tx.dateRelative,
           referenceType: tx.referenceType,
@@ -489,6 +494,12 @@ export default function WalletScreen() {
                 <Text style={styles.cardSubLabel}>รอดำเนินการ</Text>
                 <Text style={styles.cardSubValue}>{balanceHidden ? '•••' : money(wallet?.pendingBalance || 0)}</Text>
               </View>
+              {!!wallet?.heldBalance && (
+                <View>
+                  <Text style={styles.cardSubLabel}>ล็อกไว้</Text>
+                  <Text style={styles.cardSubValue}>{balanceHidden ? '•••' : money(wallet.heldBalance)}</Text>
+                </View>
+              )}
               <View style={styles.flex} />
               <Text numberOfLines={1} style={styles.cardOwner}>
                 {ownerName ? ownerName.toUpperCase() : ''}

@@ -208,7 +208,7 @@
         <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg><span>โทรและแชตในระบบ<small>คุยราคาและนัดเวลากันได้ทันทีที่มีคนรับงาน</small></span></div>
     </div>
     <div class="nvm-card nvm-box">
-        <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ไม่มีคนรับ คืนเต็มจำนวน<small>ค่าธรรมเนียมคืนเข้ากระเป๋าเงินให้เอง</small></span></div>
+        <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ไม่มีคนรับ ไม่เสียเงิน<small>ค่าธรรมเนียมล็อกไว้ก่อน ตัดเมื่อมีคนรับงานเท่านั้น</small></span></div>
     </div>
 </section>
 

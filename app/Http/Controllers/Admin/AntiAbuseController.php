@@ -11,10 +11,12 @@ use App\Models\User;
 use App\Models\UserBlock;
 use App\Models\UserTrustScore;
 use App\Services\AntiAbuseService;
+use App\Services\ServiceTrades\JobPayments;
 use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * AntiAbuseController - Admin Panel
@@ -29,7 +31,8 @@ use Illuminate\Support\Facades\Log;
 class AntiAbuseController extends Controller
 {
     public function __construct(
-        protected AntiAbuseService $antiAbuseService
+        protected AntiAbuseService $antiAbuseService,
+        protected JobPayments $jobPayments
     ) {}
 
     // ============================================
@@ -172,6 +175,7 @@ class AntiAbuseController extends Controller
             'locationHistory' => $locationHistory,
             'reporterTrustScore' => $reporterTrustScore,
             'accusedTrustScore' => $accusedTrustScore,
+            'jobPayment' => $dispute->booking ? $this->jobPayments->of($dispute->booking) : null,
             'pageTitle' => 'ข้อร้องเรียน #'.$dispute->dispute_number,
         ]);
     }
@@ -248,6 +252,12 @@ class AntiAbuseController extends Controller
             $validated['resulted_in_ban'] = false;
         }
 
+        // ลูกค้าชนะและค่างานยังพักอยู่ → ต้องบอกว่าคืนเท่าไร ไม่งั้นเงินจะไปถึงคนรับงานเต็มจำนวนโดยไม่ตั้งใจ
+        $payment = $dispute->booking ? $this->jobPayments->of($dispute->booking) : null;
+        if ($payment?->isOpen() && $dispute->reporter_type === 'user' && $validated['resolution'] === 'favor_reporter' && (float) ($validated['refund_amount'] ?? 0) <= 0) {
+            throw ValidationException::withMessages(['refund_amount' => 'ค่างาน '.JobPayments::baht($payment->amount).' ยังพักอยู่ในระบบ กรุณาใส่ยอดที่จะคืนลูกค้า']);
+        }
+
         $resolved = $this->whileDisputeOpen($dispute, function (ServiceBookingDispute $locked) use ($validated, $statusMap) {
             $locked->update([
                 'status' => $statusMap[$validated['resolution']],
@@ -258,6 +268,14 @@ class AntiAbuseController extends Controller
                 'handled_by' => auth()->id(),
                 'resolved_at' => now(),
             ]);
+
+            // ค่างานที่พักไว้เดินตามผลทันที (คืนลูกค้าตามยอดที่ใส่ ที่เหลือหัก GP แล้วจ่ายคนรับงาน)
+            try {
+                $refund = in_array($validated['resolution'], ['favor_reporter', 'mutual'], true) ? (float) ($validated['refund_amount'] ?? 0) : 0.0;
+                $this->jobPayments->applyDecision($locked, $refund);
+            } catch (\DomainException $e) {
+                throw ValidationException::withMessages(['refund_amount' => $e->getMessage()]);
+            }
 
             // จัดการผลการตัดสิน
             if (in_array($validated['resolution'], ['favor_reporter', 'favor_accused'])) {

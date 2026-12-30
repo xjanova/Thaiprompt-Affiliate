@@ -401,7 +401,7 @@
                     return rows.sort(function (a, b) { return b.amount - a.amount; })
                         .map(function (row) { row.pct = total > 0 ? row.amount / total * 100 : 0; return row; });
                 },
-                // ค่างานช่าง: ลูกค้าจ่ายผู้ให้บริการเอง ไม่ผ่านกระเป๋า จึงไม่มีค่าธรรมเนียมและภาษีตอนถอน
+                // ค่างานช่าง (คิดแบบลูกค้าจ่ายผู้ให้บริการเอง): ไม่ผ่านกระเป๋า จึงไม่มีค่าธรรมเนียมและภาษีตอนถอน
                 get direct() { return this.activeKeys.indexOf('live') > -1 ? round2(Math.max(0, num(this.live.service))) : 0; },
                 get total() { return round2(this.rows.reduce(function (a, r) { return a + r.amount; }, 0)); },
                 get cost() { var result = this.result; return round2(this.activeKeys.reduce(function (a, key) { return a + result[key].cost; }, 0)); },

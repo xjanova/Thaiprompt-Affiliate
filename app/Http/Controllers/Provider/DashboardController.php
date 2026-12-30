@@ -49,7 +49,7 @@ class DashboardController extends Controller
             'rating' => round((float) $counts->rating, 1),
             'recentBookings' => ServiceBooking::where('provider_id', $provider->id)
                 ->whereIn('status', ['completed', 'cancelled'])
-                ->with(['service', 'category'])
+                ->with(['service', 'category', 'jobPayment'])
                 ->latest('updated_at')->limit(5)->get(),
             'pageTitle' => 'แดชบอร์ดงานช่างและบริการ',
         ]);
@@ -108,7 +108,7 @@ class DashboardController extends Controller
             'jobs' => $newBookings->mapWithKeys(fn (ServiceBooking $b) => [$b->id => $this->intakePresenter->present($b, BookingIntakePresenter::PROVIDER)]),
             'activeBookings' => ServiceBooking::where('provider_id', $provider->id)
                 ->whereIn('status', ServiceBooking::COMPLETABLE_STATUSES)
-                ->with(['service.category', 'category'])
+                ->with(['service.category', 'category', 'jobPayment'])
                 // งานที่ลงมือแล้วขึ้นก่อน แล้วเรียงตามเวลานัด
                 ->orderByRaw("CASE status WHEN 'in_progress' THEN 0 WHEN 'provider_on_way' THEN 1 ELSE 2 END")
                 ->orderBy('scheduled_at')->limit(10)->get(),

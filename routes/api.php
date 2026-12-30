@@ -1301,6 +1301,13 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:api'])->group(functio
             ->middleware('throttle:20,1,api-booking-agreement');
         Route::post('/{booking}/agreement/respond', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'respondAgreement'])
             ->middleware('throttle:20,1,api-booking-agreement');
+        // ค่างานที่จ่ายผ่านแพลตฟอร์ม (ทางเลือก)
+        Route::post('/{booking}/payment', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'payJob'])
+            ->middleware('throttle:10,1,api-booking-payment');
+        Route::post('/{booking}/payment/confirm', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'confirmJob'])
+            ->middleware('throttle:10,1,api-booking-payment');
+        Route::post('/{booking}/payment/report', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'reportJob'])
+            ->middleware('throttle:10,1,api-booking-payment');
         // Live Tracking - User อัพเดทตำแหน่งตัวเอง
         Route::post('/{booking}/update-location', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'userUpdateLocation']);
         // Live Tracking - ดึงตำแหน่งทั้งสองฝ่าย
@@ -1341,6 +1348,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:api'])->group(functio
         Route::post('/bookings/{booking}/start-service', 'startService');
         Route::post('/bookings/{booking}/complete', 'complete');
         Route::post('/bookings/{booking}/withdraw', 'withdraw')->middleware('throttle:10,1,api-provider-withdraw');
+        Route::post('/bookings/{booking}/payment/return', 'returnPayment')->middleware('throttle:10,1,api-provider-payment');
         Route::post('/bookings/{booking}/agreement', 'proposeAgreement')->middleware('throttle:20,1,api-provider-agreement');
         Route::post('/bookings/{booking}/agreement/respond', 'respondAgreement')->middleware('throttle:20,1,api-provider-agreement');
     });

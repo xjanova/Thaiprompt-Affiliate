@@ -146,7 +146,12 @@
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Income</small><h2 id="pv-pay-h">ค่างาน</h2></div></div>
                 @if($job)
                     @if($job['agreed_price'] !== null)<dl class="nvm-kv"><dt>ราคาที่ตกลงกัน</dt><dd class="nvm-num nvm-kv__total">฿{{ $ui::money($job['agreed_price']) }}</dd></dl>@endif
-                    <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg><span>เก็บจากลูกค้าโดยตรงเต็มจำนวน ระบบไม่หักเปอร์เซ็นต์@if($job['reference_price']) · ลูกค้าเห็นราคาอ้างอิง {{ number_format((float) $job['reference_price'], 0) }} บาท @endif</span></p>
+                    @if($job['payment'] && $job['payment']['state'] !== 'none')
+                        @include('provider.bookings._payment', ['booking' => $booking, 'pay' => $job['payment']])
+                    @endif
+                    @if(! $job['payment'] || in_array($job['payment']['state'], ['none', 'refunded'], true))
+                    <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg><span>เก็บจากลูกค้าโดยตรงได้เต็มจำนวน ถ้าลูกค้าเลือกจ่ายผ่านแพลตฟอร์ม ระบบพักเงินให้และหัก GP {{ $gpPercent }}% จากค่างาน@if($job['reference_price']) · ลูกค้าเห็นราคาอ้างอิง {{ number_format((float) $job['reference_price'], 0) }} บาท @endif</span></p>
+                    @endif
                 @else
                     <dl class="nvm-kv">
                         <dt>ราคารวม</dt><dd class="nvm-num">฿{{ number_format((float) $booking->total_amount, 2) }}</dd>
@@ -166,7 +171,7 @@
             <form class="nvm-card nvm-modal__box" method="POST" action="{{ route('provider.bookings.complete', $booking) }}" x-on:submit="sent ? $event.preventDefault() : sent = true">
                 @csrf
                 <h2 id="pv-done-h">จบงานนี้ใช่ไหม</h2>
-                <p>{{ $job && $job['agreed_price'] === null ? 'งานนี้ยังไม่ได้ใส่ราคาที่ตกลงกัน ถ้าจบเลย หน้ารายได้จะไม่นับยอดของงานนี้' : 'จบแล้วย้อนกลับไม่ได้ และลูกค้าจะให้คะแนนคุณได้' }}</p>
+                <p>{{ $job && $job['agreed_price'] === null ? 'งานนี้ยังไม่ได้ใส่ราคาที่ตกลงกัน ถ้าจบเลย หน้ารายได้จะไม่นับยอดของงานนี้' : (($job['payment']['state'] ?? null) === 'held' ? 'จบแล้วย้อนกลับไม่ได้ ลูกค้าตรวจงานแล้วยืนยัน ค่างานจะเข้ากระเป๋าคุณ' : 'จบแล้วย้อนกลับไม่ได้ และลูกค้าจะให้คะแนนคุณได้') }}</p>
                 <div class="nvm-filter__btns"><button type="button" class="nvm-btn nvm-btn--line" x-on:click="ask = null">ยังก่อน</button><button type="submit" class="nvm-btn nvm-btn--gold" :disabled="sent">จบงาน</button></div>
             </form>
         </div>
@@ -177,7 +182,7 @@
             <form class="nvm-card nvm-modal__box" method="POST" action="{{ route('provider.bookings.withdraw', $booking) }}" x-on:submit="sent ? $event.preventDefault() : sent = true">
                 @csrf
                 <h2 id="pv-wd-h">คืนงานนี้</h2>
-                <p>ระบบจะหาคนใหม่ให้ลูกค้าทันที โทรบอกลูกค้าก่อนจะดีที่สุด</p>
+                <p>ระบบจะหาคนใหม่ให้ลูกค้าทันที โทรบอกลูกค้าก่อนจะดีที่สุด{{ in_array($job['payment']['state'] ?? null, ['held', 'disputed'], true) ? ' ค่างานที่พักไว้คืนลูกค้าเต็มจำนวน' : '' }}</p>
                 <label class="nvm-sr" for="pv-wd-r">เหตุผล</label>
                 <textarea id="pv-wd-r" class="nvm-input" name="reason" required rows="3" maxlength="500" placeholder="เหตุผล เช่น รถเสีย ติดงานด่วน"></textarea>
                 <div class="nvm-filter__btns"><button type="button" class="nvm-btn nvm-btn--line" x-on:click="ask = null">ปิด</button><button type="submit" class="nvm-btn nvm-btn--bad" :disabled="sent">คืนงาน</button></div>
