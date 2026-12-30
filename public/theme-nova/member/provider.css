@@ -83,3 +83,16 @@
 
 /* มือถือ: รูปหัวหน้าอยู่มุมขวาบน เว้นที่ให้ข้อความนำไม่ถูกบัง */
 @media (max-width: 767px) { .nvm-ph__lead { padding-right: 96px; } }
+
+/* ── เวลาทำงานรายวัน (partials/work-hours) ── */
+button.nvm-pv-chip { padding: 0; border: 0; background: none; font: inherit; }
+.nvm-pv-hours { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.nvm-pv-hours > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 60px; padding: 8px 14px; border-radius: 16px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-pv-hours > li.is-off b, .nvm-pv-hours small { color: var(--nvm-ink-3); }
+.nvm-pv-hours small { font-size: 12.5px; }
+.nvm-pv-hours__day { display: flex; align-items: center; gap: 12px; flex: 1 1 130px; min-height: 44px; cursor: pointer; }
+.nvm-pv-hours__day b { font-size: 14px; }
+.nvm-pv-hours__time { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nvm-ink-2); }
+.nvm-pv-hours__time .nvm-input { width: 116px; min-height: 44px; }
+.nvm-pv-hours__note { flex-basis: 100%; text-align: right; }
+@media (max-width: 420px) { .nvm-pv-hours__time { flex: 1 1 100%; } .nvm-pv-hours__time .nvm-input { flex: 1; width: auto; min-width: 0; } }

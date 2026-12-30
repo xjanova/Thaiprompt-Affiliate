@@ -8,7 +8,9 @@ use App\Http\Controllers\Controller;
 use App\Models\ServiceBooking;
 use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
+use App\Services\Escrow\EscrowService;
 use App\Services\ServiceTrades\BookingIntakePresenter;
+use App\Services\ServiceTrades\JobPayments;
 use App\Services\ServiceTrades\ProviderAvailability;
 use App\Services\ServiceTrades\ProviderIncome;
 use Illuminate\Http\Request;
@@ -25,7 +27,8 @@ class ServiceBookingController extends Controller
 
     public function __construct(
         protected ServiceBookingService $bookingService,
-        protected BookingIntakePresenter $intakePresenter
+        protected BookingIntakePresenter $intakePresenter,
+        protected JobPayments $jobPayments
     ) {}
 
     /**
@@ -43,7 +46,7 @@ class ServiceBookingController extends Controller
         $tab = $request->query('tab') === 'history' ? 'history' : 'active';
         $filter = in_array($request->query('status'), ['completed', 'cancelled'], true) ? (string) $request->query('status') : null;
 
-        $query = ServiceBooking::where('provider_id', $provider->id)->with(['service.category', 'category', 'user']);
+        $query = ServiceBooking::where('provider_id', $provider->id)->with(['service.category', 'category', 'user', 'jobPayment']);
         $tab === 'history'
             ? $query->whereIn('status', $filter ? [$filter] : ['completed', 'cancelled', 'provider_rejected'])->latest('updated_at')
             : $query->whereIn('status', ServiceBooking::COMPLETABLE_STATUSES)->orderBy('scheduled_at');
@@ -124,6 +127,7 @@ class ServiceBookingController extends Controller
             'job' => $this->intakePresenter->present($booking, BookingIntakePresenter::PROVIDER),
             // ก่อนรับงานเห็นแค่ย่าน ชื่อ/เบอร์/ที่อยู่เต็มเปิดหลังรับงาน (กติกาเดียวกับแอป)
             'opened' => $this->intakePresenter->providerSeesAll($booking),
+            'gpPercent' => EscrowService::gpPercent(JobPayments::KIND),
             'provider' => $provider,
             'pageTitle' => 'งาน #'.$booking->booking_number,
         ]);
@@ -258,6 +262,24 @@ class ServiceBookingController extends Controller
         return redirect()->back()->with('success', $validated['accept'] ? 'ตกลงแล้ว' : 'บอกลูกค้าแล้วว่าขอคุยเพิ่ม โทรหรือแชตต่อได้เลย');
     }
 
+    /**
+     * คืนค่างานที่ลูกค้าจ่ายผ่านแพลตฟอร์มเต็มจำนวน (ตกลงกันเองว่าไม่ทำแล้วหรือต้องแก้ราคา)
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function returnPayment(ServiceBooking $booking)
+    {
+        $provider = $this->ownerOrFail($booking);
+
+        try {
+            $payment = $this->jobPayments->giveBack($booking, (int) $provider->id);
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', 'คืนค่างาน '.JobPayments::baht($payment->amount).' ให้ลูกค้าแล้ว');
+    }
+
     /** งานของผู้ให้บริการที่ล็อกอินอยู่เท่านั้น */
     private function ownerOrFail(ServiceBooking $booking): ServiceProvider
     {
@@ -352,7 +374,7 @@ class ServiceBookingController extends Controller
 
             return redirect()
                 ->route('provider.bookings.show', $booking)
-                ->with('success', $booking->isCallFee() ? 'จบงานแล้ว รับค่างานจากลูกค้าโดยตรงได้เลย' : 'เสร็จสิ้นบริการ! เงินจะเข้าบัญชีของคุณในไม่ช้า');
+                ->with('success', $booking->isCallFee() ? $this->jobPayments->doneText($booking) : 'เสร็จสิ้นบริการ! เงินจะเข้าบัญชีของคุณในไม่ช้า');
         } catch (\Throwable $e) {
             return redirect()
                 ->back()
@@ -480,7 +502,7 @@ class ServiceBookingController extends Controller
             'summary' => $income->summary($provider, $period),
             'allTime' => $period === 'all' ? null : $income->summary($provider, 'all'),
             'completedBookings' => $income->completed($provider, $period)
-                ->with(['service.category', 'category'])
+                ->with(['service.category', 'category', 'jobPayment'])
                 ->latest('completed_at')
                 ->paginate(20)->withQueryString(),
             'walletBalance' => (float) (auth()->user()->wallet?->balance ?? 0),
@@ -501,20 +523,21 @@ class ServiceBookingController extends Controller
         }
 
         $period = $this->incomePeriod($request);
-        $query = $income->completed($provider, $period)->with(['service', 'category']);
+        $query = $income->completed($provider, $period)->with(['service', 'category', 'jobPayment']);
 
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // Excel อ่านภาษาไทยถูกต้อง
             fputcsv($out, ['วันที่จบงาน', 'เลขที่งาน', 'งาน', 'เก็บจากลูกค้าเอง (บาท)', 'เข้ากระเป๋า (บาท)']);
             foreach ($query->lazyById(200) as $booking) {
+                $money = ProviderIncome::ofJob($booking);
                 fputcsv($out, [
                     $booking->completed_at?->format('Y-m-d H:i'),
                     $booking->booking_number,
                     // กันสูตรใน Excel: ชื่อที่ขึ้นต้นด้วย = + - @
                     preg_replace('/^(?=[=+\-@])/', "'", (string) $booking->display_name),
-                    number_format((float) $booking->agreed_price, 2, '.', ''),
-                    number_format((float) $booking->provider_earnings, 2, '.', ''),
+                    number_format($money['direct'], 2, '.', ''),
+                    number_format($money['wallet'], 2, '.', ''),
                 ]);
             }
             fclose($out);

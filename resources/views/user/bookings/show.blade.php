@@ -52,8 +52,8 @@
         $current = -1;
     }
 
-    $photo = $provider ? ($provider->profile_photo ?: $provider->avatar) : null;
-    $photoUrl = $photo ? (str_starts_with($photo, 'http') ? $photo : asset('storage/'.ltrim($photo, '/'))) : null;
+    $photoUrl = $provider ? \App\Support\ProviderPanel::photoUrl($provider) : null;
+    $scope = $providerScope ?? null;
     $canReview = $bk->status === 'completed' && ! $bk->rating && RouteFacade::has('user.service-reviews.store');
 @endphp
 
@@ -77,7 +77,7 @@
                     <span class="nvm-pill nvm-pill--glass nvm-num"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>{{ $job ? $job['when_text'] : $fmt($bk->scheduled_at).' น.' }}</span>
                 @endif
                 @if($bk->payment_status === 'paid')
-                    <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ชำระเงินแล้ว</span>
+                    <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-{{ $job && $job['fee_state'] === 'held' ? 'lock' : 'check' }}"/></svg>{{ $job ? ($job['fee_state'] === 'held' ? 'ล็อกค่าธรรมเนียมไว้' : 'จ่ายค่าธรรมเนียมแล้ว') : 'ชำระเงินแล้ว' }}</span>
                 @elseif($bk->payment_status === 'refunded')
                     <span class="nvm-pill nvm-pill--glass">คืนเงินแล้ว</span>
                 @endif
@@ -86,6 +86,7 @@
                 <small>{{ $job ? 'ค่าธรรมเนียม' : 'ราคารวม' }}</small>
                 <b class="nvm-foil nvm-num">฿{{ number_format((float) $bk->total_amount, 2) }}</b>
             </div>
+            @if($searchNote ?? null)<p class="nvm-ph__lead" role="status">{{ $searchNote }}</p>@endif
             @if($trackable || $bk->canCancel() || $canReview)
                 <div class="nvm-os-acts nvm-os-acts--ph" data-tour="service.booking.actions">
                     @if($trackable && ! ($job['online'] ?? false))
@@ -129,11 +130,18 @@
                         @if((float) $provider->rating > 0)
                             <span class="nvm-os-rate"><i aria-hidden="true">{{ str_repeat('★', (int) round((float) $provider->rating)) }}</i><span class="nvm-num">{{ number_format((float) $provider->rating, 1) }} ({{ number_format((int) $provider->total_reviews) }} รีวิว)</span></span>
                         @endif
-                        @if($providerYears)<span class="nvm-chip nvm-chip--ok">ประสบการณ์ {{ $providerYears }} ปี</span>@endif
+                        @if($scope['years'] ?? null)<span class="nvm-chip nvm-chip--ok">ประสบการณ์ {{ $scope['years'] }} ปี</span>@endif
                         {{-- หน้าโปรไฟล์บันทึกคำแนะนำตัวลง description (bio เป็นช่องรุ่นเก่า) --}}
                         @if($provider->description ?: $provider->bio)<p>{{ $provider->description ?: $provider->bio }}</p>@endif
                     </div>
                 </div>
+                @if($scope && ($scope['skills'] !== [] || $scope['does'] || $scope['not']))
+                    <dl class="nvm-sn-scope" data-tour="service.booking.scope">
+                        @if($scope['skills'] !== [])<div><dt>งานที่รับ</dt><dd>{{ implode(' · ', $scope['skills']) }}</dd></div>@endif
+                        @if($scope['does'])<div><dt>ทำได้</dt><dd>{{ $scope['does'] }}</dd></div>@endif
+                        @if($scope['not'])<div><dt>ไม่รับ</dt><dd>{{ $scope['not'] }}</dd></div>@endif
+                    </dl>
+                @endif
                 {{-- งานที่คุยกันในระบบได้แล้วไม่ต้องใช้เบอร์ตรง เหลือไว้เฉพาะตอนปิดระบบโทร --}}
                 @if($trackable && $provider->phone && (! $job || ! app(\App\Services\OrderChat\OrderChatSettings::class)->callsEnabled()))
                     <div class="nvm-os-acts nvm-gap-t">
@@ -241,10 +249,10 @@
             <div class="nvm-sec-h"><div><small class="nvm-latin">Price</small><h2 id="nvm-os-bs-pr-h">{{ $job ? 'ค่าใช้จ่าย' : 'รายละเอียดราคา' }}</h2></div></div>
             @if($job)
             <dl class="nvm-kv">
-                <dt>ค่าธรรมเนียมเรียกบริการ</dt><dd class="nvm-num">฿{{ number_format($job['fee'], 2) }}</dd>
-                <dt>ค่างาน</dt><dd class="nvm-num">{{ $job['agreed_price'] !== null ? '฿'.number_format($job['agreed_price'], 2) : 'ตกลงกันเอง' }}</dd>
+                <dt>ค่าธรรมเนียมเรียกบริการ</dt><dd class="nvm-num">฿{{ number_format($job['fee'], 2) }}@if($job['fee_state'])<br><small>{{ ['held' => 'ล็อกไว้ ยังไม่ตัด', 'taken' => 'ตัดแล้ว', 'returned' => 'คืนเข้ากระเป๋าแล้ว'][$job['fee_state']] }}</small>@endif</dd>
+                <dt>ค่างาน</dt><dd class="nvm-num">{{ $job['agreed_price'] !== null ? '฿'.number_format($job['agreed_price'], 2) : 'ตกลงกันเอง' }}@if($job['payment'] && $job['payment']['state'] !== 'none')<br><small>{{ ['held' => 'พักไว้ในระบบ', 'disputed' => 'พักไว้ รอทีมงานตัดสิน', 'released' => 'จ่ายแล้วผ่านแพลตฟอร์ม', 'refunded' => 'คืนเข้ากระเป๋าแล้ว'][$job['payment']['state']] }}</small>@endif</dd>
             </dl>
-            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ระบบเก็บเฉพาะค่าธรรมเนียม ค่างานจ่ายให้{{ $who }}โดยตรง</p>
+            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ค่าธรรมเนียมเป็นค่าเรียกอย่างเดียว ค่างานตกลงกันแล้วจะจ่ายให้{{ $who }}โดยตรง หรือจ่ายผ่านแพลตฟอร์มก็ได้</p>
             @else
             <dl class="nvm-kv">
                 <dt>ค่าบริการ</dt><dd class="nvm-num">฿{{ number_format((float) $bk->base_price, 2) }}</dd>
@@ -314,8 +322,9 @@
             <p class="nvm-desc nvm-gap-t">การยกเลิกย้อนกลับไม่ได้ ถ้าต้องการเปลี่ยนวันนัด ให้ยกเลิกแล้วจองใหม่</p>
             @if($job && $job['cancel_keeps_fee'])
                 <p class="nvm-note is-bad"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>{{ $who }}รับงานแล้ว ยกเลิกตอนนี้ไม่คืนค่าธรรมเนียม {{ number_format($job['fee'], 0) }} บาท ถ้า{{ $who }}ไม่มา ให้แจ้งฝ่ายช่วยเหลือแทน</p>
+                @if(in_array($job['payment']['state'] ?? null, ['held', 'disputed'], true))<p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ค่างานที่พักไว้ {{ \App\Services\ServiceTrades\JobPayments::baht($job['payment']['amount']) }} คืนเข้ากระเป๋าเต็มจำนวน</p>@endif
             @elseif($bk->payment_status === 'paid')
-                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ชำระเงินแล้ว — ระบบคืนเงินเข้ากระเป๋าเงินของคุณอัตโนมัติ</p>
+                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>{{ $job ? 'ยังไม่มีคนรับงาน ยกเลิกแล้วเงินที่ล็อกไว้กลับมาใช้ได้ทันที' : 'ชำระเงินแล้ว ระบบคืนเงินเข้ากระเป๋าเงินของคุณอัตโนมัติ' }}</p>
             @endif
             <form method="POST" action="{{ route('user.bookings.cancel', $bk) }}" class="nvm-form" @submit="if (busy || reason.trim() === '') { $event.preventDefault(); return; } busy = true">
                 @csrf

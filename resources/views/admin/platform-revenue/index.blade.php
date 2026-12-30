@@ -3,40 +3,63 @@
 @section('title', 'รายได้แพลตฟอร์ม')
 
 @section('content')
-@php($trWalletIcon = ['fee' => 'fa-coins', 'vat' => 'fa-receipt', 'mlm_pool' => 'fa-users', 'admin_shop' => 'fa-store', 'admin_services' => 'fa-bell-concierge', 'refund_pool' => 'fa-rotate-left', 'withholding_tax' => 'fa-landmark'])
+@php
+    use App\Services\Analytics\PlatformIncome;
+    use App\Support\Analytics\Period;
+
+    $trWalletIcon = ['fee' => 'fa-coins', 'gp_central' => 'fa-coins', 'vat' => 'fa-receipt', 'mlm_pool' => 'fa-users', 'admin_shop' => 'fa-store', 'admin_services' => 'fa-bell-concierge', 'refund_pool' => 'fa-rotate-left', 'withholding_tax' => 'fa-landmark', 'seller_escrow' => 'fa-hourglass-half'];
+    $metric = fn (string $label, string $key, bool $up, string $note) => ['label' => $label, 'value' => $now[$key], 'previous' => $before[$key], 'change' => Period::change($now[$key], $before[$key]), 'format' => 'baht', 'up_is_good' => $up, 'note' => $note];
+    $longest = max(array_merge([0.01], $now['by_revenue'], $now['by_cost']));
+    $lines = fn (string $key, array $labels) => collect($now[$key])->filter(fn ($v) => abs($v) >= 0.01)->sortDesc()
+        ->map(fn ($v, $k) => ['label' => $labels[$k], 'value' => ($v < 0 ? '-' : '').'฿'.number_format(abs($v), 2), 'share' => max(0, $v / $longest * 100), 'left' => 'ช่วงก่อน ฿'.number_format($before[$key][$k], 2)])->values()->all();
+    $earned = $lines('by_revenue', PlatformIncome::REVENUE_LABELS);
+    $spent = $lines('by_cost', PlatformIncome::COST_LABELS);
+    $points = fn (array $totals, string $key) => array_map(fn ($b) => $b[$key], array_values($totals['buckets']));
+@endphp
 <div class="space-y-4 md:space-y-5">
-    <x-royal.page-header title="รายได้แพลตฟอร์ม" icon="fa-chart-pie" sub="ภาพรวมรายได้และการเงินของแพลตฟอร์ม">
+    <x-royal.page-header title="รายได้แพลตฟอร์ม" icon="fa-chart-pie" sub="เฉพาะเงินที่เป็นของไทยพร้อม ไม่รวมเงินที่ถือไว้แทนผู้ขาย ภาษี และกองทุน" class="mb-0">
         <a href="{{ route('admin.platform-revenue.wallets.index') }}" class="tr-btn"><i class="fas fa-wallet" aria-hidden="true"></i>กระเป๋าเงิน</a>
-        <a href="{{ route('admin.platform-revenue.reports') }}" class="tr-btn"><i class="fas fa-chart-line" aria-hidden="true"></i>รายงาน</a>
+        <a href="{{ route('admin.platform-revenue.reports') }}" class="tr-btn"><i class="fas fa-table" aria-hidden="true"></i>รายเดือน</a>
         <a href="{{ route('admin.platform-revenue.transactions') }}" class="tr-btn tr-btn-primary"><i class="fas fa-list" aria-hidden="true"></i>รายการธุรกรรม</a>
     </x-royal.page-header>
 
-    <x-royal.stats :items="[
-        ['label' => 'รายได้วันนี้', 'value' => '฿'.number_format($todayStats['total'], 2), 'icon' => 'fa-arrow-trend-up', 'tone' => 'success'],
-        ['label' => 'ค่า Fee เดือนนี้', 'value' => '฿'.number_format($monthlyStats['by_wallet']['fee'] ?? 0, 2), 'icon' => 'fa-coins'],
-        ['label' => 'VAT เดือนนี้', 'value' => '฿'.number_format($monthlyStats['by_wallet']['vat'] ?? 0, 2), 'icon' => 'fa-receipt'],
-        ['label' => 'กองทุนสายงานเดือนนี้', 'value' => '฿'.number_format($monthlyStats['by_wallet']['mlm_pool'] ?? 0, 2), 'icon' => 'fa-users'],
-        ['label' => 'ภาษีหัก ณ ที่จ่ายเดือนนี้ (รอนำส่ง ไม่ใช่รายได้)', 'value' => '฿'.number_format($monthlyStats['withheld_tax'], 2), 'icon' => 'fa-landmark'],
-    ]" />
+    <x-analytics.period :period="$period" />
 
-    <div class="tr-report">
-        <x-royal.card title="รายได้ 30 วันล่าสุด" icon="fa-chart-line">
-            <p class="tr-hero"><span>รายได้รวมเดือนนี้</span><b>฿{{ number_format($monthlyStats['total'], 2) }}</b></p>
-            <div class="h-80"><canvas id="revenueChart" role="img" aria-label="กราฟรายได้ 30 วันล่าสุด"></canvas></div>
+    <div class="an-kpis is-three">
+        <x-analytics.kpi :metric="$metric('คงเหลือหลังจ่ายส่วนแบ่ง', 'net', true, 'ยังไม่หักค่าเซิร์ฟเวอร์ ค่าแรง และภาษี')" hero />
+        <x-analytics.kpi :metric="$metric('รายได้', 'revenue', true, 'GP ค่าธรรมเนียม ดูดวง และแพ็กเกจ')" />
+        <x-analytics.kpi :metric="$metric('จ่ายออก', 'cost', false, 'ส่วนแบ่ง โปรโมชัน และค่าช่วยเหลือ')" />
+    </div>
+
+    <x-royal.card title="แนวโน้ม" icon="fa-chart-line">
+        <x-analytics.line-chart :open="$period->isOpen()" title="รายได้แพลตฟอร์ม" :labels="array_values($period->buckets())" :previous-labels="array_values($period->buckets(true))" :series="[
+            'revenue' => ['label' => 'รายได้', 'unit' => 'baht', 'now' => $points($now, 'revenue'), 'before' => $points($before, 'revenue')],
+            'cost' => ['label' => 'จ่ายออก', 'unit' => 'baht', 'now' => $points($now, 'cost'), 'before' => $points($before, 'cost')],
+        ]" />
+    </x-royal.card>
+
+    <div class="grid xl:grid-cols-2 gap-4 md:gap-5 items-start">
+        <x-royal.card title="รายได้มาจากไหน" icon="fa-coins" flush>
+            @if($earned === [])<x-royal.empty title="ยังไม่มีรายได้ในช่วงเวลานี้" icon="fa-coins" />@else<x-analytics.bars :items="$earned" />@endif
+        </x-royal.card>
+        <x-royal.card title="จ่ายไปกับอะไร" icon="fa-hand-holding-dollar" flush>
+            @if($spent === [])<x-royal.empty title="ยังไม่มีรายจ่ายในช่วงเวลานี้" icon="fa-hand-holding-dollar" />@else<x-analytics.bars :items="$spent" cost />@endif
         </x-royal.card>
 
-        <x-royal.card title="ยอดในกระเป๋าแพลตฟอร์ม" icon="fa-wallet" flush>
-            <ul class="tr-list">
-                @foreach($wallets as $wallet)
-                    <li><a href="{{ route('admin.platform-revenue.wallets.show', $wallet) }}">
-                        <i class="fas {{ $trWalletIcon[$wallet->slug] ?? 'fa-piggy-bank' }}" aria-hidden="true"></i>
-                        <span>{{ $wallet->name }}<small class="block tr-hint">วันนี้ +฿{{ number_format($wallet->slug === \App\Models\PlatformWallet::SLUG_WITHHOLDING_TAX ? $todayStats['withheld_tax'] : ($todayStats['by_wallet'][$wallet->slug] ?? 0), 2) }}</small></span>
-                        <b>฿{{ number_format($wallet->balance, 2) }}</b><i class="fas fa-chevron-right" aria-hidden="true"></i>
-                    </a></li>
-                @endforeach
-            </ul>
-            <div class="p-4"><div class="tr-total"><span class="text-tr-muted">ยอดรวมทุกกระเป๋า</span><b>฿{{ number_format($totalBalance, 2) }}</b></div></div>
-        </x-royal.card>
+        @foreach([['เงินของไทยพร้อม', 'fa-wallet', $ownWallets], ['เงินที่ถือไว้แทนคนอื่น', 'fa-vault', $heldWallets]] as [$groupTitle, $groupIcon, $groupWallets])
+            <x-royal.card :title="$groupTitle" :icon="$groupIcon" hint="ยอดตอนนี้" flush>
+                <ul class="tr-list">
+                    @foreach($groupWallets as $wallet)
+                        <li><a href="{{ route('admin.platform-revenue.wallets.show', $wallet) }}">
+                            <i class="fas {{ $trWalletIcon[$wallet->slug] ?? 'fa-piggy-bank' }}" aria-hidden="true"></i>
+                            <span>{{ $wallet->name }}</span>
+                            <b>฿{{ number_format($wallet->balance, 2) }}</b><i class="fas fa-chevron-right" aria-hidden="true"></i>
+                        </a></li>
+                    @endforeach
+                </ul>
+                <div class="p-4"><div class="tr-total"><span class="text-tr-muted">รวม</span><b>฿{{ number_format($groupWallets->sum('balance'), 2) }}</b></div></div>
+            </x-royal.card>
+        @endforeach
     </div>
 
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -109,37 +132,3 @@
     </x-royal.card>
 </div>
 @endsection
-
-@push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const el = document.getElementById('revenueChart');
-    if (!el || typeof Chart === 'undefined') return;
-    const chartData = @json($revenueChart);
-    const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-    const line = (label, data, token) => ({ label, data, borderColor: css(token), backgroundColor: css(token), tension: 0.3, pointRadius: 2 });
-    new Chart(el, {
-        type: 'line',
-        data: {
-            labels: chartData.labels,
-            datasets: [
-                line('ค่า Fee', chartData.fee, '--tr-chart'),
-                line('VAT', chartData.vat, '--tr-success'),
-                line('กองทุนสายงาน', chartData.mlm_pool, '--tr-gold-line'),
-                line('ถอนออก', chartData.payout, '--tr-danger'),
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom', labels: { color: css('--tr-muted') } } },
-            scales: {
-                x: { ticks: { color: css('--tr-muted') }, grid: { color: css('--tr-line') } },
-                y: { ticks: { color: css('--tr-muted') }, grid: { color: css('--tr-line') } },
-            },
-        },
-    });
-});
-</script>
-@endpush

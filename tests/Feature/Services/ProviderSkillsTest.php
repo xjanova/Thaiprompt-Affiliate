@@ -208,7 +208,7 @@ class ProviderSkillsTest extends MoneyTestCase
         Sanctum::actingAs($provider->user);
         $this->getJson('/api/v1/provider/me')->assertOk()
             ->assertJsonPath('data.provider.gender', 'female')
-            ->assertJsonPath('data.provider.categories.0.skills', ['topics' => ['interpret'], 'match' => ['language' => ['ja']], 'years' => 7]);
+            ->assertJsonPath('data.provider.categories.0.skills', ['topics' => ['interpret'], 'match' => ['language' => ['ja']], 'years' => 7, 'does' => null, 'not' => null]);
         $this->getJson('/api/v1/provider/registration-options')->assertOk()
             ->assertJsonStructure(['data' => ['categories' => [['skill_form' => ['topic' => ['label', 'options'], 'match', 'asks_gender']]]]]);
 

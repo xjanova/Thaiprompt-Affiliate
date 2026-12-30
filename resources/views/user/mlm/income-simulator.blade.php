@@ -246,9 +246,9 @@
         <div class="nvm-pl-fields">
             <x-nova.plan-slider model="live.gift" label="ของขวัญในไลฟ์ต่อเดือน" :max="50000" :step="100" unit="บาท" :hint="'คุณได้ '.$n($rates['gifts']['gift']).'%'"/>
             <x-nova.plan-slider model="live.tip" label="ทิปจากลูกค้าต่อเดือน" :max="20000" :step="50" unit="บาท" :hint="'คุณได้ '.$n($rates['gifts']['tip']).'%'"/>
-            <x-nova.plan-slider model="live.service" label="ค่างานช่างหรือบริการต่อเดือน" :max="50000" :step="100" unit="บาท" hint="ได้เต็มจำนวน ต้องสมัครเป็นผู้ให้บริการก่อน"/>
+            <x-nova.plan-slider model="live.service" label="ค่างานช่างหรือบริการต่อเดือน" :max="50000" :step="100" unit="บาท" hint="คิดแบบรับเงินตรง ต้องสมัครเป็นผู้ให้บริการก่อน"/>
         </div>
-        <p class="nvm-pl-note">ค่างานคุณตกลงราคากับลูกค้าและรับเงินเอง ไม่ผ่านกระเป๋า ลูกค้าจ่ายค่าเรียก {{ $n($rates['service']['call_fee']) }} บาทต่อครั้งให้ระบบ</p>
+        <p class="nvm-pl-note">ค่างานคุณตกลงราคากับลูกค้าและรับเงินเอง ไม่ผ่านกระเป๋า ลูกค้าจ่ายค่าเรียก {{ $n($rates['service']['call_fee']) }} บาทต่อครั้งให้ระบบ @if($rates['service']['platform_pay']) ถ้าลูกค้าเลือกจ่ายผ่านแพลตฟอร์ม ระบบหักค่า GP {{ $n($rates['service']['job_gp']) }}% จากค่างาน แล้วที่เหลือเข้ากระเป๋า @endif</p>
     </section>
 </div>
 

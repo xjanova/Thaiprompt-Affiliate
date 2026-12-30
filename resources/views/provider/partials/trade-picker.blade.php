@@ -78,8 +78,16 @@
                                 </fieldset>
                             </template>
                             <div class="nvm-field nvm-pv-years">
-                                <label class="nvm-label" :for="'pv-years-' + id">ประสบการณ์ <small>ลูกค้าเห็นหลังคุณรับงาน</small></label>
+                                <label class="nvm-label" :for="'pv-years-' + id">ประสบการณ์ <small>ลูกค้าเห็นก่อนเรียก</small></label>
                                 <span><input :id="'pv-years-' + id" class="nvm-input nvm-num" type="number" inputmode="numeric" min="0" max="60" :name="'skills[' + id + '][years]'" x-model="skills[id].years" placeholder="0"><b>ปี</b></span>
+                            </div>
+                            <div class="nvm-field" data-tour="provider.trades.scope">
+                                <label class="nvm-label" :for="'pv-does-' + id">ขอบเขตงานที่ทำได้ <small>ลูกค้าเห็นก่อนเรียก</small></label>
+                                <textarea :id="'pv-does-' + id" class="nvm-input nvm-textarea" rows="2" maxlength="300" :name="'skills[' + id + '][does]'" x-model="skills[id].does" placeholder="เช่น ล้างแอร์ผนังทุกยี่ห้อ ขึ้นที่สูงได้ไม่เกินสองชั้น"></textarea>
+                            </div>
+                            <div class="nvm-field">
+                                <label class="nvm-label" :for="'pv-not-' + id">งานที่ไม่รับ <small>ไม่บังคับ</small></label>
+                                <textarea :id="'pv-not-' + id" class="nvm-input nvm-textarea" rows="2" maxlength="300" :name="'skills[' + id + '][not]'" x-model="skills[id].not" placeholder="เช่น ไม่รับแอร์ฝังฝ้า ไม่รับย้ายเครื่อง"></textarea>
                             </div>
                         </div>
                     </details>
@@ -103,7 +111,7 @@
                             const had = cfg.skills[t.id] || {};
                             const match = {};
                             t.form.match.forEach((m) => { match[m.key] = Object.values((had.match || {})[m.key] || {}).map(String); });
-                            this.skills[t.id] = { topics: Object.values(had.topics || {}).map(String), match: match, years: had.years || '' };
+                            this.skills[t.id] = { topics: Object.values(had.topics || {}).map(String), match: match, years: had.years || '', does: had.does || '', not: had.not || '' };
                         });
                     },
                     trade(id) { return byId.get(id); },
@@ -117,7 +125,7 @@
                     summary(id) {
                         const s = this.skills[id];
                         const n = s.topics.length + Object.values(s.match).reduce((sum, list) => sum + list.length, 0);
-                        return (n ? 'เลือกความถนัดไว้ ' + n + ' ข้อ' : 'รับทุกแบบ') + (Number(s.years) > 0 ? ' · ประสบการณ์ ' + Number(s.years) + ' ปี' : '');
+                        return (n ? 'เลือกความถนัดไว้ ' + n + ' ข้อ' : 'รับทุกแบบ') + (Number(s.years) > 0 ? ' · ประสบการณ์ ' + Number(s.years) + ' ปี' : '') + (s.does.trim() ? ' · บอกขอบเขตงานแล้ว' : '');
                     },
                 };
             };
@@ -126,3 +134,4 @@
     @endonce
 @endif
 @error('categories')<span class="nvm-err">{{ $message }}</span>@enderror
+@if($errors->has('skills.*'))<span class="nvm-err">{{ $errors->first('skills.*') }}</span>@endif

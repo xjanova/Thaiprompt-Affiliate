@@ -681,6 +681,7 @@ Route::prefix('services')->name('services.')->group(function () {
     Route::get('/', [\App\Http\Controllers\User\ServiceBookingController::class, 'index'])->name('index');
     Route::get('/category/{category}', [\App\Http\Controllers\User\ServiceBookingController::class, 'category'])->name('category');
     // เรียกบริการตามอาชีพ (ค่าธรรมเนียมต่อบิล ค่างานตกลงกันเอง)
+    Route::get('/category/{category}/hours', [\App\Http\Controllers\User\ServiceBookingController::class, 'callHours'])->middleware('throttle:60,1,web-service-hours')->name('call-hours');
     Route::post('/category/{category}/call', [\App\Http\Controllers\User\ServiceBookingController::class, 'storeCall'])->middleware('throttle:20,1,web-service-call')->name('call');
     Route::get('/{service}', [\App\Http\Controllers\User\ServiceBookingController::class, 'show'])->name('show');
     Route::get('/{service}/book', [\App\Http\Controllers\User\ServiceBookingController::class, 'book'])->name('book');
@@ -699,6 +700,10 @@ Route::prefix('bookings')->name('bookings.')->group(function () {
     // ข้อตกลงราคา/เวลาหลังคุยกัน
     Route::post('/{booking}/agreement', [\App\Http\Controllers\User\ServiceBookingController::class, 'proposeAgreement'])->middleware('throttle:20,1,web-booking-agreement')->name('agreement');
     Route::post('/{booking}/agreement/respond', [\App\Http\Controllers\User\ServiceBookingController::class, 'respondAgreement'])->middleware('throttle:20,1,web-booking-agreement')->name('agreement.respond');
+    // ค่างานที่จ่ายผ่านแพลตฟอร์ม (ทางเลือก)
+    Route::post('/{booking}/payment', [\App\Http\Controllers\User\ServiceBookingController::class, 'payJob'])->middleware('throttle:10,1,web-booking-payment')->name('payment');
+    Route::post('/{booking}/payment/confirm', [\App\Http\Controllers\User\ServiceBookingController::class, 'confirmJob'])->middleware('throttle:10,1,web-booking-payment')->name('payment.confirm');
+    Route::post('/{booking}/payment/report', [\App\Http\Controllers\User\ServiceBookingController::class, 'reportJob'])->middleware('throttle:10,1,web-booking-payment')->name('payment.report');
 });
 
 // Service Reviews (User's reviews)

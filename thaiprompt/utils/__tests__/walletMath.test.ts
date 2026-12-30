@@ -12,6 +12,7 @@ import {
   taxRateLabel,
   taxRuleReason,
   toMoney,
+  walletTxStatus,
   topupCredit,
   transferFee,
   walletLockNotice,
@@ -160,5 +161,15 @@ describe('ข้อความภาษีตอนถอน (ตัวเล�
     expect(readMoney('1,234.50')).toBe(1234.5);
     expect(readMoney(0)).toBe(0);
     for (const bad of [undefined, null, '', ' ', 'abc', NaN, true, {}]) expect(readMoney(bad)).toBeNull();
+  });
+});
+
+describe('walletTxStatus', () => {
+  it('เงินที่ล็อกไว้แสดงต่างจากที่จ่ายแล้ว', () => {
+    expect(walletTxStatus('completed', 'held')).toBe('held');
+    expect(walletTxStatus('completed', 'released')).toBe('released');
+    expect(walletTxStatus('completed', 'captured')).toBe('completed');
+    expect(walletTxStatus('failed', 'held')).toBe('failed');
+    expect(walletTxStatus(undefined)).toBe('completed');
   });
 });

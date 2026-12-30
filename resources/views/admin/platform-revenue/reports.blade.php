@@ -4,13 +4,21 @@
 
 @section('content')
 @php
+    use App\Services\Analytics\PlatformIncome;
+
     $trMonth = fn ($m) => \Carbon\Carbon::create(2000, (int) $m, 1)->locale('th')->monthName;
     $trRows = collect($reports);
-    $trWalletName = ['fee' => 'ค่า Fee', 'vat' => 'VAT', 'mlm_pool' => 'กองทุนสายงาน'];
+    $trScope = $period === 'daily' ? $trMonth($month).' '.($year + 543) : 'ปี '.($year + 543);
+    $trFrom = \Carbon\CarbonImmutable::create($year, $period === 'daily' ? $month : 1, 1);
+    $trTo = $period === 'daily' ? $trFrom->endOfMonth() : $trFrom->endOfYear();
+    $trBars = fn (array $values, array $labels) => collect($values)->filter(fn ($v) => abs($v) >= 0.01)->sortDesc()
+        ->map(fn ($v, $k) => ['label' => $labels[$k], 'value' => ($v < 0 ? '-' : '').'฿'.number_format(abs($v), 2), 'share' => max(0, $v / max(array_merge([0.01], $summary['by_revenue'], $summary['by_cost'])) * 100)])->values()->all();
+    $trEarned = $trBars($summary['by_revenue'], PlatformIncome::REVENUE_LABELS);
+    $trSpent = $trBars($summary['by_cost'], PlatformIncome::COST_LABELS);
 @endphp
 <div class="space-y-4 md:space-y-5">
-    <x-royal.page-header title="รายงานรายได้แพลตฟอร์ม" icon="fa-chart-line" sub="รายได้และรายจ่ายของแพลตฟอร์ม" :back="route('admin.platform-revenue.index')">
-        <a href="{{ route('admin.platform-revenue.reports.export') }}" class="tr-btn" title="ส่งออกรายการของเดือนปัจจุบัน"><i class="fas fa-file-export" aria-hidden="true"></i>ส่งออก CSV เดือนนี้</a>
+    <x-royal.page-header title="รายงานรายได้แพลตฟอร์ม" icon="fa-table" sub="เฉพาะเงินที่เป็นของไทยพร้อม ไม่รวมเงินที่ถือไว้แทนคนอื่น" :back="route('admin.platform-revenue.index')">
+        <a href="{{ route('admin.platform-revenue.reports.export', ['date_from' => $trFrom->toDateString(), 'date_to' => $trTo->toDateString()]) }}" class="tr-btn"><i class="fas fa-file-export" aria-hidden="true"></i>ส่งออกรายการ{{ $trScope }}</a>
     </x-royal.page-header>
 
     <section class="tr-card">
@@ -21,13 +29,13 @@
             </select>
             <select name="year" class="tr-select" aria-label="ปี">
                 @for($y = now()->year; $y >= now()->year - 5; $y--)
-                    <option value="{{ $y }}" @selected($year == $y)>{{ $y }}</option>
+                    <option value="{{ $y }}" @selected($year === $y)>{{ $y + 543 }}</option>
                 @endfor
             </select>
             @if($period === 'daily')
                 <select name="month" class="tr-select" aria-label="เดือน">
                     @for($m = 1; $m <= 12; $m++)
-                        <option value="{{ $m }}" @selected($month == $m)>{{ $trMonth($m) }}</option>
+                        <option value="{{ $m }}" @selected($month === $m)>{{ $trMonth($m) }}</option>
                     @endfor
                 </select>
             @endif
@@ -35,36 +43,36 @@
     </section>
 
     <x-royal.stats :items="[
-        ['label' => 'รายได้รวม ปี '.$year, 'value' => '฿'.number_format($summary['income'] ?? 0, 2), 'icon' => 'fa-arrow-trend-up', 'tone' => 'success'],
-        ['label' => 'รายจ่ายรวม ปี '.$year, 'value' => '฿'.number_format($summary['expense'] ?? 0, 2), 'icon' => 'fa-arrow-trend-down', 'tone' => 'danger'],
-        ['label' => 'จำนวนธุรกรรม', 'value' => number_format($summary['transaction_count'] ?? 0), 'unit' => 'รายการ', 'icon' => 'fa-list'],
+        ['label' => 'รายได้ '.$trScope, 'value' => '฿'.number_format($summary['income'], 2), 'icon' => 'fa-arrow-trend-up', 'tone' => 'success'],
+        ['label' => 'จ่ายออก '.$trScope, 'value' => '฿'.number_format($summary['expense'], 2), 'icon' => 'fa-arrow-trend-down', 'tone' => 'danger'],
+        ['label' => 'คงเหลือ '.$trScope, 'value' => ($summary['net'] < 0 ? '-' : '').'฿'.number_format(abs($summary['net']), 2), 'icon' => 'fa-scale-balanced', 'tone' => $summary['net'] < 0 ? 'danger' : 'info', 'note' => 'ยังไม่หักค่าเซิร์ฟเวอร์ ค่าแรง และภาษี'],
+        ['label' => 'รายการในสมุดเงิน', 'value' => number_format($summary['transaction_count']), 'unit' => 'รายการ', 'icon' => 'fa-list'],
     ]" />
 
     <div class="tr-report">
-    <x-royal.card :title="$period === 'daily' ? 'รายงานรายวัน '.$trMonth($month).' '.$year : 'รายงานรายเดือน ปี '.$year" icon="fa-table" :flush="true">
-        <p class="tr-hero px-4 md:px-[22px] pt-3"><span>กำไรสุทธิ ปี {{ $year }}</span><b class="{{ ($summary['net'] ?? 0) < 0 ? 'text-tr-danger' : '' }}">฿{{ number_format($summary['net'] ?? 0, 2) }}</b></p>
+    <x-royal.card :title="($period === 'daily' ? 'รายวัน ' : 'รายเดือน ').$trScope" icon="fa-table" :flush="true">
         @if($trRows->isEmpty())
             <x-royal.empty title="ไม่พบข้อมูลรายงาน" />
         @else
             <div class="tr-table-wrap">
                 <table class="tr-table">
-                    <thead><tr><th>{{ $period === 'daily' ? 'วันที่' : 'เดือน' }}</th><th class="num">รายได้</th><th class="num">รายจ่าย</th><th class="num">กำไรสุทธิ</th><th class="num">ธุรกรรม</th></tr></thead>
+                    <thead><tr><th>{{ $period === 'daily' ? 'วันที่' : 'เดือน' }}</th><th class="num">รายได้</th><th class="num">จ่ายออก</th><th class="num">คงเหลือ</th><th class="num">รายการ</th></tr></thead>
                     <tbody>
                         @foreach($trRows as $report)
                             <tr>
-                                <td data-label="{{ $period === 'daily' ? 'วันที่' : 'เดือน' }}">{{ $period === 'daily' ? \Carbon\Carbon::parse($report['date'])->locale('th')->isoFormat('D MMM YYYY') : $trMonth($report['month']) }}</td>
-                                <td data-label="รายได้" class="num">฿{{ number_format($report['income'] ?? 0, 2) }}</td>
-                                <td data-label="รายจ่าย" class="num">฿{{ number_format($report['expense'] ?? 0, 2) }}</td>
-                                <td data-label="กำไรสุทธิ" class="num"><b class="{{ ($report['net'] ?? 0) < 0 ? 'text-tr-danger' : '' }}">฿{{ number_format($report['net'] ?? 0, 2) }}</b></td>
-                                <td data-label="ธุรกรรม" class="num">{{ number_format($report['transaction_count'] ?? 0) }}</td>
+                                <td data-label="{{ $period === 'daily' ? 'วันที่' : 'เดือน' }}">{{ $report['date']->locale('th')->isoFormat($period === 'daily' ? 'D MMM' : 'MMMM') }}</td>
+                                <td data-label="รายได้" class="num">฿{{ number_format($report['income'], 2) }}</td>
+                                <td data-label="จ่ายออก" class="num">฿{{ number_format($report['expense'], 2) }}</td>
+                                <td data-label="คงเหลือ" class="num"><b class="{{ $report['net'] < 0 ? 'text-tr-danger' : '' }}">฿{{ number_format($report['net'], 2) }}</b></td>
+                                <td data-label="รายการ" class="num">{{ number_format($report['transaction_count']) }}</td>
                             </tr>
                         @endforeach
                         <tr class="bg-tr-raised">
                             <td data-label="สรุป"><b>รวมทั้งหมด</b></td>
                             <td data-label="รายได้" class="num"><b>฿{{ number_format($trRows->sum('income'), 2) }}</b></td>
-                            <td data-label="รายจ่าย" class="num"><b>฿{{ number_format($trRows->sum('expense'), 2) }}</b></td>
-                            <td data-label="กำไรสุทธิ" class="num"><b class="{{ $trRows->sum('net') < 0 ? 'text-tr-danger' : '' }}">฿{{ number_format($trRows->sum('net'), 2) }}</b></td>
-                            <td data-label="ธุรกรรม" class="num"><b>{{ number_format($trRows->sum('transaction_count')) }}</b></td>
+                            <td data-label="จ่ายออก" class="num"><b>฿{{ number_format($trRows->sum('expense'), 2) }}</b></td>
+                            <td data-label="คงเหลือ" class="num"><b class="{{ $trRows->sum('net') < 0 ? 'text-tr-danger' : '' }}">฿{{ number_format($trRows->sum('net'), 2) }}</b></td>
+                            <td data-label="รายการ" class="num"><b>{{ number_format($trRows->sum('transaction_count')) }}</b></td>
                         </tr>
                     </tbody>
                 </table>
@@ -72,24 +80,14 @@
         @endif
     </x-royal.card>
 
-        <x-royal.card :title="'รายได้แยกตามกระเป๋า ปี '.$year" icon="fa-wallet" flush>
-            @if(isset($summary['by_wallet']) && count($summary['by_wallet']) > 0)
-                <ul class="tr-list">
-                    @foreach($summary['by_wallet'] as $slug => $amount)
-                        <li><div>
-                            <i class="fas fa-wallet" aria-hidden="true"></i>
-                            <span>{{ $trWalletName[$slug] ?? ucfirst(str_replace('_', ' ', $slug)) }}</span>
-                            <b>฿{{ number_format($amount, 2) }}</b>
-                        </div></li>
-                    @endforeach
-                </ul>
-            @else
-                <x-royal.empty title="ไม่มีรายได้แยกตามกระเป๋า" icon="fa-wallet" />
+        <x-royal.card title="รายได้และจ่ายออกแยกประเภท" icon="fa-coins" flush>
+            <p class="an-sub">รายได้</p>
+            @if($trEarned === [])<p class="an-foot">ยังไม่มีรายได้</p>@else<x-analytics.bars :items="$trEarned" />@endif
+            <p class="an-sub">จ่ายออก</p>
+            @if($trSpent === [])<p class="an-foot">ยังไม่มีรายจ่าย</p>@else<x-analytics.bars :items="$trSpent" cost />@endif
+            @if($summary['withheld_tax'] > 0)
+                <p class="an-foot pt-3">ภาษีหัก ณ ที่จ่ายที่รอนำส่ง ฿{{ number_format($summary['withheld_tax'], 2) }} ไม่นับเป็นรายได้</p>
             @endif
-            @if(($summary['withheld_tax'] ?? 0) > 0)
-                <p class="px-4 pt-3 text-sm text-tr-muted">ภาษีหัก ณ ที่จ่ายที่รอนำส่ง <b class="tr-num text-tr-ink">฿{{ number_format($summary['withheld_tax'], 2) }}</b> ไม่นับเป็นรายได้</p>
-            @endif
-            <div class="p-4"><div class="tr-total"><span class="text-tr-muted">กำไรสุทธิ ปี {{ $year }}</span><b>฿{{ number_format($summary['net'] ?? 0, 2) }}</b></div></div>
         </x-royal.card>
     </div>
 </div>

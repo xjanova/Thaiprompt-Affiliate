@@ -36,6 +36,7 @@ import {
   StarRow,
   firstImage,
 } from '@/components/services/ServiceKit';
+import { JobPaymentCard } from '@/components/services/JobPaymentCard';
 import { AgreementCard, DestinationRow, TradeChecklist, TradeJobSummary } from '@/components/services/TradeJobKit';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 import { useTheme, spacing, radii, typography } from '@/theme';
@@ -44,7 +45,11 @@ import {
   getBooking,
   getBookingLiveTracking,
   getCancellationFee,
+  normalizeScope,
+  confirmBookingJob,
+  payBookingJob,
   proposeBookingAgreement,
+  reportBookingJob,
   respondBookingAgreement,
   reviewServiceBooking,
   toLivePoint,
@@ -62,6 +67,7 @@ import {
   toNum,
 } from '@/utils/serviceBooking';
 import { withProviderWord } from '@/utils/serviceTrades';
+import { ScopeLines } from '@/components/services/ScopeLines';
 import { callPhone } from '@/components/rider/riderHelpers';
 
 const TRACK_POLL_MS = 20_000;
@@ -219,7 +225,8 @@ export default function ServiceBookingDetailScreen() {
         ? `มีค่ายกเลิก ฿${fee.fee.toLocaleString('th-TH', { maximumFractionDigits: 2 })}${fee.reason ? ` (${fee.reason})` : ''}`
         : 'ไม่มีค่ายกเลิก';
     return new Promise<void>((resolve) => {
-      Alert.alert('ยืนยันยกเลิกการจอง?', `${feeText}\nเหตุผล: ${finalReason}`, [
+      const jobText = booking?.job?.payment && ['held', 'disputed'].includes(booking.job.payment.state) ? `\nค่างาน ${formatBaht(booking.job.payment.amount)} ที่พักไว้คืนเต็มจำนวน` : '';
+      Alert.alert('ยืนยันยกเลิกการจอง?', `${feeText}${jobText}\nเหตุผล: ${finalReason}`, [
         { text: 'ไม่ยกเลิก', style: 'cancel', onPress: () => resolve() },
         { text: 'ยกเลิกการจอง', style: 'destructive', onPress: () => doCancel(finalReason).finally(resolve) },
       ], { cancelable: true, onDismiss: () => resolve() });
@@ -293,6 +300,7 @@ export default function ServiceBookingDetailScreen() {
   const showReview = canReviewBooking(booking) && !reviewed;
   const cancellable = booking.can_cancel ?? isCancellableBooking(booking.status);
   // ให้คะแนนไปแล้ว → ไม่ชวนให้คะแนนซ้ำ
+  const scope = normalizeScope(booking.provider_scope);
   const hint = booking.status === 'completed' && !showReview ? 'ขอบคุณที่ใช้บริการ' : job?.can_chat && booking.status === 'provider_accepted' ? `โทรหรือแชตคุยราคาและเวลากับ${job.provider_word}ได้เลย` : say(info.hint);
 
   return (
@@ -306,6 +314,7 @@ export default function ServiceBookingDetailScreen() {
           </View>
           <BookingStatusPill status={booking.status} word={word} />
         </View>
+        {!!booking.search_note && <NoticeBar tone="warning" icon="clock" text={booking.search_note} style={styles.gapTop} />}
         {!!hint && <NoticeBar tone={info.tone === 'danger' ? 'danger' : 'info'} icon="info" text={hint} style={styles.gapTop} />}
         {booking.status === 'cancelled' && !!booking.cancellation_reason && (
           <Text style={[typography.bodySm, styles.gapTop, { color: colors.textMuted }]}>เหตุผล: {booking.cancellation_reason}</Text>
@@ -328,6 +337,18 @@ export default function ServiceBookingDetailScreen() {
           onChanged={() => load('silent')}
         />
       )}
+      {job?.payment && (
+        <JobPaymentCard
+          payment={job.payment}
+          other={job.provider_word}
+          viewer="customer"
+          pay={(amount) => payBookingJob(booking.id, amount)}
+          confirm={() => confirmBookingJob(booking.id)}
+          report={(type, description) => reportBookingJob(booking.id, type, description)}
+          onTopUp={() => router.push('/wallet-topup' as never)}
+          onChanged={() => load('silent')}
+        />
+      )}
 
       {/* ---------- แผนที่ติดตาม ---------- */}
       {!job?.online && isTrackableBooking(booking.status) && markers.length > 0 && (
@@ -341,6 +362,7 @@ export default function ServiceBookingDetailScreen() {
       <SectionHeader title={word ?? 'ผู้ให้บริการ'} />
       <Card3D padding={spacing.lg} style={styles.block}>
         {p && providerName ? (
+          <>
           <View style={styles.row}>
             {providerPhoto ? (
               <Image source={{ uri: providerPhoto }} style={styles.avatar} contentFit="cover" />
@@ -362,6 +384,9 @@ export default function ServiceBookingDetailScreen() {
               <Button3D title="โทร" icon="phone" size="sm" variant="secondary" onPress={() => callPhone(tracking?.provider?.phone || p.phone)} />
             )}
           </View>
+          {!!scope?.years && <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>{`ประสบการณ์ ${scope.years} ปี`}</Text>}
+          {!!scope && <ScopeLines scope={scope} />}
+          </>
         ) : (
           <View style={styles.row}>
             <Icon name="magnifying-glass" size={22} color={colors.textMuted} />
@@ -395,7 +420,7 @@ export default function ServiceBookingDetailScreen() {
           icon="credit-card"
           label={job ? 'จ่ายค่าธรรมเนียมด้วย' : 'ชำระเงิน'}
           value={`${booking.payment_method === 'tpix' ? (IS_PLAY_BUILD ? 'ชำระทางเว็บไซต์' : 'เหรียญ TPIX') : booking.payment_method === 'promptpay' ? 'พร้อมเพย์' : booking.payment_method === 'wallet' ? 'กระเป๋าเงิน' : booking.payment_method || '-'}${
-            booking.payment_status === 'paid' ? ' · ชำระแล้ว' : booking.payment_status === 'refunded' ? ' · คืนเงินแล้ว' : booking.status === 'pending' ? ' · ยังไม่ชำระ' : ''
+            job?.fee_state === 'held' ? ' · ล็อกไว้ ยังไม่ตัด' : booking.payment_status === 'paid' ? ' · ชำระแล้ว' : booking.payment_status === 'refunded' ? ' · คืนเงินแล้ว' : booking.status === 'pending' ? ' · ยังไม่ชำระ' : ''
           }`}
           last
         />
@@ -407,8 +432,8 @@ export default function ServiceBookingDetailScreen() {
             <Line label="ค่าธรรมเนียมต่อบิล" amount={job.fee} strong />
             {job.agreed_price != null && <Line label="ค่างานที่ตกลงกัน" amount={job.agreed_price} />}
             <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>
-              ค่างานจ่ายกับ{job.provider_word}โดยตรง ไม่รวมในยอดนี้
-              {isActiveBooking(booking.status) ? (job.cancel_keeps_fee ? ' ถ้าคุณยกเลิกตอนนี้ ไม่คืนค่าธรรมเนียม' : ' ไม่มีคนรับงานหรือยกเลิกก่อนมีคนรับ คืนเต็มจำนวน') : ''}
+              {job.payment && job.payment.state !== 'none' && job.payment.state !== 'refunded' ? 'ค่างานจ่ายผ่านแพลตฟอร์ม แยกจากค่าธรรมเนียม' : `ค่างานจ่ายกับ${job.provider_word}โดยตรง หรือผ่านแพลตฟอร์มก็ได้ ไม่รวมในยอดนี้`}
+              {isActiveBooking(booking.status) ? (job.cancel_keeps_fee ? ' ถ้าคุณยกเลิกตอนนี้ ไม่คืนค่าธรรมเนียม' : ' ค่าธรรมเนียมล็อกไว้ก่อน ตัดเมื่อมีคนรับงาน ไม่มีคนรับหรือยกเลิกก่อนมีคนรับ คืนเต็มจำนวน') : ''}
             </Text>
           </>
         ) : (

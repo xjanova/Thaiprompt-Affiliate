@@ -11,12 +11,12 @@
         'transfer_out' => 'send',
         'commission' => 'award',
         'refund' => 'history',
-        'fee' => 'card',
+        'fee' => $tx->holdState() === 'held' ? 'lock' : 'card',
         'bonus', 'cashback' => 'gift',
         default => 'swap',
     };
     $txTone = match ($tx->status) {
-        'completed' => 'nvm-chip--ok',
+        'completed' => $tx->holdState() === 'held' ? 'nvm-chip--warn' : ($tx->holdState() === 'released' ? '' : 'nvm-chip--ok'),
         'processing' => 'nvm-chip--warn',
         'pending' => 'nvm-chip--info',
         'failed' => 'nvm-chip--bad',

@@ -8,6 +8,7 @@ use App\Models\ServiceBooking;
 use App\Models\ServiceProvider;
 use App\Services\ServiceTrades\BookingIntakePresenter;
 use App\Services\ServiceTrades\ProviderIncome;
+use App\Services\ServiceTrades\WorkHours;
 use App\Support\ProviderPanel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,8 @@ class DashboardController extends Controller
 
     public function __construct(
         private readonly ProviderIncome $income,
-        private readonly BookingIntakePresenter $intakePresenter
+        private readonly BookingIntakePresenter $intakePresenter,
+        private readonly WorkHours $hours
     ) {}
 
     /**
@@ -49,7 +51,7 @@ class DashboardController extends Controller
             'rating' => round((float) $counts->rating, 1),
             'recentBookings' => ServiceBooking::where('provider_id', $provider->id)
                 ->whereIn('status', ['completed', 'cancelled'])
-                ->with(['service', 'category'])
+                ->with(['service', 'category', 'jobPayment'])
                 ->latest('updated_at')->limit(5)->get(),
             'pageTitle' => 'แดชบอร์ดงานช่างและบริการ',
         ]);
@@ -71,7 +73,7 @@ class DashboardController extends Controller
         $jobIds = $data['newBookings']->pluck('id')->map(fn ($id) => (int) $id)->all();
         // ลงชื่อจากข้อมูล ไม่ใช่จาก HTML — ลิงก์รูปในการ์ดมีลายเซ็นตามเวลา ทำให้ HTML ต่างกันทุกครั้ง
         $signature = md5(json_encode([
-            $provider->status, $stage,
+            $provider->status, $stage, $data['workHours']['on_shift'], $data['workHours']['next_shift_at'],
             $data['newBookings']->map(fn (ServiceBooking $b) => [$b->id, $b->status, (string) $b->updated_at])->all(),
             $data['activeBookings']->map(fn (ServiceBooking $b) => [$b->id, $b->status, (string) $b->updated_at])->all(),
         ]));
@@ -104,11 +106,12 @@ class DashboardController extends Controller
 
         return [
             'provider' => $provider,
+            'workHours' => $this->hours->present($provider),
             'newBookings' => $newBookings,
             'jobs' => $newBookings->mapWithKeys(fn (ServiceBooking $b) => [$b->id => $this->intakePresenter->present($b, BookingIntakePresenter::PROVIDER)]),
             'activeBookings' => ServiceBooking::where('provider_id', $provider->id)
                 ->whereIn('status', ServiceBooking::COMPLETABLE_STATUSES)
-                ->with(['service.category', 'category'])
+                ->with(['service.category', 'category', 'jobPayment'])
                 // งานที่ลงมือแล้วขึ้นก่อน แล้วเรียงตามเวลานัด
                 ->orderByRaw("CASE status WHEN 'in_progress' THEN 0 WHEN 'provider_on_way' THEN 1 ELSE 2 END")
                 ->orderBy('scheduled_at')->limit(10)->get(),

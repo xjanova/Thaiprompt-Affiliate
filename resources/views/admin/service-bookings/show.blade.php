@@ -53,6 +53,11 @@
                     @foreach($job['answers'] as $a)<div><dt>{{ $a['label'] }}</dt><dd>{{ $a['text'] }}</dd></div>@endforeach
                     @if($job['destination'])<div><dt>{{ $job['destination']['label'] }}</dt><dd>{{ $job['destination']['address'] }}</dd></div>@endif
                     <div><dt>ค่างานที่ตกลงกัน</dt><dd>{{ $job['agreed_price'] !== null ? '฿'.number_format($job['agreed_price'], 2) : 'ยังไม่ได้สรุปในระบบ' }}</dd></div>
+                    @if($job['payment'] && $job['payment']['state'] !== 'none')
+                        <div><dt>จ่ายค่างานผ่านแพลตฟอร์ม</dt><dd>{{ ['held' => 'พักเงินไว้', 'disputed' => 'พักไว้ รอทีมงานตัดสิน', 'released' => 'จ่ายคนรับงานแล้ว', 'refunded' => 'คืนลูกค้าแล้ว'][$job['payment']['state']] ?? $job['payment']['state'] }}
+                            @if($job['payment']['state'] !== 'refunded') · คนรับงาน ฿{{ number_format($job['payment']['provider_amount'], 2) }} · GP ฿{{ number_format($job['payment']['gp_amount'], 2) }}@endif
+                            @if($job['payment']['refunded_amount'] > 0) · คืน ฿{{ number_format($job['payment']['refunded_amount'], 2) }}@endif</dd></div>
+                    @endif
                 </dl>
                 @include('admin.order-chat._order-link', ['chatType' => 'service', 'chatOrderId' => $booking->id])
             </x-royal.card>
@@ -123,7 +128,7 @@
                     <select id="assign-provider" name="provider_id" class="tr-select" required>
                         <option value="">-- เลือกผู้ให้บริการ --</option>
                         @foreach($availableProviders as $p)
-                            <option value="{{ $p->id }}">{{ $p->name ?? $p->display_name }} (คะแนน {{ number_format($p->rating ?? 0, 1) }})</option>
+                            <option value="{{ $p->id }}">{{ $p->name ?? $p->display_name }} (คะแนน {{ number_format($p->rating ?? 0, 1) }}){{ in_array($p->id, $offHoursIds, true) ? ' · นอกเวลาทำงาน' : '' }}</option>
                         @endforeach
                     </select>
                     @if($availableProviders->isEmpty())<p class="tr-help">ตอนนี้ไม่มีผู้ให้บริการที่ว่าง</p>@endif

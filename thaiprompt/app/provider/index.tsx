@@ -10,7 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
@@ -263,15 +263,15 @@ export default function ProviderHomeScreen() {
           <LinearGradient colors={gradients.hero} style={styles.hero}>
             <Text style={[typography.serifLg, { color: colors.onHeader }]}>สมัครเป็นช่างกับไทยพร้อม</Text>
             <Text style={[typography.body, { color: colors.onHeaderMuted }]}>
-              มีงานจากลูกค้าในพื้นที่ส่งตรงถึงมือถือ เห็นรายได้ก่อนกดรับทุกงาน
+              มีงานจากลูกค้าในพื้นที่ส่งตรงถึงมือถือ คุยราคาและตกลงกันเองในแอป
             </Text>
           </LinearGradient>
           <View style={styles.benefits}>
             {[
-              { icon: 'coins', text: 'เห็นรายได้ชัดก่อนรับงาน งานเสร็จเงินเข้ากระเป๋า' },
+              { icon: 'coins', text: 'ตกลงค่างานกับลูกค้าเอง เก็บตรงได้เต็มจำนวน' },
               { icon: 'clock', text: 'กำหนดเวลาทำงานและพื้นที่รับงานได้เอง' },
               { icon: 'bell-ringing', text: 'แจ้งเตือนทันทีเมื่อมีลูกค้าจองบริการ' },
-              { icon: 'shield-check', text: 'ลูกค้าจ่ายผ่านแอป ไม่ต้องเก็บเงินเอง' },
+              { icon: 'shield-check', text: 'หรือให้ลูกค้าจ่ายผ่านแพลตฟอร์ม ระบบพักเงินไว้ให้ หัก GP 10%' },
             ].map((b) => (
               <View key={b.text} style={styles.benefitRow}>
                 <View style={[styles.benefitIcon, { backgroundColor: colors.goldSoft }]}>
@@ -380,6 +380,20 @@ export default function ProviderHomeScreen() {
           />
         </LinearGradient>
       </Card3D>
+
+      {online && p.work_hours && !p.work_hours.on_shift && (
+        <NoticeBar
+          tone="info"
+          icon="clock"
+          text={`อยู่นอกเวลาทำงานของคุณ${p.work_hours.next_shift_text ? ` เริ่มอีกครั้ง${p.work_hours.next_shift_text}` : ''} ระหว่างนี้ยังได้งานนัดที่ตรงเวลา${p.work_hours.urgent_anytime ? ' และงานด่วนที่ต้องกดรับเอง' : ''}`}
+          style={styles.block}
+        />
+      )}
+      {p.work_hours && !p.work_hours.confirmed && (
+        <Pressable onPress={() => router.push('/provider/profile' as never)} accessibilityRole="button" style={styles.block}>
+          <NoticeBar tone="gold" icon="clock" text="ยังไม่ได้ตั้งเวลาทำงาน ตอนนี้ได้งานทุกเวลา แตะเพื่อเลือกวันและเวลาที่สะดวก" />
+        </Pressable>
+      )}
 
       <View style={styles.grid}>
         <StatTile label="รายได้วันนี้" icon="money" tone="gold" value={<PriceText amount={me.stats.today_earnings} size="lg" tone="gold" />} onPress={() => router.push('/provider/earnings' as never)} style={styles.gridItem} />

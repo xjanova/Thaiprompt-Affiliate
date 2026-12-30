@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\BrandErrand;
+use App\Models\EscrowPayment;
 use App\Models\FreshMarketGpSplitPayout;
 use App\Models\FreshMarketOrder;
 use App\Models\GpSplitPayout;
@@ -13,9 +14,11 @@ use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
 use App\Models\RiderFeeSplitPayout;
 use App\Models\RiderJob;
+use App\Models\ServiceBooking;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\Escrow\EscrowService;
 use App\Services\Refunds\FreshMarketRefundService;
 use App\Services\Refunds\ShopRefundService;
 use App\Support\TransactionGuard;
@@ -1005,7 +1008,9 @@ class GpSplitService
      * ผัง 20 ชั้นนับจากสายของผู้ซื้อ (ผู้รับต้องเป็นนักธุรกิจ) · คีย์แมน = ผู้ดูแลเขตของร้าน/สาขาที่ไรเดอร์ไปรับของ
      * ค่าส่งของงานที่ส่งสำเร็จคืนผู้ซื้อไม่ได้ (RefundService::settleRiderJobsBeforeRefund) จึงแบ่งได้ทันทีและไม่ต้องดึงคืน
      *
-     * @param  string  $kind  RiderFeeSplitPayout::SOURCE_TRIP (id = rider_jobs) | SOURCE_ERRAND (id = brand_errands)
+     * GP ค่างานที่จ่ายผ่านระบบ (SOURCE_SERVICE · เจ้าของสั่ง 2026-12-29): นำมาแบ่งทั้งก้อนเหมือน GP ร้านค้า
+     *
+     * @param  string  $kind  RiderFeeSplitPayout::SOURCE_TRIP (id = rider_jobs) | SOURCE_ERRAND (id = brand_errands) | SOURCE_SERVICE (id = escrow_payments)
      * @return array{source_type: string, source_id: int, status: string, reason?: string, gp?: float, shares?: array<int, array<string, mixed>>}
      */
     public function splitRiderFee(string $kind, int $sourceId): array
@@ -1018,21 +1023,22 @@ class GpSplitService
         }
 
         $since = self::riderFeeSince();
-        if ($since === null) {
+        $fromStart = $kind === RiderFeeSplitPayout::SOURCE_SERVICE; // เริ่มแบ่งตั้งแต่งานแรก ไม่ต้องรอวันเริ่มของค่าเที่ยว
+        if ($since === null && ! $fromStart) {
             return $result + ['reason' => 'not_started'];
         }
 
-        return DB::transaction(function () use ($kind, $sourceId, $config, $since, $result) {
+        return DB::transaction(function () use ($kind, $sourceId, $config, $since, $fromStart, $result) {
             $fee = self::riderFeeIncome($kind)->where('source_id', $sourceId)->orderBy('id')->first();
             if (! $fee) {
                 return $result + ['reason' => 'no_fee'];
             }
-            if ($fee->created_at === null || $fee->created_at->lt($since)) {
+            if (! $fromStart && ($fee->created_at === null || $fee->created_at->lt($since))) {
                 return $result + ['reason' => 'before_start'];
             }
 
             $feeCents = (int) round((float) $fee->amount * 100);
-            $pool = intdiv($feeCents * self::RIDER_FEE_POOL_PERCENT, 100) / 100; // เศษสตางค์อยู่กับแพลตฟอร์ม
+            $pool = intdiv($feeCents * ($fromStart ? 100 : self::RIDER_FEE_POOL_PERCENT), 100) / 100; // เศษสตางค์อยู่กับแพลตฟอร์ม
             if ($pool <= 0) {
                 return $result + ['reason' => 'no_fee'];
             }
@@ -1063,7 +1069,11 @@ class GpSplitService
                 $pool,
                 $plan,
                 fn (array $attrs) => RiderFeeSplitPayout::create($key + ['order_number' => mb_substr($context['number'], 0, 64)] + $attrs),
-                $kind === RiderFeeSplitPayout::SOURCE_ERRAND ? 'ค่าหิ้ว' : 'ค่าเที่ยวไรเดอร์'
+                match ($kind) {
+                    RiderFeeSplitPayout::SOURCE_ERRAND => 'ค่าหิ้ว',
+                    RiderFeeSplitPayout::SOURCE_SERVICE => ' GP',
+                    default => 'ค่าเที่ยวไรเดอร์',
+                }
             );
 
             Log::info('GpSplit: rider fee split', $key + ['pool' => $pool]);
@@ -1095,15 +1105,20 @@ class GpSplitService
      */
     public function processPendingRiderFees(int $limit = 100, int $days = 60): int
     {
-        $since = self::riderFeeSince();
-        if ($since === null || ! $this->config()['enabled']) {
+        if (! $this->config()['enabled']) {
             return 0;
         }
 
+        $since = self::riderFeeSince();
+        $kinds = [RiderFeeSplitPayout::SOURCE_SERVICE => now()->subDays($days)];
+        if ($since !== null) {
+            $kinds += array_fill_keys([RiderFeeSplitPayout::SOURCE_TRIP, RiderFeeSplitPayout::SOURCE_ERRAND], $since->max(now()->subDays($days)));
+        }
+
         $done = 0;
-        foreach ([RiderFeeSplitPayout::SOURCE_TRIP, RiderFeeSplitPayout::SOURCE_ERRAND] as $kind) {
+        foreach ($kinds as $kind => $from) {
             $ids = self::riderFeeIncome($kind)
-                ->where('created_at', '>=', $since->max(now()->subDays($days)))
+                ->where('created_at', '>=', $from)
                 ->where('amount', '>=', 0.02) // น้อยกว่านี้ครึ่งหนึ่งไม่ถึง 1 สตางค์
                 ->whereNotExists(function ($q) use ($kind) {
                     $q->select(DB::raw(1))->from('rider_fee_splits')
@@ -1138,6 +1153,7 @@ class GpSplitService
         [$sourceType, $subType] = match ($kind) {
             RiderFeeSplitPayout::SOURCE_TRIP => [RiderEarningService::REF_EARNING, RiderEarningService::PLATFORM_SUB_TYPE],
             RiderFeeSplitPayout::SOURCE_ERRAND => [BrandErrand::JOB_TYPE, BrandErrandService::PLATFORM_SUB_TYPE],
+            RiderFeeSplitPayout::SOURCE_SERVICE => [EscrowService::PLATFORM_SOURCE, EscrowService::KINDS[EscrowService::SERVICE_JOB]['gp_sub_type']],
         };
 
         return PlatformTransaction::query()
@@ -1163,6 +1179,17 @@ class GpSplitService
                 'number' => (string) $errand->order_number,
                 'label' => 'รายการฝากซื้อ',
                 'zone' => $this->zones()->forErrand($errand, $config['keymen_user_ids']),
+            ];
+        }
+
+        if ($kind === RiderFeeSplitPayout::SOURCE_SERVICE) {
+            $escrow = EscrowPayment::findOrFail($sourceId);
+
+            return [
+                'buyer_id' => (int) $escrow->payer_user_id,
+                'number' => (string) $escrow->number,
+                'label' => 'งานบริการ',
+                'zone' => $this->zones()->forServiceBooking(ServiceBooking::find($escrow->reference_id), $config['keymen_user_ids']),
             ];
         }
 

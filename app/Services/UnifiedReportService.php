@@ -8,15 +8,17 @@ use App\Models\HotelBooking;
 use App\Models\MlmCommission;
 use App\Models\MlmMember;
 use App\Models\Order;
+use App\Models\PaymentTransaction;
 use App\Models\PosTransaction;
 use App\Models\Product;
 use App\Models\Rank;
-use App\Models\ServiceBooking;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Models\WithdrawalRequest;
+use App\Services\Analytics\SalesBySource;
+use App\Support\Analytics\Period;
 use App\Support\BoardVisibility;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -43,15 +45,13 @@ class UnifiedReportService
     /**
      * ดึงข้อมูลสรุปภาพรวมทั้งหมด (Executive Summary)
      *
-     * @param  string  $period  ช่วงเวลา (today, week, month, year, custom)
-     * @param  string|null  $startDate  วันที่เริ่มต้น
-     * @param  string|null  $endDate  วันที่สิ้นสุด
+     * @param  Period|string  $period  ช่วงเวลา (วัตถุ Period หรือคีย์ เช่น 30d, this_month)
      */
-    public function getExecutiveSummary(string $period = 'month', ?string $startDate = null, ?string $endDate = null): array
+    public function getExecutiveSummary(Period|string $period = Period::DEFAULT): array
     {
-        $dates = $this->getDateRange($period, $startDate, $endDate);
+        $dates = $this->getDateRange($period);
 
-        return Cache::remember("unified_report.executive_summary.{$period}.{$startDate}.{$endDate}", $this->cacheMinutes * 60, function () use ($dates) {
+        return Cache::remember('unified_report.executive_summary.v2.'.$dates['period']->cacheKey(), $this->cacheMinutes * 60, function () use ($dates) {
             return [
                 'period' => [
                     'start' => $dates['start']->toDateString(),
@@ -74,35 +74,53 @@ class UnifiedReportService
     /**
      * ดึงข้อมูลแนวโน้ม (Trends) สำหรับกราฟ
      *
-     * @param  string  $period  ช่วงเวลา
-     * @param  string  $groupBy  กลุ่มตาม (day, week, month)
+     * จุดบนกราฟเป็นรายชั่วโมง วัน หรือเดือนตามความยาวของช่วง (Period::$unit) และครบทุกจุดแม้ไม่มียอด
      */
-    public function getTrends(string $period = 'month', string $groupBy = 'day'): array
+    public function getTrends(Period|string $period = Period::DEFAULT): array
     {
         $dates = $this->getDateRange($period);
 
-        return Cache::remember("unified_report.trends.{$period}.{$groupBy}", $this->cacheMinutes * 60, function () use ($dates, $groupBy) {
-            $format = match ($groupBy) {
-                'week' => '%Y-%u',
-                'month' => '%Y-%m',
-                default => '%Y-%m-%d',
-            };
+        return Cache::remember('unified_report.trends.v2.'.$dates['period']->cacheKey(), $this->cacheMinutes * 60, function () use ($dates) {
+            $sales = app(SalesBySource::class)->totals($dates['period'])['buckets'];
 
             return [
-                'users' => $this->getUserTrends($dates, $format),
-                'revenue' => $this->getRevenueTrends($dates, $format),
-                'orders' => $this->getOrderTrends($dates, $format),
-                'commissions' => $this->getCommissionTrends($dates, $format),
+                'users' => $this->series($dates['period'], User::query()->toBase(), 'COUNT(*)', 'count'),
+                'revenue' => $this->points($dates['period'], array_map(fn ($b) => $b['net'], $sales), 'total'),
+                'orders' => $this->points($dates['period'], array_map(fn ($b) => $b['orders'], $sales), 'count'),
+                'commissions' => $this->series($dates['period'], $this->liveCommissions($dates)->toBase(), 'SUM(commission_amount)', 'total'),
             ];
         });
+    }
+
+    /** ผลรวมต่อจุดบนกราฟจากคิวรีเดียว */
+    private function series(Period $period, \Illuminate\Database\Query\Builder $query, string $aggregate, string $as): array
+    {
+        $values = $query->whereBetween('created_at', [$period->from, $period->to])
+            ->selectRaw($period->bucketSql('created_at').' as bucket, '.$aggregate.' as value')
+            ->groupBy('bucket')
+            ->pluck('value', 'bucket')
+            ->all();
+
+        return $this->points($period, $values, $as);
+    }
+
+    /** @return array<int, array{date: string, label: string}> จุดครบทุกวัน (ไม่มียอด = 0) */
+    private function points(Period $period, array $values, string $as): array
+    {
+        $out = [];
+        foreach ($period->buckets() as $key => $label) {
+            $out[] = ['date' => $label, 'key' => $key, $as => $values[$key] ?? 0];
+        }
+
+        return $out;
     }
 
     /**
      * ดึงข้อมูลรายงาน MLM/Affiliate
      *
-     * @param  string  $period  ช่วงเวลา
+     * @param  Period|string  $period  ช่วงเวลา
      */
-    public function getMlmReport(string $period = 'month'): array
+    public function getMlmReport(Period|string $period = Period::DEFAULT): array
     {
         $dates = $this->getDateRange($period);
 
@@ -120,18 +138,20 @@ class UnifiedReportService
     /**
      * ดึงข้อมูลรายงาน E-commerce
      *
-     * @param  string  $period  ช่วงเวลา
+     * @param  Period|string  $period  ช่วงเวลา
      */
-    public function getEcommerceReport(string $period = 'month'): array
+    public function getEcommerceReport(Period|string $period = Period::DEFAULT): array
     {
         $dates = $this->getDateRange($period);
 
+        $summary = $this->getEcommerceStats($dates);
+
         return [
-            'summary' => $this->getEcommerceStats($dates),
+            'summary' => $summary,
             'top_products' => $this->getTopProducts($dates, 10),
             'sales_by_category' => $this->getSalesByCategory($dates),
             'order_status_distribution' => $this->getOrderStatusDistribution($dates),
-            'average_order_value' => $this->getAverageOrderValue($dates),
+            'average_order_value' => $summary['average_order_value'],
             'customer_stats' => $this->getCustomerStats($dates),
         ];
     }
@@ -139,9 +159,9 @@ class UnifiedReportService
     /**
      * ดึงข้อมูลรายงานการเงิน (Wallet/Finance)
      *
-     * @param  string  $period  ช่วงเวลา
+     * @param  Period|string  $period  ช่วงเวลา
      */
-    public function getFinanceReport(string $period = 'month'): array
+    public function getFinanceReport(Period|string $period = Period::DEFAULT): array
     {
         $dates = $this->getDateRange($period);
 
@@ -158,9 +178,9 @@ class UnifiedReportService
     /**
      * ดึงข้อมูลรายงาน AI Bot
      *
-     * @param  string  $period  ช่วงเวลา
+     * @param  Period|string  $period  ช่วงเวลา
      */
-    public function getAiBotReport(string $period = 'month'): array
+    public function getAiBotReport(Period|string $period = Period::DEFAULT): array
     {
         $dates = $this->getDateRange($period);
 
@@ -175,9 +195,9 @@ class UnifiedReportService
     /**
      * ดึงข้อมูลรายงานโรงแรม
      *
-     * @param  string  $period  ช่วงเวลา
+     * @param  Period|string  $period  ช่วงเวลา
      */
-    public function getHotelReport(string $period = 'month'): array
+    public function getHotelReport(Period|string $period = Period::DEFAULT): array
     {
         $dates = $this->getDateRange($period);
 
@@ -192,9 +212,9 @@ class UnifiedReportService
     /**
      * ดึงข้อมูลรายงาน POS
      *
-     * @param  string  $period  ช่วงเวลา
+     * @param  Period|string  $period  ช่วงเวลา
      */
-    public function getPosReport(string $period = 'month'): array
+    public function getPosReport(Period|string $period = Period::DEFAULT): array
     {
         $dates = $this->getDateRange($period);
 
@@ -209,9 +229,9 @@ class UnifiedReportService
     /**
      * ดึงข้อมูลรายงาน Crypto/TPIX
      *
-     * @param  string  $period  ช่วงเวลา
+     * @param  Period|string  $period  ช่วงเวลา
      */
-    public function getCryptoReport(string $period = 'month'): array
+    public function getCryptoReport(Period|string $period = Period::DEFAULT): array
     {
         $dates = $this->getDateRange($period);
 
@@ -225,9 +245,9 @@ class UnifiedReportService
     /**
      * ดึงข้อมูลรายงาน HRM/บุคลากร
      *
-     * @param  string  $period  ช่วงเวลา
+     * @param  Period|string  $period  ช่วงเวลา
      */
-    public function getHrmReport(string $period = 'month'): array
+    public function getHrmReport(Period|string $period = Period::DEFAULT): array
     {
         $dates = $this->getDateRange($period);
 
@@ -242,9 +262,9 @@ class UnifiedReportService
     /**
      * ดึงข้อมูลรายงานการเรียนรู้
      *
-     * @param  string  $period  ช่วงเวลา
+     * @param  Period|string  $period  ช่วงเวลา
      */
-    public function getLearningReport(string $period = 'month'): array
+    public function getLearningReport(Period|string $period = Period::DEFAULT): array
     {
         $dates = $this->getDateRange($period);
 
@@ -350,29 +370,15 @@ class UnifiedReportService
     // =================================================================
 
     /**
-     * คำนวณช่วงวันที่ตาม period
+     * ช่วงวันที่ของรายงาน (นิยามเดียวกับทุกหน้าวิเคราะห์ ดู App\Support\Analytics\Period)
+     *
+     * @return array{start: \Carbon\CarbonImmutable, end: \Carbon\CarbonImmutable, period: Period}
      */
-    protected function getDateRange(string $period, ?string $startDate = null, ?string $endDate = null): array
+    protected function getDateRange(Period|string $period): array
     {
-        if ($period === 'custom' && $startDate && $endDate) {
-            return [
-                'start' => Carbon::parse($startDate)->startOfDay(),
-                'end' => Carbon::parse($endDate)->endOfDay(),
-            ];
-        }
+        $period = $period instanceof Period ? $period : Period::preset($period);
 
-        $end = now()->endOfDay();
-        $start = match ($period) {
-            'today' => now()->startOfDay(),
-            'yesterday' => now()->subDay()->startOfDay(),
-            'week' => now()->subWeek()->startOfDay(),
-            'month' => now()->subMonth()->startOfDay(),
-            'quarter' => now()->subQuarter()->startOfDay(),
-            'year' => now()->subYear()->startOfDay(),
-            default => now()->subMonth()->startOfDay(),
-        };
-
-        return ['start' => $start, 'end' => $end];
+        return ['start' => $period->from, 'end' => $period->to, 'period' => $period];
     }
 
     /**
@@ -406,51 +412,22 @@ class UnifiedReportService
     }
 
     /**
-     * สถิติรายได้
+     * ยอดขายรวมทุกแหล่ง (เงินที่ลูกค้าจ่ายจริงหักที่คืน) — ไม่ใช่รายได้ของแพลตฟอร์ม ส่วนนั้นอยู่ที่ PlatformIncome
      */
     protected function getRevenueStats(array $dates): array
     {
-        // รายได้จาก E-commerce
-        $ecommerceRevenue = 0;
-        if (class_exists(\App\Models\Order::class)) {
-            $ecommerceRevenue = Order::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('status', 'completed')
-                ->sum('total_amount') ?? 0;
-        }
-
-        // รายได้จาก Hotel
-        $hotelRevenue = 0;
-        if (class_exists(\App\Models\HotelBooking::class)) {
-            $hotelRevenue = HotelBooking::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('status', 'completed')
-                ->sum('total_amount') ?? 0;
-        }
-
-        // รายได้จาก POS
-        $posRevenue = 0;
-        if (class_exists(\App\Models\PosTransaction::class)) {
-            $posRevenue = PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('status', 'completed')
-                ->sum('total_amount') ?? 0;
-        }
-
-        // รายได้จาก Service
-        $serviceRevenue = 0;
-        if (class_exists(\App\Models\ServiceBooking::class)) {
-            $serviceRevenue = ServiceBooking::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('status', 'completed')
-                ->sum('total_amount') ?? 0;
-        }
-
-        $total = $ecommerceRevenue + $hotelRevenue + $posRevenue + $serviceRevenue;
+        $sales = app(SalesBySource::class)->totals($dates['period']);
 
         return [
-            'total' => $total,
-            'ecommerce' => $ecommerceRevenue,
-            'hotel' => $hotelRevenue,
-            'pos' => $posRevenue,
-            'service' => $serviceRevenue,
-            'formatted_total' => number_format($total, 2),
+            'total' => $sales['net'],
+            'ecommerce' => $sales['sources']['shop']['net'],
+            'hotel' => $sales['sources']['hotel']['net'],
+            'pos' => $sales['sources']['pos']['net'],
+            'service' => $sales['sources']['service']['net'],
+            'sources' => array_map(fn ($s) => $s['net'], $sales['sources']),
+            'refunded' => $sales['refunded'],
+            'orders' => $sales['orders'],
+            'formatted_total' => number_format($sales['net'], 2),
         ];
     }
 
@@ -487,70 +464,41 @@ class UnifiedReportService
     }
 
     /**
-     * สถิติ E-commerce
+     * สถิติร้านค้าออนไลน์ · ยอดขายและค่าเฉลี่ยคิดจากออเดอร์ที่จ่ายแล้ว หักเงินคืน ลงวันที่จ่าย
      */
     protected function getEcommerceStats(array $dates): array
     {
-        $totalOrders = 0;
-        $totalRevenue = 0;
-        $completedOrders = 0;
-        $averageOrderValue = 0;
-        $totalProducts = 0;
-
-        if (class_exists(\App\Models\Order::class)) {
-            $totalOrders = Order::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
-            $completedOrders = Order::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('status', 'completed')
-                ->count();
-            $totalRevenue = Order::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('status', 'completed')
-                ->sum('total_amount') ?? 0;
-            $averageOrderValue = $completedOrders > 0 ? $totalRevenue / $completedOrders : 0;
-        }
-
-        if (class_exists(\App\Models\Product::class)) {
-            $totalProducts = Product::where('is_active', true)->count();
-        }
+        $created = Order::whereBetween('created_at', [$dates['start'], $dates['end']]);
+        $sales = app(SalesBySource::class)->totals($dates['period'])['sources']['shop'];
 
         return [
-            'total_orders' => $totalOrders,
-            'completed_orders' => $completedOrders,
-            'total_revenue' => $totalRevenue,
-            'average_order_value' => round($averageOrderValue, 2),
-            'total_products' => $totalProducts,
+            'total_orders' => (clone $created)->count(),
+            'paid_orders' => $sales['orders'],
+            'completed_orders' => (clone $created)->where('status', 'completed')->count(),
+            'total_revenue' => $sales['net'],
+            'refunded' => $sales['refunded'],
+            'average_order_value' => $sales['orders'] > 0 ? round($sales['net'] / $sales['orders'], 2) : 0,
+            'total_products' => Product::where('is_active', true)->count(),
         ];
     }
 
     /**
-     * สถิติ Wallet
+     * สถิติกระเป๋าเงิน · ฝาก = เงินจริงที่เติมเข้ามา, ถอน = คำขอถอนที่โอนให้แล้ว
+     *
+     * ห้ามรวมจาก wallet_transactions.type เพราะ deposit มีทั้งเงินเข้าร้าน แคชแบ็ก และค่ารอบไรเดอร์
+     * ส่วน withdrawal มีทุกครั้งที่จ่ายค่าของด้วยกระเป๋า
      */
     protected function getWalletStats(array $dates): array
     {
-        $totalBalance = 0;
-        $totalDeposits = 0;
-        $totalWithdrawals = 0;
-        $totalTransactions = 0;
-
-        if (class_exists(\App\Models\Wallet::class)) {
-            $totalBalance = Wallet::sum('balance') ?? 0;
-        }
-
-        if (class_exists(\App\Models\WalletTransaction::class)) {
-            $totalTransactions = WalletTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
-            $totalDeposits = WalletTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('type', 'deposit')
-                ->sum('amount') ?? 0;
-            $totalWithdrawals = WalletTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('type', 'withdrawal')
-                ->sum('amount') ?? 0;
-        }
+        $deposits = $this->getDepositStats($dates);
+        $withdrawals = $this->getWithdrawalStats($dates);
 
         return [
-            'total_balance' => $totalBalance,
-            'total_deposits' => $totalDeposits,
-            'total_withdrawals' => $totalWithdrawals,
-            'total_transactions' => $totalTransactions,
-            'net_flow' => $totalDeposits - $totalWithdrawals,
+            'total_balance' => (float) Wallet::sum('balance'),
+            'total_deposits' => $deposits['total_amount'],
+            'total_withdrawals' => $withdrawals['total_amount'],
+            'total_transactions' => WalletTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])->count(),
+            'net_flow' => round($deposits['total_amount'] - $withdrawals['total_amount'], 2),
         ];
     }
 
@@ -649,54 +597,6 @@ class UnifiedReportService
     }
 
     /**
-     * ข้อมูลแนวโน้มผู้ใช้
-     */
-    protected function getUserTrends(array $dates, string $format): array
-    {
-        return User::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->selectRaw("DATE_FORMAT(created_at, '{$format}') as date, COUNT(*) as count")
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get()
-            ->toArray();
-    }
-
-    /**
-     * ข้อมูลแนวโน้มรายได้
-     */
-    protected function getRevenueTrends(array $dates, string $format): array
-    {
-        if (! class_exists(\App\Models\Order::class)) {
-            return [];
-        }
-
-        return Order::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->where('status', 'completed')
-            ->selectRaw("DATE_FORMAT(created_at, '{$format}') as date, SUM(total_amount) as total")
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get()
-            ->toArray();
-    }
-
-    /**
-     * ข้อมูลแนวโน้มคำสั่งซื้อ
-     */
-    protected function getOrderTrends(array $dates, string $format): array
-    {
-        if (! class_exists(\App\Models\Order::class)) {
-            return [];
-        }
-
-        return Order::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->selectRaw("DATE_FORMAT(created_at, '{$format}') as date, COUNT(*) as count")
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get()
-            ->toArray();
-    }
-
-    /**
      * คอมที่ยังมีผลในช่วงวันที่ (รอตรวจ/อนุมัติแล้ว/จ่ายแล้ว)
      */
     protected function liveCommissions(array $dates)
@@ -704,19 +604,6 @@ class UnifiedReportService
         return MlmCommission::query()
             ->whereBetween('created_at', [$dates['start'], $dates['end']])
             ->whereIn('status', ['pending', 'approved', 'paid']);
-    }
-
-    /**
-     * ข้อมูลแนวโน้มคอมมิชชั่น
-     */
-    protected function getCommissionTrends(array $dates, string $format): array
-    {
-        return $this->liveCommissions($dates)
-            ->selectRaw("DATE_FORMAT(created_at, '{$format}') as date, SUM(commission_amount) as total")
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get()
-            ->toArray();
     }
 
     /**
@@ -808,10 +695,7 @@ class UnifiedReportService
             return ['growth_rate' => 0, 'previous_period' => 0, 'current_period' => 0];
         }
 
-        $periodLength = $dates['start']->diffInDays($dates['end']);
-        $previousStart = $dates['start']->copy()->subDays($periodLength);
-
-        $previousCount = MlmMember::whereBetween('created_at', [$previousStart, $dates['start']])->count();
+        $previousCount = MlmMember::whereBetween('created_at', [$dates['period']->previousFrom, $dates['period']->previousTo])->count();
         $currentCount = MlmMember::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
 
         $growthRate = $previousCount > 0 ? (($currentCount - $previousCount) / $previousCount) * 100 : 0;
@@ -823,27 +707,32 @@ class UnifiedReportService
         ];
     }
 
-    /**
-     * สินค้าขายดี
-     */
-    protected function getTopProducts(array $dates, int $limit = 10): array
+    /** รายการสินค้าในออเดอร์ที่จ่ายแล้ว ลงวันที่จ่าย (นิยามเดียวกับยอดขาย) */
+    private function soldItems(array $dates)
     {
-        if (! class_exists(\App\Models\Order::class)) {
-            return [];
-        }
-
         return DB::table('order_items')
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->join('products', 'order_items.product_id', '=', 'products.id')
-            ->whereBetween('orders.created_at', [$dates['start'], $dates['end']])
-            ->where('orders.status', 'completed')
+            ->whereNull('orders.deleted_at')
+            ->where('orders.payment_status', 'paid')
+            ->where(fn ($q) => $q->whereBetween('orders.paid_at', [$dates['start'], $dates['end']])
+                ->orWhere(fn ($old) => $old->whereNull('orders.paid_at')->whereBetween('orders.created_at', [$dates['start'], $dates['end']])));
+    }
+
+    /**
+     * สินค้าขายดี (หักชิ้นและเงินที่คืนแล้ว)
+     */
+    protected function getTopProducts(array $dates, int $limit = 10): array
+    {
+        return $this->soldItems($dates)
             ->select(
                 'products.id',
                 'products.name',
-                DB::raw('SUM(order_items.quantity) as total_sold'),
-                DB::raw('SUM(order_items.unit_price * order_items.quantity) as total_revenue')
+                DB::raw('SUM(order_items.quantity - order_items.refunded_quantity) as total_sold'),
+                DB::raw('SUM(order_items.unit_price * order_items.quantity - order_items.refunded_amount) as total_revenue')
             )
             ->groupBy('products.id', 'products.name')
+            ->having('total_sold', '>', 0)
             ->orderByDesc('total_sold')
             ->limit($limit)
             ->get()
@@ -855,15 +744,11 @@ class UnifiedReportService
      */
     protected function getSalesByCategory(array $dates): array
     {
-        return DB::table('order_items')
-            ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->join('products', 'order_items.product_id', '=', 'products.id')
+        return $this->soldItems($dates)
             ->join('product_categories', 'products.category_id', '=', 'product_categories.id')
-            ->whereBetween('orders.created_at', [$dates['start'], $dates['end']])
-            ->where('orders.status', 'completed')
             ->select(
                 'product_categories.name',
-                DB::raw('SUM(order_items.unit_price * order_items.quantity) as total_revenue')
+                DB::raw('SUM(order_items.unit_price * order_items.quantity - order_items.refunded_amount) as total_revenue')
             )
             ->groupBy('product_categories.id', 'product_categories.name')
             ->orderByDesc('total_revenue')
@@ -888,50 +773,21 @@ class UnifiedReportService
     }
 
     /**
-     * มูลค่าคำสั่งซื้อเฉลี่ย
-     */
-    protected function getAverageOrderValue(array $dates): float
-    {
-        if (! class_exists(\App\Models\Order::class)) {
-            return 0;
-        }
-
-        $result = Order::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->where('status', 'completed')
-            ->avg('total_amount');
-
-        return round($result ?? 0, 2);
-    }
-
-    /**
-     * สถิติลูกค้า
+     * สถิติลูกค้าที่จ่ายเงินแล้ว · ลูกค้าใหม่ = ไม่เคยมีออเดอร์ที่จ่ายก่อนช่วงนี้
      */
     protected function getCustomerStats(array $dates): array
     {
-        if (! class_exists(\App\Models\Order::class)) {
-            return [
-                'new_customers' => 0,
-                'returning_customers' => 0,
-                'repeat_rate' => 0,
-            ];
-        }
-
-        $newCustomers = Order::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->whereRaw('user_id NOT IN (SELECT DISTINCT user_id FROM orders WHERE created_at < ?)', [$dates['start']])
-            ->distinct('user_id')
-            ->count('user_id');
-
-        $totalCustomers = Order::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->distinct('user_id')
-            ->count('user_id');
-
-        $returningCustomers = $totalCustomers - $newCustomers;
-        $repeatRate = $totalCustomers > 0 ? ($returningCustomers / $totalCustomers) * 100 : 0;
+        $buyers = app(SalesBySource::class)->rows('shop', $dates['start'], $dates['end'])->addSelect('user_id');
+        $total = DB::query()->fromSub($buyers, 's')->whereColumn('gross', '>', 'refunded')->distinct()->count('user_id');
+        $returning = DB::query()->fromSub($buyers, 's')->whereColumn('gross', '>', 'refunded')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('orders as past')->whereColumn('past.user_id', 's.user_id')
+                ->where('past.payment_status', 'paid')->whereRaw('COALESCE(past.paid_at, past.created_at) < ?', [$dates['start']]))
+            ->distinct()->count('user_id');
 
         return [
-            'new_customers' => $newCustomers,
-            'returning_customers' => $returningCustomers,
-            'repeat_rate' => round($repeatRate, 2),
+            'new_customers' => $total - $returning,
+            'returning_customers' => $returning,
+            'repeat_rate' => $total > 0 ? round($returning / $total * 100, 2) : 0,
         ];
     }
 
@@ -967,29 +823,33 @@ class UnifiedReportService
             ->toArray();
     }
 
+    /** เงินที่เติมเข้ากระเป๋าสำเร็จ */
+    private function topUps(array $dates)
+    {
+        return PaymentTransaction::query()->where('type', 'wallet_topup')->where('status', 'completed')
+            ->whereBetween('paid_at', [$dates['start'], $dates['end']])->toBase();
+    }
+
+    /** คำขอถอนที่โอนให้สมาชิกแล้ว (ที่ถูกปฏิเสธหรือยังรอไม่นับ) */
+    private function paidWithdrawals(array $dates)
+    {
+        return WithdrawalRequest::query()->where('status', 'completed')
+            ->whereBetween('transfer_completed_at', [$dates['start'], $dates['end']])->toBase();
+    }
+
+    private function sumCountAverage($query): array
+    {
+        $stats = $query->selectRaw('COALESCE(SUM(amount), 0) as total, COUNT(*) as count, COALESCE(AVG(amount), 0) as average')->first();
+
+        return ['total_amount' => round((float) $stats->total, 2), 'count' => (int) $stats->count, 'average' => round((float) $stats->average, 2)];
+    }
+
     /**
      * สถิติการถอน
      */
     protected function getWithdrawalStats(array $dates): array
     {
-        if (! class_exists(\App\Models\WalletTransaction::class)) {
-            return [
-                'total_amount' => 0,
-                'count' => 0,
-                'average' => 0,
-            ];
-        }
-
-        $stats = WalletTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->where('type', 'withdrawal')
-            ->selectRaw('SUM(amount) as total, COUNT(*) as count, AVG(amount) as average')
-            ->first();
-
-        return [
-            'total_amount' => $stats->total ?? 0,
-            'count' => $stats->count ?? 0,
-            'average' => round($stats->average ?? 0, 2),
-        ];
+        return $this->sumCountAverage($this->paidWithdrawals($dates));
     }
 
     /**
@@ -997,45 +857,25 @@ class UnifiedReportService
      */
     protected function getDepositStats(array $dates): array
     {
-        if (! class_exists(\App\Models\WalletTransaction::class)) {
-            return [
-                'total_amount' => 0,
-                'count' => 0,
-                'average' => 0,
-            ];
-        }
-
-        $stats = WalletTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->where('type', 'deposit')
-            ->selectRaw('SUM(amount) as total, COUNT(*) as count, AVG(amount) as average')
-            ->first();
-
-        return [
-            'total_amount' => $stats->total ?? 0,
-            'count' => $stats->count ?? 0,
-            'average' => round($stats->average ?? 0, 2),
-        ];
+        return $this->sumCountAverage($this->topUps($dates));
     }
 
     /**
-     * ข้อมูล Flow รายวัน
+     * เงินเข้าออกจริงต่อจุดบนกราฟ
      */
     protected function getDailyFlow(array $dates): array
     {
-        if (! class_exists(\App\Models\WalletTransaction::class)) {
-            return [];
+        $period = $dates['period'];
+        $sum = fn ($query, string $column) => $query->selectRaw($period->bucketSql($column).' as bucket, SUM(amount) as value')->groupBy('bucket')->pluck('value', 'bucket');
+        $in = $sum($this->topUps($dates), 'paid_at');
+        $out = $sum($this->paidWithdrawals($dates), 'transfer_completed_at');
+
+        $rows = [];
+        foreach ($period->buckets() as $key => $label) {
+            $rows[] = ['date' => $label, 'deposits' => (float) ($in[$key] ?? 0), 'withdrawals' => (float) ($out[$key] ?? 0)];
         }
 
-        return WalletTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->selectRaw("
-                DATE(created_at) as date,
-                SUM(CASE WHEN type = 'deposit' THEN amount ELSE 0 END) as deposits,
-                SUM(CASE WHEN type = 'withdrawal' THEN amount ELSE 0 END) as withdrawals
-            ")
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get()
-            ->toArray();
+        return $rows;
     }
 
     /**

@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Services\Escrow\EscrowService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -457,6 +459,13 @@ class ServiceBooking extends Model
         return in_array($this->status, self::ACCEPTED_STATUSES, true);
     }
 
+    /** ค่างานที่จ่ายผ่านแพลตฟอร์ม ก้อนที่ยังพักหรือจ่ายคนรับงานแล้ว (คืนเต็มจำนวนไปแล้ว = null) */
+    public function jobPayment(): HasOne
+    {
+        return $this->hasOne(EscrowPayment::class, 'reference_id')
+            ->where('kind', EscrowService::SERVICE_JOB)->whereNotNull('open_key');
+    }
+
     /** หมวดของงาน (รุ่นใหม่เก็บเอง · รุ่นเดิมตามบริการ) */
     public function jobCategoryId(): ?int
     {
@@ -656,8 +665,10 @@ class ServiceBooking extends Model
 
     /**
      * Provider ปฏิเสธงาน
+     *
+     * @param  bool  $offShift  ไม่ตอบเพราะอยู่นอกเวลาทำงาน → ไม่นับเสียอัตรารับงาน และส่งงานนี้ให้อีกครั้งได้เมื่อเข้างาน
      */
-    public function rejectByProvider(string $reason): void
+    public function rejectByProvider(string $reason, bool $offShift = false): void
     {
         if (! $this->isAwaitingProvider()) {
             throw new \Exception('งานนี้ไม่อยู่ในสถานะที่ปฏิเสธได้แล้ว ('.$this->status_text.')');
@@ -675,14 +686,14 @@ class ServiceBooking extends Model
         ]);
 
         // อัพเดทสถิติ provider
-        if ($this->provider) {
+        if ($this->provider && ! $offShift) {
             $this->provider->incrementRejected();
         }
 
         $this->logAction('provider_rejected', [
             'reason' => $reason,
             'response_minutes' => $responseMinutes,
-        ]);
+        ] + ($offShift ? ['off_shift' => true] : []));
     }
 
     /**

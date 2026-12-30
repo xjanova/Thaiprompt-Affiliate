@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * ส่วนแบ่งจากค่าเที่ยวไรเดอร์และค่าหิ้ว (เจ้าของสั่ง 2026-12-25) — role/status ใช้ค่าเดียวกับ GpSplitPayout
  *
  * @property int $id
- * @property string $source_type trip = ค่าเที่ยว (rider_jobs.id) | errand = ค่าหิ้ว (brand_errands.id)
+ * @property string $source_type trip = ค่าเที่ยว (rider_jobs.id) | errand = ค่าหิ้ว (brand_errands.id) | service = GP ค่างาน (escrow_payments.id)
  * @property int $source_id
  * @property string|null $order_number
  * @property string $role
@@ -24,6 +24,9 @@ class RiderFeeSplitPayout extends Model
     public const SOURCE_TRIP = 'trip';
 
     public const SOURCE_ERRAND = 'errand';
+
+    /** GP ค่างานบริการที่จ่ายผ่านระบบ (escrow_payments.id) — นำมาแบ่งทั้งก้อน ไม่ใช่ครึ่งเดียวแบบค่าเที่ยว · คอลัมน์ยาวได้ 10 ตัว */
+    public const SOURCE_SERVICE = 'service';
 
     protected $table = 'rider_fee_split_payouts';
 

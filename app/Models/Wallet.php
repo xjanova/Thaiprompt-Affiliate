@@ -253,6 +253,14 @@ class Wallet extends Model
     }
 
     /**
+     * ยอดที่ล็อกไว้ เช่น ค่าธรรมเนียมเรียกบริการระหว่างรอคนรับงาน (หักออกจาก balance ตั้งแต่ตอนล็อกแล้ว)
+     */
+    public function heldAmount(): float
+    {
+        return round((float) WalletHold::where('wallet_id', $this->id)->where('status', WalletHold::HELD)->sum('amount'), 2);
+    }
+
+    /**
      * ยอดสะสมหลังได้เงินคืน — เงินคืนลดรายจ่าย (ไม่ต่ำกว่า 0) และไม่นับเป็นรายรับ
      */
     public function totalExpenseAfterRefund(float $amount): float

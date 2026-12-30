@@ -10,19 +10,19 @@
     $s = $report['summary'] ?? [];
     $net = $s['net_flow'] ?? 0;
     $flow = collect($report['daily_flow'] ?? []);
-    $typeLabels = ['deposit' => 'ฝาก', 'withdrawal' => 'ถอน', 'withdraw' => 'ถอน', 'transfer' => 'โอน', 'transfer_in' => 'รับโอน', 'transfer_out' => 'โอนออก', 'commission' => 'คอมมิชชั่น', 'payment' => 'ชำระเงิน', 'purchase' => 'ซื้อสินค้า', 'refund' => 'คืนเงิน', 'bonus' => 'โบนัส'];
+    $typeLabels = ['deposit' => 'เงินเข้า (เติมเงิน ขายของ ค่ารอบ แคชแบ็ก)', 'withdrawal' => 'เงินออก (ถอนและจ่ายค่าของ)', 'withdraw' => 'ถอน', 'transfer' => 'โอน', 'transfer_in' => 'รับโอน', 'transfer_out' => 'โอนออก', 'commission' => 'คอมมิชชั่น', 'payment' => 'ชำระเงิน', 'purchase' => 'ซื้อสินค้า', 'refund' => 'คืนเงิน', 'bonus' => 'โบนัส', 'fee' => 'ค่าธรรมเนียม'];
 @endphp
 
 <div class="space-y-4 md:space-y-5">
     <x-royal.stats :items="[
         ['label' => 'ยอดคงเหลือรวม', 'value' => '฿'.number_format($s['total_balance'] ?? 0, 2), 'icon' => 'fa-wallet'],
-        ['label' => 'ฝากรวม', 'value' => '฿'.number_format($s['total_deposits'] ?? 0, 2), 'icon' => 'fa-arrow-down', 'tone' => 'success'],
-        ['label' => 'ถอนรวม', 'value' => '฿'.number_format($s['total_withdrawals'] ?? 0, 2), 'icon' => 'fa-arrow-up', 'tone' => 'danger'],
-        ['label' => 'Net Flow', 'value' => '฿'.number_format($net, 2), 'icon' => 'fa-scale-balanced', 'tone' => $net >= 0 ? 'success' : 'danger', 'note' => 'ฝากลบถอน'],
+        ['label' => 'สมาชิกเติมเงิน', 'value' => '฿'.number_format($s['total_deposits'] ?? 0, 2), 'icon' => 'fa-arrow-down', 'tone' => 'success'],
+        ['label' => 'โอนถอนให้แล้ว', 'value' => '฿'.number_format($s['total_withdrawals'] ?? 0, 2), 'icon' => 'fa-arrow-up', 'tone' => 'danger'],
+        ['label' => 'เข้าลบออก', 'value' => '฿'.number_format($net, 2), 'icon' => 'fa-scale-balanced', 'tone' => $net >= 0 ? 'success' : 'danger', 'note' => 'เงินเติมลบเงินถอน'],
     ]" />
 
     <div class="tr-report">
-        @include('admin.unified-reports._chart', ['title' => 'ฝาก / ถอน รายวัน', 'icon' => 'fa-chart-column', 'cfg' => [
+        @include('admin.unified-reports._chart', ['title' => 'เงินเติมเข้าและถอนออก', 'icon' => 'fa-chart-column', 'cfg' => [
             'type' => 'bar', 'money' => true,
             'labels' => $flow->pluck('date')->all(),
             'series' => [
@@ -31,7 +31,7 @@
             ],
         ]])
 
-        <x-royal.card title="ประเภทรายการ" icon="fa-list" flush>
+        <x-royal.card title="รายการในกระเป๋าทั้งหมด" icon="fa-list" flush>
             <div class="tr-table-wrap">
                 <table class="tr-table">
                     <thead><tr><th>ประเภท</th><th class="num">รายการ</th><th class="num">ยอดรวม</th></tr></thead>

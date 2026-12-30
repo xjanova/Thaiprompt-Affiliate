@@ -13,6 +13,7 @@ import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Chip, EmptyState, Screen, SectionHeader, resultHaptic } from '@/components/ui';
 import { FormField, firstImage } from '@/components/services/ServiceKit';
 import { GenderPicker, SkillPicker } from '@/components/services/SkillPicker';
+import { WorkHoursEditor } from '@/components/services/WorkHoursEditor';
 import { PhotoBox, pickPhoto } from '@/components/services/ProviderPhoto';
 import { useTheme, spacing, typography } from '@/theme';
 import {
@@ -27,6 +28,7 @@ import {
 } from '@/services/api/providerApi';
 import { groupAreasByProvince, isValidHHmm } from '@/utils/serviceBooking';
 import { skillsBody, type Gender, type SkillMap } from '@/utils/providerSkills';
+import { workHoursBody, workHoursError, type WorkHours } from '@/utils/workHours';
 import { isValidBankAccount, isValidThaiMobile, onlyDigits } from '@/utils/thaiId';
 
 const PHOTO_MAX = 3 * 1024 * 1024;
@@ -53,6 +55,9 @@ export default function ProviderProfileScreen() {
   const [maxKm, setMaxKm] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
+  // null = server รุ่นเก่า ใช้ช่องเวลาเดียวแบบเดิม
+  const [hours, setHours] = useState<WorkHours | null>(null);
+  const hoursTouchedRef = useRef(false);
   const [autoAccept, setAutoAccept] = useState(false);
   const [bankName, setBankName] = useState('');
   const [bankNumber, setBankNumber] = useState('');
@@ -87,6 +92,8 @@ export default function ProviderProfileScreen() {
       setMaxKm(p.max_distance_km != null ? String(p.max_distance_km) : '');
       setStart(toHHmm(p.working_hours_start));
       setEnd(toHHmm(p.working_hours_end));
+      setHours(p.work_hours);
+      hoursTouchedRef.current = false;
       setAutoAccept(p.auto_accept);
       setBankName(p.bank?.name || '');
       setBankAccountName(p.bank?.account_name || '');
@@ -117,8 +124,10 @@ export default function ProviderProfileScreen() {
       const km = Number(maxKm);
       if (!Number.isFinite(km) || km < 1 || km > 100) e.max_distance_km = 'กรอกรัศมี 1-100 กม.';
     }
-    if (start && !isValidHHmm(start)) e.working_hours_start = 'รูปแบบเวลา HH:mm';
-    if (end && !isValidHHmm(end)) e.working_hours_end = 'รูปแบบเวลา HH:mm';
+    const hoursErr = hours && hoursTouchedRef.current ? workHoursError(hours) : null;
+    if (hoursErr) e.work_schedule = hoursErr;
+    if (!hours && start && !isValidHHmm(start)) e.working_hours_start = 'รูปแบบเวลา HH:mm';
+    if (!hours && end && !isValidHHmm(end)) e.working_hours_end = 'รูปแบบเวลา HH:mm';
     const bankChanged = onlyDigits(bankNumber).length > 0;
     if (bankChanged) {
       if (!bankName) e.bank_name = 'เลือกธนาคาร';
@@ -143,8 +152,12 @@ export default function ProviderProfileScreen() {
       service_areas: areas,
       service_all_areas: allAreas,
       max_distance_km: allAreas ? Number(maxKm) : null,
-      working_hours_start: start || undefined,
-      working_hours_end: end || undefined,
+      // ไม่ได้แตะเวลา = ไม่ส่ง (ไม่ถือว่ายืนยันค่าที่แอปรุ่นก่อนเติมให้)
+      ...(hours
+        ? hoursTouchedRef.current
+          ? { work_schedule: workHoursBody(hours) }
+          : {}
+        : { working_hours_start: start || undefined, working_hours_end: end || undefined }),
       auto_accept: autoAccept,
       ...(bankChanged ? { bank_name: bankName, bank_account_number: onlyDigits(bankNumber), bank_account_name: bankAccountName.trim() } : {}),
     };
@@ -260,6 +273,16 @@ export default function ProviderProfileScreen() {
 
         <SectionHeader title="เวลาทำงาน" />
         <Card3D padding={spacing.lg} style={styles.block}>
+          {hours ? (
+            <WorkHoursEditor
+              value={hours}
+              onChange={(next) => {
+                hoursTouchedRef.current = true;
+                setHours(next);
+              }}
+              error={err('work_schedule')}
+            />
+          ) : (
           <View style={styles.row}>
             <View style={styles.flex}>
               <FormField label="เริ่มงาน" value={start} onChangeText={(t) => setStart(t.replace(/[^\d:]/g, '').slice(0, 5))} placeholder="08:00" keyboardType="numbers-and-punctuation" error={err('working_hours_start')} />
@@ -268,6 +291,7 @@ export default function ProviderProfileScreen() {
               <FormField label="เลิกงาน" value={end} onChangeText={(t) => setEnd(t.replace(/[^\d:]/g, '').slice(0, 5))} placeholder="18:00" keyboardType="numbers-and-punctuation" error={err('working_hours_end')} />
             </View>
           </View>
+          )}
           <View style={[styles.switchRow, styles.gapTopLg]}>
             <View style={styles.flex}>
               <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>รับงานอัตโนมัติ</Text>

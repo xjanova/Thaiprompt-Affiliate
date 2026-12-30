@@ -2,7 +2,7 @@
  * ฟอร์มเรียกบริการตามอาชีพ — ใช้ร่วมกันระหว่างหน้าหมวด (/services/category/{id}) และหน้าบริการที่มีราคาอ้างอิง (/services/book/{id})
  *
  * - คำถาม คำเรียกผู้ให้บริการ และรูปแบบสถานที่มาจาก server ทั้งหมด (utils/serviceTrades.ts แปลง/ตรวจ)
- * - จ่ายผ่านแอปเฉพาะค่าธรรมเนียมต่อบิล ค่างานตกลงและจ่ายกันเองหลังมีคนรับงาน
+ * - จ่ายผ่านแอปเฉพาะค่าธรรมเนียมต่อบิล ค่างานตกลงกันหลังมีคนรับงาน จ่ายกันเองหรือผ่านแพลตฟอร์มก็ได้
  * - ปักหมุด: ตำแหน่งตอนนี้ · แตะ/ลากหมุดบนแผนที่ · เลือกจากสมุดที่อยู่
  * - กันกดซ้ำ: submittingRef + Idempotency-Key เดิมต่อข้อมูลชุดเดิม
  */
@@ -16,6 +16,7 @@ import * as Location from 'expo-location';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Chip, Icon, LiveMap, Pill, SectionHeader, formatBaht, resultHaptic, type LiveMapMarker } from '@/components/ui';
 import { FormField, NoticeBar, NumberStepper } from './ServiceKit';
+import { ScopeLines } from './ScopeLines';
 import { useTheme, spacing, radii, typography } from '@/theme';
 import { useAuthStore } from '@/stores/authStore';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
@@ -24,7 +25,7 @@ import { getAddresses, type Address } from '@/services/api/shopApi';
 import { getWallet } from '@/services/api';
 import { newIdempotencyKey } from '@/services/api/client';
 import { normalizeTpixPayment, rememberTpixPayment } from '@/services/api/tpixApi';
-import { createServiceCall, isInsufficientBalance } from '@/services/api/serviceBookingApi';
+import { createServiceCall, getCallHours, isInsufficientBalance, type CallHours } from '@/services/api/serviceBookingApi';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { FRESH_FIX_MAX_AGE_MS, getCurrentCoords } from '@/services/location';
 import { buildDayOptions, buildTimeSlots, combineDayTime } from '@/utils/serviceBooking';
@@ -93,6 +94,11 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
   const [wallet, setWallet] = useState<number | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // เวลาที่เลือกไม่มีคนทำงาน → บอกก่อนกดเรียก
+  const [off, setOff] = useState<CallHours | null>(null);
+  // คนที่อาจได้งานนี้ + ขอบเขตงานของเขา
+  const [people, setPeople] = useState<CallHours['people']>([]);
+
   const mountedRef = useRef(true);
   const submittingRef = useRef(false);
   const idemRef = useRef<{ sig: string; key: string } | null>(null);
@@ -138,6 +144,44 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
   useEffect(() => {
     set({ scheduledAt: day && time ? combineDayTime(day.date, time) : null });
   }, [day, time, set]);
+
+  const topicKey = draft.topics.join(',');
+  // ถามเวลาทำงานและคนรับงานทุกครั้งที่เปลี่ยนเวลา เรื่อง หรือหมุด (หน่วงกันถามรัว)
+  const lat = online ? null : draft.point?.latitude ?? null;
+  const lng = online ? null : draft.point?.longitude ?? null;
+  useEffect(() => {
+    if (!isAuthenticated || (!now && !draft.scheduledAt)) {
+      setOff(null);
+      setPeople([]);
+      return undefined;
+    }
+    let alive = true;
+    const t = setTimeout(async () => {
+      const res = await getCallHours(categoryId, { urgency: now ? 'now' : 'schedule', at: now ? null : draft.scheduledAt, latitude: lat, longitude: lng, online, topics: topicKey ? topicKey.split(',') : [] });
+      if (!alive || !mountedRef.current) return;
+      setOff(res?.off_hours ? res : null);
+      setPeople(res?.people ?? []);
+    }, 500);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [isAuthenticated, categoryId, now, draft.scheduledAt, lat, lng, online, topicKey]);
+
+  /** วันและช่องเวลาถัดไปที่มีคนทำงาน (null = ไม่มีช่องให้เลือก เช่น ดึกหลัง 22:00) */
+  const nextSlot = useMemo(() => {
+    const at = off?.next_at ? new Date(off.next_at) : null;
+    const d = at && days.find((x) => x.date.toDateString() === at.toDateString());
+    if (!at || !d) return null;
+    const slot = buildTimeSlots(d.date, { startHour: 6, endHour: 22 }).find((s) => Date.parse(combineDayTime(d.date, s) ?? '') >= at.getTime());
+    return slot ? { day: d.key, slot } : null;
+  }, [off, days]);
+  const pickNextSlot = () => {
+    if (!nextSlot) return;
+    set({ urgency: 'schedule' });
+    setDayKey(nextSlot.day);
+    setTime(nextSlot.slot);
+  };
 
   // ---------- คำตอบ ----------
   const answer = (q: TradeQuestion, value: string | string[]) =>
@@ -409,6 +453,12 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
         </>
       )}
       {err('scheduled_at')}
+      {!!off?.message && (
+        <View style={styles.block}>
+          <NoticeBar tone="warning" icon="clock" text={`${off.message}${now ? ' เรียกตอนนี้ได้ แต่อาจไม่มีคนรับ' : ''}`} />
+          {!!nextSlot && <Button3D title={`นัด${off.next_text ?? 'เวลาถัดไป'}`} variant="secondary" size="sm" icon="calendar" onPress={pickNextSlot} style={styles.gapTop} />}
+        </View>
+      )}
 
       {/* ---------- สถานที่ ---------- */}
       <SectionHeader title={form.place === 'roadside' ? 'รถจอดอยู่ตรงไหน' : form.place === 'route' ? `${form.routeLabels[0]}และ${form.routeLabels[1]}` : 'ให้ไปที่ไหน'} />
@@ -482,6 +532,31 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
         </Card3D>
       )}
 
+      {/* ---------- ใครอาจได้งานนี้ ---------- */}
+      {people.length > 0 && (
+        <>
+          <SectionHeader title={`${who}ที่รับงานแบบนี้แถวนี้`} subtitle="ดูขอบเขตงานก่อนเรียก" />
+          <Card3D padding={spacing.lg} style={styles.block}>
+            {people.map((p, i) => (
+              <View key={`${p.name}-${i}`} style={i > 0 ? styles.gapTop : undefined}>
+                <View style={styles.row}>
+                  {p.photo ? <Image source={{ uri: p.photo }} style={styles.personPhoto} contentFit="cover" /> : <Icon name="user-circle" size={40} color={colors.goldDeep} />}
+                  <View style={styles.flex}>
+                    <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{p.name}</Text>
+                    <Text style={[typography.caption, { color: colors.textMuted }]}>
+                      {[p.rating > 0 && p.reviews > 0 ? `${p.rating.toFixed(1)} ดาว (${p.reviews} รีวิว)` : 'ยังไม่มีรีวิว', p.years ? `ประสบการณ์ ${p.years} ปี` : ''].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                  {p.ready && <Pill label="พร้อมรับงาน" tone="success" />}
+                </View>
+                <ScopeLines scope={p} />
+              </View>
+            ))}
+            <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>ระบบส่งให้คนที่ตรงและใกล้ที่สุดก่อน รับงานแล้วโทรและแชตคุยรายละเอียดกันได้ทันที</Text>
+          </Card3D>
+        </>
+      )}
+
       {/* ---------- รูป + ข้อความ + ผู้ติดต่อ ---------- */}
       <SectionHeader title={`รูปและข้อความถึง${who}`} subtitle="ไม่บังคับ" />
       <Card3D padding={spacing.lg} style={styles.block}>
@@ -516,9 +591,9 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
           <Text style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>ค่าธรรมเนียมต่อบิล</Text>
           <Text style={[typography.h2, { color: colors.goldDeep }]}>{formatBaht(form.fee)}</Text>
         </View>
-        <Text style={[typography.bodySm, { color: colors.text }]}>ค่างานคุยและจ่ายกับ{who}โดยตรง หลังรับงานแล้วโทรและแชตกันในแอปได้ฟรี</Text>
+        <Text style={[typography.bodySm, { color: colors.text }]}>ค่างานตกลงกับ{who}หลังรับงาน โทรและแชตกันในแอปได้ฟรี แล้วเลือกจ่ายกันเอง หรือจ่ายผ่านแพลตฟอร์มที่พักเงินไว้จนงานเรียบร้อย</Text>
         <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>
-          ไม่มีคนรับงาน หรือ{who}ยกเลิก คืนให้เต็มจำนวน ถ้าคุณยกเลิกหลังมีคนรับงานแล้ว ไม่คืนค่าธรรมเนียม
+          กดเรียกแล้วล็อก {formatBaht(form.fee)} ไว้ในกระเป๋าก่อน ตัดเมื่อมีคนรับงานเท่านั้น ไม่มีคนรับหรือ{who}ยกเลิก คืนให้เต็มจำนวน ถ้าคุณยกเลิกหลังมีคนรับงานแล้ว ไม่คืนค่าธรรมเนียม
         </Text>
         <View style={[styles.chips, styles.gapTop]}>
           <Chip icon="wallet" label={wallet !== null ? `กระเป๋าเงิน ${formatBaht(wallet, { decimals: 2 })}` : 'กระเป๋าเงิน'} selected={draft.payment === 'wallet'} onPress={() => set({ payment: 'wallet' })} />
@@ -539,6 +614,7 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  personPhoto: { width: 40, height: 40, borderRadius: 14 },
   center: { alignItems: 'center', justifyContent: 'center' },
   block: { marginBottom: spacing.lg },
   gapTop: { marginTop: spacing.sm },

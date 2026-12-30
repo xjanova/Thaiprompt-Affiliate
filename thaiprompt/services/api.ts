@@ -833,6 +833,8 @@ export const getWallet = async (): Promise<{
     balance: number;
     availableBalance: number;
     pendingBalance: number;
+    /** ล็อกไว้ ยังไม่ตัด เช่น ค่าธรรมเนียมเรียกบริการระหว่างรอคนรับงาน */
+    heldBalance?: number;
     totalIncome: number;
     totalExpense: number;
     thisMonthIncome: number;
@@ -871,6 +873,8 @@ export const getWalletTransactions = async (
       amount: number;
       title: string;
       status: string;
+      /** held | captured | released (null = รายการทั่วไป) */
+      holdState?: string | null;
       date: string;
       dateRelative: string;
       referenceType?: string;

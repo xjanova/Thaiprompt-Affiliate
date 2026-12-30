@@ -11,9 +11,12 @@ use App\Models\ServiceCategory;
 use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
 use App\Services\ServiceTrades\BookingIntakePresenter;
+use App\Services\ServiceTrades\JobPayments;
+use App\Services\ServiceTrades\ProviderIncome;
 use App\Services\ServiceTrades\ProviderAvailability;
 use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
+use App\Services\ServiceTrades\WorkHours;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +39,10 @@ class ServiceProviderApiController extends Controller
     public function __construct(
         protected ServiceBookingService $bookingService,
         protected BookingIntakePresenter $intakePresenter,
-        protected ProviderSkills $skills
+        protected ProviderSkills $skills,
+        protected WorkHours $hours,
+        protected JobPayments $jobPayments,
+        protected ProviderIncome $income
     ) {}
 
     /**
@@ -120,8 +126,7 @@ class ServiceProviderApiController extends Controller
             'categories.*' => 'integer|exists:service_categories,id',
             'gender' => 'nullable|in:female,male',
             // ความถนัดต่อประเภทงาน: skills[หมวด][topics|match|years] — ตัวเลือกที่ไม่มีในสมุดถูกตัดทิ้งใน ProviderSkills
-            'skills' => 'nullable|array|max:100',
-            'skills.*' => 'nullable|array',
+            ...ProviderSkills::rules(),
             'service_areas' => 'required_without:service_all_areas|array|max:20',
             'service_areas.*' => 'integer|exists:service_areas,id',
             'service_all_areas' => 'nullable|boolean',
@@ -152,10 +157,15 @@ class ServiceProviderApiController extends Controller
             'accept_terms.accepted' => 'กรุณายอมรับข้อกำหนดและเงื่อนไข',
         ]);
 
+        // เวลาทำงานรายวัน (แอปรุ่นก่อนส่งแค่ working_hours_start/end)
+        $hours = $request->filled('work_schedule') ? $this->hours->fields($request->input('work_schedule')) : [
+            'working_hours_start' => $validated['working_hours_start'] ?? null,
+            'working_hours_end' => $validated['working_hours_end'] ?? null,
+        ];
         $stored = [];
 
         try {
-            $provider = DB::transaction(function () use ($request, $validated, $user, &$stored) {
+            $provider = DB::transaction(function () use ($request, $validated, $hours, $user, &$stored) {
                 $idCardPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('id_card_photo'), 'providers/id-cards', 'local', 2400); // ดิสก์ส่วนตัว (เดิม 'private' ไม่มีอยู่จริง → สมัครพังทุกครั้ง)
                 $stored[] = ['local', $idCardPath];
 
@@ -187,14 +197,12 @@ class ServiceProviderApiController extends Controller
                     'auto_accept_bookings' => $autoAccept,
                     'service_all_areas' => (bool) ($validated['service_all_areas'] ?? false),
                     'max_distance_km' => $validated['max_distance_km'] ?? 20,
-                    'working_hours_start' => $validated['working_hours_start'] ?? null,
-                    'working_hours_end' => $validated['working_hours_end'] ?? null,
                     'rider_id' => $rider?->id,
                     'status' => 'offline',
                     'verification_status' => 'pending',
                     'is_verified' => false,
                     'is_active' => false,
-                ]);
+                ] + $hours);
 
                 $provider->categories()->sync($this->skills->syncPayload($validated['categories'], $validated['skills'] ?? null));
                 $provider->areas()->sync(array_unique($validated['service_areas'] ?? []));
@@ -250,8 +258,7 @@ class ServiceProviderApiController extends Controller
             'categories.*' => 'integer|exists:service_categories,id',
             'gender' => 'nullable|in:female,male',
             // ความถนัดต่อประเภทงาน: skills[หมวด][topics|match|years] — ตัวเลือกที่ไม่มีในสมุดถูกตัดทิ้งใน ProviderSkills
-            'skills' => 'nullable|array|max:100',
-            'skills.*' => 'nullable|array',
+            ...ProviderSkills::rules(),
             // nullable: แอปส่ง '' (→ null) เพื่อล้างพื้นที่ทั้งหมดผ่าน multipart
             'service_areas' => 'sometimes|nullable|array|max:20',
             'service_areas.*' => 'integer|exists:service_areas,id',
@@ -269,15 +276,25 @@ class ServiceProviderApiController extends Controller
             'bank_account_number.regex' => 'เลขบัญชีไม่ถูกต้อง',
         ]);
 
+        $hours = match (true) {
+            $request->filled('work_schedule') => $this->hours->fields($request->input('work_schedule')),
+            $request->hasAny(['working_hours_start', 'working_hours_end']) => $this->hours->legacyFields(
+                $provider,
+                $request->has('working_hours_start') ? ($validated['working_hours_start'] ?? null) : $provider->working_hours_start,
+                $request->has('working_hours_end') ? ($validated['working_hours_end'] ?? null) : $provider->working_hours_end
+            ),
+            default => [],
+        };
+
         $oldPhoto = $provider->profile_photo;
         $newPhoto = null;
 
         try {
-            DB::transaction(function () use ($request, $validated, $provider, &$newPhoto) {
+            DB::transaction(function () use ($request, $validated, $hours, $provider, &$newPhoto) {
                 $fields = collect($validated)->only([
                     'display_name', 'description', 'phone', 'gender', 'service_all_areas', 'max_distance_km',
-                    'working_hours_start', 'working_hours_end', 'bank_name', 'bank_account_name',
-                ])->all();
+                    'bank_name', 'bank_account_name',
+                ])->all() + $hours;
 
                 if (isset($validated['display_name'])) {
                     $fields['name'] = $validated['display_name'];
@@ -466,7 +483,18 @@ class ServiceProviderApiController extends Controller
      */
     public function complete(Request $request, ServiceBooking $booking): JsonResponse
     {
-        return $this->lifecycle($request, $booking, fn () => $this->bookingService->completeService($booking), $booking->isCallFee() ? 'จบงานแล้ว รับค่างานจากลูกค้าโดยตรงได้เลย' : 'จบงานแล้ว รายได้เข้ากระเป๋าเงินของคุณ');
+        return $this->lifecycle($request, $booking, fn () => $this->bookingService->completeService($booking),
+            fn () => $booking->isCallFee() ? $this->jobPayments->doneText($booking) : 'จบงานแล้ว รายได้เข้ากระเป๋าเงินของคุณ');
+    }
+
+    /**
+     * คืนค่างานที่ลูกค้าจ่ายผ่านแพลตฟอร์มเต็มจำนวน
+     *
+     * POST /api/v1/provider/bookings/{booking}/payment/return
+     */
+    public function returnPayment(Request $request, ServiceBooking $booking): JsonResponse
+    {
+        return $this->lifecycle($request, $booking, fn () => $this->jobPayments->giveBack($booking, (int) $booking->provider_id), 'คืนค่างานให้ลูกค้าแล้ว');
     }
 
     /**
@@ -488,33 +516,34 @@ class ServiceProviderApiController extends Controller
             ->where('status', 'completed')
             ->where('completed_at', '>=', $from);
 
-        $daily = (clone $base)
-            ->selectRaw('DATE(completed_at) as date, SUM(provider_earnings) as total, COUNT(*) as jobs')
-            ->groupBy('date')
-            ->orderBy('date', 'desc')
-            ->get()
-            ->map(fn ($r) => ['date' => (string) $r->date, 'total' => round((float) $r->total, 2), 'jobs' => (int) $r->jobs]);
+        $summary = $this->income->since($provider, $from);
+        $today = $this->income->summary($provider, 'today');
+        $daily = collect($summary['daily'])->sortByDesc('date')->values()
+            ->map(fn (array $day) => ['date' => $day['date'], 'total' => $day['wallet'], 'jobs' => $day['jobs']]);
 
-        $recent = (clone $base)->with(['service:id,name', 'category:id,name'])->latest('completed_at')->limit(20)->get()
+        $recent = (clone $base)->with(['service:id,name', 'category:id,name', 'jobPayment'])->latest('completed_at')->limit(20)->get()
             ->map(fn ($b) => [
                 'id' => $b->id,
                 'booking_number' => $b->booking_number,
                 'service_name' => $b->display_name,
                 'agreed_price' => $b->agreed_price !== null ? round((float) $b->agreed_price, 2) : null,
                 'completed_at' => optional($b->completed_at)->toIso8601String(),
-                'earnings' => round((float) $b->provider_earnings, 2),
+                'earnings' => ProviderIncome::ofJob($b)['wallet'],
+                'held' => ProviderIncome::ofJob($b)['held'],
+                'via_platform' => $b->jobPayment !== null,
             ]);
 
         return response()->json([
             'success' => true,
             'data' => [
                 'days' => $days,
-                'total' => round((float) (clone $base)->sum('provider_earnings'), 2),
-                'jobs' => (clone $base)->count(),
+                'total' => $summary['wallet'],
+                'jobs' => $summary['jobs'],
+                // ค่างานที่จบแล้วแต่ยังพักไว้ในระบบ (ก่อนหัก GP)
+                'held' => $summary['held'],
                 // ค่างานที่ตกลงกับลูกค้าเอง (รับเงินโดยตรง ไม่ผ่านระบบ)
-                'agreed_total' => round((float) (clone $base)->sum('agreed_price'), 2),
-                'today' => round((float) ServiceBooking::where('provider_id', $provider->id)
-                    ->where('status', 'completed')->whereDate('completed_at', today())->sum('provider_earnings'), 2),
+                'agreed_total' => $summary['direct'],
+                'today' => $today['wallet'],
                 'lifetime' => round((float) ($provider->total_earnings ?? 0), 2),
                 'daily' => $daily,
                 'recent' => $recent,
@@ -580,7 +609,7 @@ class ServiceProviderApiController extends Controller
     /**
      * รันขั้นตอนงาน (เดินทาง/เริ่ม/จบ) ของช่างเจ้าของงาน — ข้อผิดพลาดจาก state guard ตอบ 422 ภาษาไทย
      */
-    protected function lifecycle(Request $request, ServiceBooking $booking, callable $action, string $message): JsonResponse
+    protected function lifecycle(Request $request, ServiceBooking $booking, callable $action, string|\Closure $message): JsonResponse
     {
         $provider = $this->provider($request);
         if (! $provider || (int) $booking->provider_id !== (int) $provider->id) {
@@ -606,7 +635,7 @@ class ServiceProviderApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => $message,
+            'message' => $message instanceof \Closure ? $message() : $message,
             'data' => $this->presentBooking($booking, true),
         ]);
     }
@@ -659,6 +688,8 @@ class ServiceProviderApiController extends Controller
             'max_distance_km' => (float) ($provider->max_distance_km ?: 20),
             'working_hours_start' => $provider->working_hours_start ? substr((string) $provider->working_hours_start, 0, 5) : null,
             'working_hours_end' => $provider->working_hours_end ? substr((string) $provider->working_hours_end, 0, 5) : null,
+            // เวลาทำงานรายวัน + ตอนนี้อยู่ในเวลาไหม
+            'work_hours' => $this->hours->present($provider),
             'is_rider' => $provider->rider_id !== null,
             'categories' => $provider->categories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'icon' => $c->icon, 'color' => $c->color, 'skills' => $this->skills->saved($c)])->values(),
             'areas' => $provider->areas->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'province' => $a->province])->values(),
@@ -675,8 +706,7 @@ class ServiceProviderApiController extends Controller
         return [
             'new' => $provider->bookings()->whereIn('status', ServiceBooking::AWAITING_PROVIDER_STATUSES)->count(),
             'active' => $provider->bookings()->whereIn('status', ServiceBooking::COMPLETABLE_STATUSES)->count(),
-            'today_earnings' => round((float) $provider->bookings()->where('status', 'completed')
-                ->whereDate('completed_at', today())->sum('provider_earnings'), 2),
+            'today_earnings' => $this->income->summary($provider, 'today')['wallet'],
         ];
     }
 

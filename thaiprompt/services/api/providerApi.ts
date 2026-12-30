@@ -9,6 +9,7 @@
 
 import { normalizeTradeJob, type TradeJob } from '@/utils/serviceTrades';
 import { normalizeSkillForm, normalizeSkills, skillsFormEntries, toGender, type Gender, type SkillForm, type TradeSkills, type skillsBody } from '@/utils/providerSkills';
+import { normalizeWorkHours, type WorkHours, type WorkHoursBody } from '@/utils/workHours';
 import { apiGet, apiPost, apiUpload, fileFromUri, type ApiResult } from './client';
 import type { AgreementInput } from './serviceBookingApi';
 
@@ -66,6 +67,8 @@ export interface ProviderProfile {
   max_distance_km: number | null;
   working_hours_start: string | null;
   working_hours_end: string | null;
+  /** null = server รุ่นเก่า (ใช้เวลาเดียวทุกวัน) */
+  work_hours: WorkHours | null;
   is_rider: boolean;
   categories: Array<{ id: number; name: string; icon?: string | null; color?: string | null; skills: TradeSkills }>;
   areas: Array<{ id: number; name: string; province?: string | null }>;
@@ -132,6 +135,8 @@ export interface ProviderEarnings {
   total: number;
   jobs: number;
   today: number;
+  /** ค่างานที่จบแล้วแต่ยังพักไว้ในระบบ (ก่อนหัก GP) */
+  held: number;
   lifetime: number;
   daily: Array<{ date: string; total: number; jobs: number }>;
   recent: Array<{ id: number; booking_number: string; service_name: string | null; completed_at: string | null; earnings: number }>;
@@ -160,6 +165,8 @@ export interface ProviderRegisterInput {
   bank_account_name: string;
   working_hours_start?: string;
   working_hours_end?: string;
+  /** วันและเวลาทำงาน (ส่งแทน working_hours_*) */
+  work_schedule?: WorkHoursBody;
   auto_accept: boolean;
 }
 
@@ -176,6 +183,8 @@ export interface ProviderProfileInput {
   max_distance_km?: number | null;
   working_hours_start?: string;
   working_hours_end?: string;
+  /** วันและเวลาทำงาน (ส่งแทน working_hours_*) */
+  work_schedule?: WorkHoursBody;
   auto_accept?: boolean;
   bank_name?: string;
   bank_account_number?: string;
@@ -279,6 +288,7 @@ const normalizeMe = (raw: any): ProviderMe => {
           max_distance_km: numOrNull(p.max_distance_km),
           working_hours_start: str(p.working_hours_start),
           working_hours_end: str(p.working_hours_end),
+          work_hours: normalizeWorkHours(p.work_hours),
           is_rider: bool(p.is_rider),
           categories: Array.isArray(p.categories) ? p.categories.map((c: any) => ({ id: num(c.id), name: String(c.name ?? ''), icon: str(c.icon), color: str(c.color), skills: normalizeSkills(c.skills) })) : [],
           areas: Array.isArray(p.areas) ? p.areas.map((x: any) => ({ id: num(x.id), name: String(x.name ?? ''), province: str(x.province) })) : [],
@@ -339,6 +349,8 @@ const appendCommon = (form: FormData, input: ProviderProfileInput) => {
   if (input.max_distance_km !== undefined && input.max_distance_km !== null) form.append('max_distance_km', String(input.max_distance_km));
   if (input.working_hours_start) form.append('working_hours_start', input.working_hours_start);
   if (input.working_hours_end) form.append('working_hours_end', input.working_hours_end);
+  // multipart ส่งทั้งก้อนเป็น JSON (server อ่านได้ทั้งสองแบบ)
+  if (input.work_schedule) form.append('work_schedule', JSON.stringify(input.work_schedule));
   if (input.auto_accept !== undefined) form.append('auto_accept', input.auto_accept ? '1' : '0');
   if (input.bank_name) form.append('bank_name', input.bank_name);
   if (input.bank_account_number) form.append('bank_account_number', input.bank_account_number.replace(/\D/g, ''));
@@ -429,6 +441,10 @@ export const proposeProviderAgreement = (id: number, input: AgreementInput): Pro
 export const respondProviderAgreement = (id: number, accept: boolean, proposedAt: string | null): Promise<ApiResult<any>> =>
   apiPost<any>(`/provider/bookings/${id}/agreement/respond`, { accept, proposed_at: proposedAt }, { fallbackMessage: 'ตอบไม่สำเร็จ ลองใหม่นะ' });
 
+/** POST /provider/bookings/{id}/payment/return — คืนค่างานที่พักไว้ให้ลูกค้าเต็มจำนวน */
+export const returnJobPayment = (id: number): Promise<ApiResult<any>> =>
+  apiPost<any>(`/provider/bookings/${id}/payment/return`, {}, { fallbackMessage: 'คืนเงินไม่สำเร็จ ลองใหม่นะ' });
+
 export type ProviderJobStep = 'start-journey' | 'start-service' | 'complete';
 
 /** POST /provider/bookings/{id}/start-journey | start-service | complete */
@@ -450,6 +466,7 @@ export const getProviderEarnings = async (days: number = 30): Promise<ApiResult<
       total: num(d.total),
       jobs: num(d.jobs),
       today: num(d.today),
+      held: num(d.held),
       lifetime: num(d.lifetime),
       daily: Array.isArray(d.daily) ? d.daily.map((x: any) => ({ date: String(x?.date ?? ''), total: num(x?.total), jobs: num(x?.jobs) })) : [],
       recent: Array.isArray(d.recent)

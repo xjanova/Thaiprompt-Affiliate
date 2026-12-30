@@ -2,7 +2,7 @@
   "id": "provider.settings",
   "group": "provider",
   "title": "ตั้งค่ารับงาน",
-  "summary": "เลือกพื้นที่ ระยะทาง และการรับงานอัตโนมัติ",
+  "summary": "เลือกเวลาทำงาน พื้นที่ ระยะทาง และการรับงานอัตโนมัติ",
   "pages": {
     "web": [
       "provider.settings.index"
@@ -15,6 +15,18 @@
       "title": "ตั้งค่ารับงาน",
       "body": "ค่าที่ตั้งในหน้านี้ใช้ตอนระบบเลือกส่งงานให้คุณ",
       "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "hours",
+      "title": "เวลาทำงาน",
+      "body": "รับได้ทุกเวลา หรือเลือกวันและเวลาเอง ตั้งข้ามคืนได้\nงานด่วนส่งเฉพาะช่วงที่ตั้ง งานนัดดูเวลานัด\nอยากได้งานด่วนนอกเวลาด้วย ให้เปิดสวิตช์ด้านล่าง",
+      "target": {
+        "web": "provider.settings.hours"
+      },
+      "action": "select",
       "require": false,
       "navigates": false,
       "optional": false

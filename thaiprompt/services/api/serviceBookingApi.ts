@@ -108,6 +108,10 @@ export interface ServiceBooking {
   display_name?: string | null;
   status_text?: string | null;
   can_cancel?: boolean;
+  /** กำลังหาคนแต่ทุกคนอยู่นอกเวลาทำงาน → ข้อความบอกเวลาถัดไป */
+  search_note?: string | null;
+  /** ขอบเขตงานของคนที่ได้งานนี้ */
+  provider_scope?: unknown;
   /** สรุปงานตามอาชีพ (null = การจองรุ่นเก่า) */
   job?: TradeJob | null;
   provider?: BookingProvider | null;
@@ -213,6 +217,72 @@ export const getTradeForm = async (categoryId: number): Promise<ApiResult<{ form
   return { ...res, data: { form, category: res.data?.category ?? null } };
 };
 
+/** ขอบเขตงานที่ผู้รับงานบอกไว้ */
+export interface ProviderScope {
+  skills: string[];
+  does: string | null;
+  not: string | null;
+  years: number | null;
+}
+
+/** คนที่อาจได้รับงาน (ดูก่อนเรียก) */
+export interface CallPerson extends ProviderScope {
+  name: string;
+  photo: string | null;
+  rating: number;
+  reviews: number;
+  ready: boolean;
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+
+/** null = ยังไม่ได้บอกอะไรไว้เลย หรือ server รุ่นเก่า */
+export const normalizeScope = (raw: any): ProviderScope | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const scope: ProviderScope = {
+    skills: Array.isArray(raw.skills) ? raw.skills.filter((s: unknown): s is string => typeof s === 'string') : [],
+    does: text(raw.does),
+    not: text(raw.not),
+    years: Number(raw.years) > 0 ? Number(raw.years) : null,
+  };
+  return scope.skills.length > 0 || scope.does || scope.not || scope.years ? scope : null;
+};
+
+export interface CallHours {
+  off_hours: boolean;
+  people: CallPerson[];
+  next_at: string | null;
+  next_text: string | null;
+  message: string | null;
+}
+
+/** GET /service-categories/{id}/hours — เวลาที่เลือกมีคนทำงานไหม + ใครอาจได้งานนี้ (ถามก่อนกดเรียก · ตอบไม่ได้ = ไม่แสดงอะไร) */
+export const getCallHours = async (
+  categoryId: number,
+  ask: { urgency: 'now' | 'schedule'; at?: string | null; latitude?: number | null; longitude?: number | null; online?: boolean; topics?: string[] }
+): Promise<CallHours | null> => {
+  const params: Record<string, string | number> = { urgency: ask.urgency };
+  if (ask.online) params.mode = 'online';
+  // ระบุลำดับเอง ไม่พึ่งวิธีแปลงอาร์เรย์ของ client
+  (ask.topics ?? []).forEach((t, i) => (params[`topics[${i}]`] = t));
+  if (ask.at) params.at = ask.at;
+  if (ask.latitude != null && ask.longitude != null) {
+    params.latitude = ask.latitude;
+    params.longitude = ask.longitude;
+  }
+  const res = await apiGet<any>(`/service-categories/${categoryId}/hours`, params);
+  if (!res.success || !res.data) return null;
+  const people: CallPerson[] = (Array.isArray(res.data.people) ? res.data.people : []).map((p: any) => ({
+    name: String(p?.name ?? 'ผู้รับงาน'),
+    photo: text(p?.photo),
+    rating: Number(p?.rating) || 0,
+    reviews: Number(p?.reviews) || 0,
+    ready: p?.ready === true,
+    ...(normalizeScope(p) ?? { skills: [], does: null, not: null, years: null }),
+  }));
+  return { people, off_hours: res.data.off_hours === true, next_at: text(res.data.next_at), next_text: text(res.data.next_text), message: text(res.data.message) };
+};
+
 // =====================================================
 // การจอง
 // =====================================================
@@ -250,6 +320,18 @@ export const proposeBookingAgreement = (bookingId: number, input: AgreementInput
 /** POST /bookings/{id}/agreement/respond */
 export const respondBookingAgreement = (bookingId: number, accept: boolean, proposedAt: string | null): Promise<ApiResult<unknown>> =>
   apiPost<unknown>(`/bookings/${bookingId}/agreement/respond`, { accept, proposed_at: proposedAt }, { fallbackMessage: 'ตอบไม่สำเร็จ ลองใหม่นะ' });
+
+/** POST /bookings/{id}/payment — จ่ายค่างานผ่านแพลตฟอร์ม (amount = ราคาที่ลูกค้าเห็น) */
+export const payBookingJob = (bookingId: number, amount: number): Promise<ApiResult<unknown>> =>
+  apiPost<unknown>(`/bookings/${bookingId}/payment`, { amount }, { fallbackMessage: 'จ่ายไม่สำเร็จ ลองใหม่นะ' });
+
+/** POST /bookings/{id}/payment/confirm — ยืนยันว่างานเรียบร้อย จ่ายคนรับงาน */
+export const confirmBookingJob = (bookingId: number): Promise<ApiResult<unknown>> =>
+  apiPost<unknown>(`/bookings/${bookingId}/payment/confirm`, {}, { fallbackMessage: 'ยืนยันไม่สำเร็จ ลองใหม่นะ' });
+
+/** POST /bookings/{id}/payment/report — แจ้งปัญหา เงินพักต่อจนทีมงานตัดสิน */
+export const reportBookingJob = (bookingId: number, type: string, description: string): Promise<ApiResult<unknown>> =>
+  apiPost<unknown>(`/bookings/${bookingId}/payment/report`, { type, description }, { fallbackMessage: 'ส่งไม่สำเร็จ ลองใหม่นะ' });
 
 /** GET /bookings?status=&page= */
 export const getMyBookings = async (
