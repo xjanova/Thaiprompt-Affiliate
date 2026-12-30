@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\UnifiedReportExport;
 use App\Http\Controllers\Controller;
 use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
 use App\Models\WalletDebt;
 use App\Models\WithdrawalRequest;
+use App\Services\Analytics\PlatformIncome;
 use App\Services\DebtCollectionService;
 use App\Services\PlatformRevenueService;
-use Carbon\Carbon;
+use App\Support\Analytics\Period;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 /**
@@ -30,54 +33,30 @@ class PlatformRevenueController extends Controller
     }
 
     /**
-     * แดชบอร์ดหลัก - ภาพรวมรายได้ Platform
+     * แดชบอร์ดหลัก - รายได้ที่เป็นของแพลตฟอร์มจริง แยกจากเงินที่ถือแทนคนอื่น
      *
      * @return \Illuminate\View\View
      */
-    public function index()
+    public function index(Request $request, PlatformIncome $income)
     {
-        // ดึงข้อมูล Wallets
-        $wallets = PlatformWallet::all();
-        $totalBalance = $wallets->sum('balance');
+        $period = Period::fromRequest($request);
+        $now = $income->totals($period);
+        $before = $income->totals($period, true);
+        [$own, $held] = PlatformWallet::orderByDesc('balance')->get()->partition(fn ($w) => in_array($w->slug, PlatformIncome::OWN_WALLETS, true));
 
-        // สถิติรายได้วันนี้
-        $todayStats = $this->revenueService->getDailyStats(now());
-
-        // สถิติรายได้เดือนนี้
-        $monthlyStats = $this->revenueService->getMonthlyStats(now()->year, now()->month);
-
-        // สถิติคำขอถอนเงินเดือนนี้ (payout_requests เป็นตารางว่างเสมอ จึงอ่านของจริงจาก withdrawal_requests)
-        $payoutStats = $this->withdrawalStats(now()->startOfMonth(), now());
-
-        // สถิติหนี้
-        $debtStats = $this->debtService->getDebtStats();
-
-        // รายการล่าสุด
-        $recentTransactions = PlatformTransaction::with(['wallet'])
-            ->latest()
-            ->limit(10)
-            ->get();
-
-        $pendingPayouts = WithdrawalRequest::with('user')
-            ->pending()
-            ->latest()
-            ->limit(5)
-            ->get();
-
-        // กราฟรายได้ 30 วัน
-        $revenueChart = $this->getRevenueChartData(30);
+        // คำขอที่รออยู่ทั้งหมด ไม่ใช่เฉพาะของเดือนนี้
+        $pending = WithdrawalRequest::pending();
 
         return view('admin.platform-revenue.index', [
-            'wallets' => $wallets,
-            'totalBalance' => $totalBalance,
-            'todayStats' => $todayStats,
-            'monthlyStats' => $monthlyStats,
-            'payoutStats' => $payoutStats,
-            'debtStats' => $debtStats,
-            'recentTransactions' => $recentTransactions,
-            'pendingPayouts' => $pendingPayouts,
-            'revenueChart' => $revenueChart,
-            'pageTitle' => 'Platform Revenue Dashboard',
+            'period' => $period,
+            'now' => $now,
+            'before' => $before,
+            'ownWallets' => $own,
+            'heldWallets' => $held,
+            'payoutStats' => ['pending_count' => (clone $pending)->count(), 'pending_amount' => (float) (clone $pending)->sum('net_amount')],
+            'pendingPayouts' => (clone $pending)->with('user')->oldest()->limit(5)->get(),
+            'debtStats' => $this->debtService->getDebtStats(),
+            'recentTransactions' => PlatformTransaction::with(['wallet'])->latest()->limit(10)->get(),
         ]);
     }
 
@@ -126,15 +105,17 @@ class PlatformRevenueController extends Controller
             return $wallet;
         });
 
-        // คำนวณ totals — ภาษีหัก ณ ที่จ่ายรอนำส่งสรรพากร ไม่ใช่รายได้ จึงแยกออกจากยอดรายได้/รายจ่าย
-        $own = $wallets->where('slug', '!=', PlatformWallet::SLUG_WITHHOLDING_TAX);
+        // เงินเข้าออกของกระเป๋าไม่ใช่รายได้เสมอไป (มีเงินพักของผู้ขาย VAT กองทุน) ยอดรวมจึงมาจากนิยามกลาง
+        $today = $this->revenueService->getDailyStats(now());
+        $month = $this->revenueService->getMonthlyStats(now()->year, now()->month);
+        [$own, $held] = $wallets->partition(fn ($w) => in_array($w->slug, PlatformIncome::OWN_WALLETS, true));
         $totals = [
-            'total_balance' => $wallets->sum('balance'),
-            'today_income' => $own->sum('today_income'),
-            'today_expense' => $own->sum('today_expense'),
-            'month_income' => $own->sum('month_income'),
-            'month_expense' => $own->sum('month_expense'),
-            'withheld_tax' => (float) $wallets->where('slug', PlatformWallet::SLUG_WITHHOLDING_TAX)->sum('balance'),
+            'own_balance' => $own->sum('balance'),
+            'held_balance' => $held->sum('balance'),
+            'today_income' => $today['income'],
+            'today_expense' => $today['expense'],
+            'month_income' => $month['income'],
+            'month_expense' => $month['expense'],
         ];
 
         return view('admin.platform-revenue.wallets', [
@@ -189,19 +170,19 @@ class PlatformRevenueController extends Controller
 
         // Filters
         if ($request->wallet_id) {
-            $query->where('wallet_id', $request->wallet_id);
+            $query->where('platform_wallet_id', $request->integer('wallet_id'));
         }
 
-        if ($request->type) {
-            $query->where('type', $request->type);
+        if ($request->filled('type')) {
+            $query->where('type', (string) $request->string('type'));
         }
 
-        if ($request->date_from) {
-            $query->whereDate('created_at', '>=', $request->date_from);
+        if ($from = $this->dateInput($request, 'date_from')) {
+            $query->where('created_at', '>=', $from->startOfDay());
         }
 
-        if ($request->date_to) {
-            $query->whereDate('created_at', '<=', $request->date_to);
+        if ($to = $this->dateInput($request, 'date_to')) {
+            $query->where('created_at', '<=', $to->endOfDay());
         }
 
         $transactions = $query->latest()->paginate(30)->withQueryString();
@@ -223,96 +204,25 @@ class PlatformRevenueController extends Controller
      */
     public function reports(Request $request)
     {
-        $period = $request->period ?? 'monthly';
-        $year = $request->year ?? now()->year;
-        $month = $request->month ?? now()->month;
-
-        $reports = [];
-
-        if ($period === 'daily') {
-            // รายวันของเดือนที่เลือก
-            $daysInMonth = Carbon::create($year, $month)->daysInMonth;
-            for ($day = 1; $day <= $daysInMonth; $day++) {
-                $date = Carbon::create($year, $month, $day);
-                $reports[] = array_merge(
-                    ['date' => $date->format('Y-m-d')],
-                    $this->revenueService->getDailyStats($date)
-                );
-            }
-        } elseif ($period === 'monthly') {
-            // รายเดือนของปีที่เลือก
-            for ($m = 1; $m <= 12; $m++) {
-                $reports[] = array_merge(
-                    ['month' => $m, 'month_name' => Carbon::create($year, $m)->format('F')],
-                    $this->revenueService->getMonthlyStats($year, $m)
-                );
-            }
-        }
-
-        // สรุปรวม
-        $summary = $this->revenueService->getYearlyStats($year);
+        $period = $request->query('period') === 'daily' ? 'daily' : 'monthly';
+        $year = min(now()->year, max(2020, $request->integer('year', now()->year)));
+        $month = min(12, max(1, $request->integer('month', now()->month)));
 
         return view('admin.platform-revenue.reports', [
-            'reports' => $reports,
-            'summary' => $summary,
+            'reports' => $this->revenueService->breakdown($year, $period === 'daily' ? $month : null),
+            'summary' => $period === 'daily' ? $this->revenueService->getMonthlyStats($year, $month) : $this->revenueService->getYearlyStats($year),
             'period' => $period,
             'year' => $year,
             'month' => $month,
-            'pageTitle' => 'Revenue Reports',
         ]);
     }
 
-    /**
-     * สถิติคำขอถอนเงินในช่วงเวลา (แทน PayoutService::getPayoutStats ที่อ่านตารางว่าง)
-     *
-     * คีย์ยังเป็นชุดเดิมที่หน้า dashboard ใช้ แต่ตัวเลขมาจาก withdrawal_requests
-     * ซึ่งเป็นตารางที่ปุ่มถอนเงินของสมาชิก ผู้ขาย และแอปเขียนลงจริง
-     */
-    protected function withdrawalStats(Carbon $from, Carbon $to): array
+    /** วันที่จากตัวกรอง (พิมพ์มาผิดรูปแบบ = ไม่กรอง ไม่ทำให้หน้าพัง) */
+    private function dateInput(Request $request, string $key): ?CarbonImmutable
     {
-        $base = fn () => WithdrawalRequest::whereBetween('created_at', [$from, $to]);
+        $value = $request->query($key);
 
-        return [
-            'total_requests' => $base()->count(),
-            'total_gross_amount' => (float) $base()->sum('amount'),
-            'total_fee_amount' => (float) $base()->sum('fee'),
-            'total_net_amount' => (float) $base()->sum('net_amount'),
-            'pending_count' => $base()->pending()->count(),
-            'pending_amount' => (float) $base()->pending()->sum('net_amount'),
-            'completed_count' => $base()->completed()->count(),
-            'completed_amount' => (float) $base()->completed()->sum('net_amount'),
-        ];
-    }
-
-    /**
-     * ข้อมูลกราฟรายได้
-     */
-    protected function getRevenueChartData(int $days): array
-    {
-        $data = [
-            'labels' => [],
-            'fee' => [],
-            'vat' => [],
-            'mlm_pool' => [],
-            'payout' => [],
-        ];
-
-        for ($i = $days - 1; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $data['labels'][] = $date->locale('th')->translatedFormat('j M');
-
-            $dailyStats = $this->revenueService->getDailyStats($date);
-            $data['fee'][] = $dailyStats['by_wallet']['fee'] ?? 0;
-            $data['vat'][] = $dailyStats['by_wallet']['vat'] ?? 0;
-            $data['mlm_pool'][] = $dailyStats['by_wallet']['mlm_pool'] ?? 0;
-
-            // ยอดที่โอนออกจริงของวันนั้น
-            $data['payout'][] = WithdrawalRequest::completed()
-                ->whereDate('transfer_completed_at', $date)
-                ->sum('net_amount');
-        }
-
-        return $data;
+        return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) && strtotime($value) ? CarbonImmutable::parse($value) : null;
     }
 
     /**
@@ -322,57 +232,31 @@ class PlatformRevenueController extends Controller
      */
     public function exportReport(Request $request)
     {
-        $dateFrom = $request->date_from ?? now()->startOfMonth()->format('Y-m-d');
-        $dateTo = $request->date_to ?? now()->format('Y-m-d');
+        $from = ($this->dateInput($request, 'date_from') ?? CarbonImmutable::now()->startOfMonth())->startOfDay();
+        $to = ($this->dateInput($request, 'date_to') ?? CarbonImmutable::now())->endOfDay();
+        $transactions = PlatformTransaction::with(['wallet'])->whereBetween('created_at', [$from, $to])->orderBy('id');
 
-        $transactions = PlatformTransaction::with(['wallet'])
-            ->whereDate('created_at', '>=', $dateFrom)
-            ->whereDate('created_at', '<=', $dateTo)
-            ->orderBy('created_at')
-            ->get();
-
-        $filename = "platform-revenue-{$dateFrom}-to-{$dateTo}.csv";
-
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ];
-
-        $callback = function () use ($transactions) {
+        return response()->streamDownload(function () use ($transactions) {
             $file = fopen('php://output', 'w');
-
-            // BOM for UTF-8
-            fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
-
-            // Header row
-            fputcsv($file, [
-                'ID',
-                'วันที่',
-                'Wallet',
-                'ประเภท',
-                'จำนวนเงิน',
-                'ยอดคงเหลือ',
-                'รายละเอียด',
-                'อ้างอิง',
-            ]);
-
-            foreach ($transactions as $tx) {
-                fputcsv($file, [
+            // UTF-8 BOM ให้ Excel อ่านภาษาไทยถูก
+            fwrite($file, "\xEF\xBB\xBF");
+            fputcsv($file, ['ID', 'วันที่', 'กระเป๋า', 'ประเภท', 'สถานะ', 'จำนวนเงิน', 'ยอดคงเหลือ', 'รายละเอียด', 'อ้างอิง']);
+            // อ่านทีละก้อน เดือนที่รายการเยอะจะได้ไม่กินหน่วยความจำ
+            foreach ($transactions->lazyById(500) as $tx) {
+                fputcsv($file, array_map([UnifiedReportExport::class, 'safeCell'], [
                     $tx->id,
                     $tx->created_at->format('Y-m-d H:i:s'),
                     $tx->wallet->name ?? '-',
                     $tx->type,
+                    $tx->status,
                     $tx->amount,
                     $tx->balance_after,
                     $tx->description,
-                    $tx->reference_type ? "{$tx->reference_type}#{$tx->reference_id}" : '-',
-                ]);
+                    $tx->source_type ? "{$tx->source_type}#{$tx->source_id}" : '-',
+                ]));
             }
-
             fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        }, "platform-revenue-{$from->toDateString()}-to-{$to->toDateString()}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**

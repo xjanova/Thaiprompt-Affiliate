@@ -1,7 +1,7 @@
 {{-- Business Intelligence: วิเคราะห์ภาพรวมจากหลายระบบ --}}
 @extends('layouts.admin-royal')
 
-@section('title', $pageTitle ?? 'Business Intelligence Dashboard')
+@section('title', $pageTitle)
 
 @section('content')
 @include('admin.unified-reports._head', [
@@ -19,39 +19,41 @@
     $userTrends = collect($trends['users'] ?? []);
     $flow = collect($financeReport['daily_flow'] ?? []);
     $statusDist = collect($ecommerceReport['order_status_distribution'] ?? []);
-    $sources = ['ecommerce' => 'E-commerce', 'hotel' => 'โรงแรม', 'pos' => 'POS', 'service' => 'บริการ'];
+    $sources = collect($revenue['sources'] ?? [])->filter()->sortDesc();
     $typeLabels = ['unilevel_direct' => 'ยูนิเลเวล (ชั้นตรง)', 'unilevel_indirect' => 'ยูนิเลเวล (ชั้นลึก)', 'unilevel_rollup' => 'ยูนิเลเวล (Roll-up)', 'binary_pair' => 'ไบนารี (จับคู่)', 'binary_matching' => 'ไบนารี (Matching)', 'sponsor_bonus' => 'โบนัสผู้แนะนำ', 'rank_bonus' => 'โบนัสตำแหน่ง', 'leadership_bonus' => 'โบนัสผู้นำ', 'matching_bonus' => 'Matching โบนัส', 'pool_bonus' => 'โบนัสกองกลาง'];
     $statusLabels = ['pending' => 'รอดำเนินการ', 'processing' => 'กำลังดำเนินการ', 'confirmed' => 'ยืนยันแล้ว', 'paid' => 'ชำระแล้ว', 'shipped' => 'จัดส่งแล้ว', 'delivered' => 'ส่งถึงแล้ว', 'completed' => 'สำเร็จ', 'cancelled' => 'ยกเลิก', 'refunded' => 'คืนเงิน', 'failed' => 'ไม่สำเร็จ'];
 @endphp
 
 <div class="space-y-4 md:space-y-5">
     <x-royal.stats :items="[
-        ['label' => 'รายได้รวม', 'value' => '฿'.number_format($revenue['total'] ?? 0, 0), 'icon' => 'fa-baht-sign', 'tone' => 'success'],
+        ['label' => 'ยอดขายรวม', 'value' => '฿'.number_format($revenue['total'] ?? 0, 0), 'icon' => 'fa-baht-sign', 'tone' => 'success', 'note' => 'หักที่คืนลูกค้าแล้ว'],
         ['label' => 'ผู้ใช้', 'value' => number_format($summary['users']['total'] ?? 0), 'icon' => 'fa-users', 'tone' => 'info', 'note' => '+'.number_format($summary['users']['new'] ?? 0).' ใหม่'],
         ['label' => 'Affiliates', 'value' => number_format($mlm['total_affiliates'] ?? 0), 'icon' => 'fa-people-group', 'note' => number_format($mlm['active_affiliates'] ?? 0).' active'],
-        ['label' => 'คำสั่งซื้อ', 'value' => number_format($shop['total_orders'] ?? 0), 'icon' => 'fa-bag-shopping', 'tone' => 'warning', 'note' => number_format($shop['completed_orders'] ?? 0).' สำเร็จ'],
+        ['label' => 'คำสั่งซื้อร้านค้าออนไลน์', 'value' => number_format($shop['total_orders'] ?? 0), 'icon' => 'fa-bag-shopping', 'tone' => 'warning', 'note' => number_format($shop['paid_orders'] ?? 0).' จ่ายแล้ว'],
         ['label' => 'คอมมิชชั่น', 'value' => '฿'.number_format($mlm['total_commissions'] ?? 0, 0), 'icon' => 'fa-hand-holding-dollar', 'note' => '฿'.number_format($mlm['pending_commissions'] ?? 0, 0).' รอจ่าย'],
     ]" />
 
     <div class="tr-report">
-        @include('admin.unified-reports._chart', ['title' => 'แนวโน้มรายได้', 'icon' => 'fa-chart-line', 'height' => 320, 'cfg' => [
+        @include('admin.unified-reports._chart', ['title' => 'แนวโน้มยอดขายรวม', 'icon' => 'fa-chart-line', 'height' => 320, 'cfg' => [
             'type' => 'line', 'money' => true,
             'labels' => $revenueTrends->pluck('date')->all(),
-            'series' => [['label' => 'รายได้', 'data' => $revenueTrends->pluck('total')->all(), 'color' => '--tr-chart']],
+            'series' => [['label' => 'ยอดขาย', 'data' => $revenueTrends->pluck('total')->all(), 'color' => '--tr-chart']],
         ]])
 
-        <x-royal.card title="สัดส่วนรายได้" icon="fa-chart-pie" flush>
+        <x-royal.card title="ยอดขายมาจากไหน" icon="fa-chart-pie" flush>
             <div class="tr-table-wrap">
                 <table class="tr-table">
-                    <thead><tr><th>แหล่ง</th><th class="num">รายได้</th><th class="num">สัดส่วน</th></tr></thead>
+                    <thead><tr><th>แหล่ง</th><th class="num">ยอดขาย</th><th class="num">สัดส่วน</th></tr></thead>
                     <tbody>
-                        @foreach($sources as $key => $label)
+                        @forelse($sources as $key => $amount)
                             <tr>
-                                <td data-label="แหล่ง">{{ $label }}</td>
-                                <td data-label="รายได้" class="num">฿{{ number_format($revenue[$key] ?? 0, 0) }}</td>
-                                <td data-label="สัดส่วน" class="num">{{ ($revenue['total'] ?? 0) > 0 ? number_format(($revenue[$key] ?? 0) / $revenue['total'] * 100, 1).'%' : '—' }}</td>
+                                <td data-label="แหล่ง">{{ \App\Services\Analytics\SalesBySource::SOURCES[$key]['label'] }}</td>
+                                <td data-label="ยอดขาย" class="num">฿{{ number_format($amount, 0) }}</td>
+                                <td data-label="สัดส่วน" class="num">{{ $revenue['total'] > 0 ? number_format($amount / $revenue['total'] * 100, 1).'%' : '-' }}</td>
                             </tr>
-                        @endforeach
+                        @empty
+                            <tr><td colspan="3" class="full"><x-royal.empty /></td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -102,13 +104,13 @@
     </div>
 
     <x-royal.stats :items="[
-        ['label' => 'ฝากรวม', 'value' => '฿'.number_format($fin['total_deposits'] ?? 0, 0), 'icon' => 'fa-arrow-down', 'tone' => 'success'],
-        ['label' => 'ถอนรวม', 'value' => '฿'.number_format($fin['total_withdrawals'] ?? 0, 0), 'icon' => 'fa-arrow-up', 'tone' => 'danger'],
-        ['label' => 'Net Flow', 'value' => '฿'.number_format($net, 0), 'icon' => 'fa-scale-balanced', 'tone' => $net >= 0 ? 'success' : 'danger'],
+        ['label' => 'สมาชิกเติมเงิน', 'value' => '฿'.number_format($fin['total_deposits'] ?? 0, 0), 'icon' => 'fa-arrow-down', 'tone' => 'success'],
+        ['label' => 'โอนถอนให้แล้ว', 'value' => '฿'.number_format($fin['total_withdrawals'] ?? 0, 0), 'icon' => 'fa-arrow-up', 'tone' => 'danger'],
+        ['label' => 'เข้าลบออก', 'value' => '฿'.number_format($net, 0), 'icon' => 'fa-scale-balanced', 'tone' => $net >= 0 ? 'success' : 'danger'],
     ]" />
 
     <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
-        @include('admin.unified-reports._chart', ['title' => 'กระแสเงิน (Wallet) รายวัน', 'icon' => 'fa-chart-column', 'cfg' => [
+        @include('admin.unified-reports._chart', ['title' => 'เงินเติมเข้าและถอนออก', 'icon' => 'fa-chart-column', 'cfg' => [
             'type' => 'bar', 'money' => true,
             'labels' => $flow->pluck('date')->all(),
             'series' => [

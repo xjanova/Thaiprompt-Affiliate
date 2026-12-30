@@ -12,6 +12,8 @@ use App\Models\MlmMember;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\AdminWorkQueueService;
+use App\Services\Analytics\PlatformOverview;
+use App\Support\Analytics\Period;
 use App\Support\BoardVisibility;
 use Illuminate\Support\Facades\Cache;
 
@@ -33,9 +35,10 @@ class DashboardController extends Controller
             'rejected_commissions' => MlmCommission::where('status', 'rejected')->count(),
         ];
 
-        // Get monthly revenue data for chart (last 12 months)
+        // คอมมิชชันที่จ่ายแล้วลงเดือนตามวันที่จ่าย (แถวเก่าที่ไม่ได้จดวันจ่ายใช้วันที่เกิดแทน) ตรงกับหน้าภาพรวมสายงาน
+        $paidOn = 'COALESCE(paid_at, created_at)';
         $monthlyRevenue = MlmCommission::where('status', 'paid')
-            ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month, SUM(commission_amount) as total')
+            ->selectRaw("DATE_FORMAT({$paidOn}, '%Y-%m') as month, SUM(commission_amount) as total")
             ->groupBy('month')
             ->orderBy('month', 'desc')
             ->limit(12)
@@ -79,20 +82,16 @@ class DashboardController extends Controller
         \App\Services\Classroom\CourseHonours::prime($topAffiliates->pluck('user_id'));
 
         // Growth statistics
-        // ช่วงเดือนนี้/เดือนก่อนแบบระบุปีด้วย (whereMonth อย่างเดียวจะรวมเดือนเดียวกันของทุกปี)
-        // ใช้ subMonthNoOverflow กันวันที่ 31 เลื่อนข้ามไปเดือนเดิม
-        $thisMonthRange = [now()->startOfMonth(), now()->endOfMonth()];
-        $lastMonthRange = [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()];
+        // เดือนนี้ยังไม่จบ จึงเทียบกับเดือนก่อนถึงวันและเวลาเดียวกัน ไม่เอาไปเทียบเดือนเต็ม
+        $period = Period::preset('this_month');
+        $users = fn ($from, $to) => User::whereBetween('created_at', [$from, $to])->count();
+        $userGrowth = Period::change($users($period->from, $period->to), $users($period->previousFrom, $period->previousTo));
 
-        $thisMonthUsers = User::whereBetween('created_at', $thisMonthRange)->count();
-        $lastMonthUsers = User::whereBetween('created_at', $lastMonthRange)->count();
-        $userGrowth = $lastMonthUsers > 0 ? (($thisMonthUsers - $lastMonthUsers) / $lastMonthUsers) * 100 : 0;
+        $paid = fn ($from, $to) => (float) MlmCommission::where('status', 'paid')->whereRaw("{$paidOn} BETWEEN ? AND ?", [$from, $to])->sum('commission_amount');
+        $revenueGrowth = Period::change($paid($period->from, $period->to), $paid($period->previousFrom, $period->previousTo));
 
-        $thisMonthRevenue = MlmCommission::where('status', 'paid')
-            ->whereBetween('created_at', $thisMonthRange)->sum('commission_amount');
-        $lastMonthRevenue = MlmCommission::where('status', 'paid')
-            ->whereBetween('created_at', $lastMonthRange)->sum('commission_amount');
-        $revenueGrowth = $lastMonthRevenue > 0 ? (($thisMonthRevenue - $lastMonthRevenue) / $lastMonthRevenue) * 100 : 0;
+        // ยอดขายและรายได้วันนี้ (ชุดเดียวกับหน้าภาพรวม) · อ่านไม่ได้ = ไม่แสดงแถวนี้ คิวงานต้องเปิดได้เสมอ
+        $todayMetrics = rescue(fn () => app(PlatformOverview::class)->get(Period::preset('today'))['metrics'], null);
 
         // Crypto data
         $cryptoRates = [];
@@ -161,6 +160,7 @@ class DashboardController extends Controller
             'topAffiliates',
             'userGrowth',
             'revenueGrowth',
+            'todayMetrics',
             'cryptoRates',
             'cryptoWithdrawals',
             'cryptoTransactionsCount',

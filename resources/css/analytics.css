@@ -1,0 +1,124 @@
+/* ===========================================================================
+ * หน้าวิเคราะห์ข้อมูล (ใช้ร่วมกันทุกฝั่ง) — คู่กับ <x-analytics.*>
+ *
+ * สีทั้งหมดอ่านจากตัวแปร --an-* ธีมไหนจะใช้ก็กำหนดชุดนี้ชุดเดียว
+ * ตอนนี้ผูกกับธีมหลังบ้าน (--tr-*) ฝั่งอื่นเพิ่มบล็อกของตัวเองต่อท้ายส่วนที่ 1
+ * =========================================================================== */
+
+/* 1) ตัวแปรของแต่ละธีม */
+html.tr-theme {
+  --an-surface: var(--tr-surface); --an-raised: var(--tr-raised); --an-sunken: var(--tr-sunken);
+  --an-border: var(--tr-border); --an-line: var(--tr-line);
+  --an-ink: var(--tr-ink); --an-muted: var(--tr-muted); --an-link: var(--tr-link);
+  --an-series: var(--tr-chart); --an-accent: var(--tr-gold-line);
+  --an-good: var(--tr-success); --an-good-soft: var(--tr-success-soft);
+  --an-warn: var(--tr-warning); --an-warn-soft: var(--tr-warning-soft);
+  --an-bad: var(--tr-danger); --an-bad-soft: var(--tr-danger-soft);
+  --an-info: var(--tr-info); --an-info-soft: var(--tr-info-soft);
+  --an-on: var(--tr-on-primary); --an-primary: var(--tr-primary);
+  --an-num: var(--tr-font-num); --an-pop: var(--tr-shadow-pop);
+}
+
+/* 2) แถบเลือกช่วงเวลา: เลื่อนแนวนอนบนมือถือ ปุ่มสูงพอให้นิ้วกด */
+.an-period { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.an-pills { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.an-pills::-webkit-scrollbar { display: none; }
+.an-pill { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--an-border); border-radius: 999px; background: var(--an-surface); color: var(--an-ink); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.an-pill:hover { background: var(--an-sunken); }
+.an-pill[aria-current], .an-pill[aria-pressed="true"] { background: var(--an-primary); border-color: var(--an-primary); color: var(--an-on); }
+.an-range { font-size: 13.5px; color: var(--an-muted); }
+.an-range b { color: var(--an-ink); font-weight: 600; }
+.an-custom { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.an-custom label { display: grid; gap: 4px; font-size: 13px; color: var(--an-muted); }
+
+/* 3) ตัวเลขสำคัญ */
+.an-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.an-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 16px; border: 1px solid var(--an-border); border-radius: 12px; background: var(--an-surface); }
+.an-kpi-l { font-size: 13.5px; color: var(--an-muted); }
+.an-kpi-v { font-family: var(--an-num); font-size: 22px; font-weight: 700; line-height: 1.3; color: var(--an-ink); overflow-wrap: anywhere; }
+.an-kpi-n { font-size: 12.5px; color: var(--an-muted); }
+.an-kpi.is-hero { grid-column: span 2; }
+.an-kpi.is-hero .an-kpi-v { font-size: clamp(32px, 8vw, 46px); line-height: 1.15; }
+@media (min-width: 768px) {
+  .an-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .an-kpi.is-hero { grid-column: span 3; }
+}
+@media (min-width: 1280px) {
+  .an-kpis { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
+  .an-kpi.is-hero { grid-column: auto; grid-row: span 2; justify-content: center; padding: 20px 24px; }
+}
+
+/* หน้าที่มีสามหรือสี่ตัว */
+@media (min-width: 768px) {
+  .an-kpis.is-three { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); }
+  .an-kpis.is-three .is-hero { grid-column: auto; grid-row: auto; justify-content: center; }
+  .an-kpis.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* เทียบช่วงก่อน: ลูกศร + ตัวเลข + ข้อความ ไม่พึ่งสีอย่างเดียว */
+.an-delta { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--an-muted); }
+.an-delta.is-good { color: var(--an-good); }
+.an-delta.is-bad { color: var(--an-bad); }
+.an-delta small { font-size: 12.5px; font-weight: 400; color: var(--an-muted); }
+
+/* 4) คำแนะนำ */
+.an-tips { margin: 0; padding: 0; list-style: none; }
+.an-tip { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 12px; padding: 14px 18px; border-top: 1px solid var(--an-line); }
+.an-tip:first-child { border-top: 0; }
+.an-tip-i { grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--an-info-soft); color: var(--an-info); }
+.an-tip.is-bad .an-tip-i { background: var(--an-bad-soft); color: var(--an-bad); }
+.an-tip.is-warn .an-tip-i { background: var(--an-warn-soft); color: var(--an-warn); }
+.an-tip.is-good .an-tip-i { background: var(--an-good-soft); color: var(--an-good); }
+.an-tip strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--an-ink); }
+.an-tip p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--an-muted); }
+.an-tip a { justify-self: start; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--an-link); text-decoration: none; }
+.an-tip a:hover { text-decoration: underline; }
+.an-more { width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--an-line); background: none; color: var(--an-link); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+@media (min-width: 900px) {
+  .an-tip { grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; }
+  .an-tip-i { grid-row: auto; }
+}
+
+/* 5) กราฟเส้น: เส้นปัจจุบัน + เส้นช่วงก่อน (วาดเป็น SVG จากฝั่งเซิร์ฟเวอร์ เห็นได้แม้ไม่มี JS) */
+.an-chart-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+.an-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--an-muted); }
+.an-legend span { display: inline-flex; white-space: nowrap; align-items: center; gap: 7px; }
+.an-legend i { width: 18px; height: 0; border-top: 2px solid var(--an-series); border-radius: 2px; }
+.an-legend i.is-before { border-top-color: var(--an-muted); opacity: .7; }
+.an-plot { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; }
+.an-y { display: flex; flex-direction: column; justify-content: space-between; height: 240px; font-family: var(--an-num); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; color: var(--an-muted); }
+.an-y span { line-height: 1; transform: translateY(-50%); }
+.an-y span:last-child { transform: translateY(50%); }
+.an-area { position: relative; height: 240px; touch-action: pan-y; outline-offset: 4px; }
+.an-area svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.an-grid { stroke: var(--an-line); stroke-width: 1; }
+.an-now { fill: none; stroke: var(--an-series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.an-fill { fill: var(--an-series); opacity: .1; }
+.an-before { fill: none; stroke: var(--an-muted); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; opacity: .55; }
+.an-x { grid-column: 2; position: relative; height: 26px; font-size: 12px; color: var(--an-muted); }
+.an-x span { position: absolute; top: 8px; transform: translateX(-50%); white-space: nowrap; }
+.an-x span:first-child { transform: none; }
+.an-x span:last-child { transform: translateX(-100%); }
+.an-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--an-muted); pointer-events: none; }
+.an-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid var(--an-surface); border-radius: 50%; background: var(--an-series); pointer-events: none; }
+.an-hint { position: absolute; z-index: 5; top: 6px; min-width: 150px; padding: 9px 12px; border: 1px solid var(--an-border); border-radius: 10px; background: var(--an-surface); box-shadow: var(--an-pop); font-size: 12.5px; line-height: 1.5; color: var(--an-muted); pointer-events: none; }
+.an-hint b { display: block; font-family: var(--an-num); font-size: 15px; color: var(--an-ink); }
+
+/* 6) รายการพร้อมแท่งสัดส่วน (แหล่งยอดขาย รายได้ ต้นทุน) */
+.an-bars { margin: 0; padding: 0; list-style: none; }
+.an-bars > li { border-top: 1px solid var(--an-line); }
+.an-bars > li:first-child { border-top: 0; }
+.an-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 11px 18px; color: inherit; text-decoration: none; }
+a.an-bar:hover { background: var(--an-raised); }
+.an-bar-l { font-size: 14px; font-weight: 500; color: var(--an-ink); }
+.an-bar-v { font-family: var(--an-num); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; color: var(--an-ink); white-space: nowrap; }
+.an-bar-s { font-size: 12.5px; color: var(--an-muted); }
+.an-bar-s:last-child { text-align: right; }
+.an-track { grid-column: span 2; height: 8px; border-radius: 4px; background: var(--an-sunken); overflow: hidden; }
+.an-track i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--an-series); }
+.an-track.is-cost i { background: var(--an-accent); }
+.an-sum { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--an-border); font-size: 14px; color: var(--an-muted); }
+.an-sum b { font-family: var(--an-num); font-size: 17px; font-variant-numeric: tabular-nums; color: var(--an-ink); }
+.an-sub { padding: 12px 18px 4px; font-size: 13px; font-weight: 600; color: var(--an-muted); }
+.an-foot { padding: 0 18px 14px; font-size: 12.5px; line-height: 1.55; color: var(--an-muted); }
+.an-note { margin: 4px 0 0; font-size: 12.5px; color: var(--an-muted); }
