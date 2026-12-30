@@ -1064,6 +1064,26 @@ class SourcingTest extends TestCase
         $this->assertEquals(5000 - (float) $child->fresh()->price, $this->walletBalance($buyer));
     }
 
+    public function test_goods_that_ship_from_lazada_are_never_offered_a_rider_or_a_shop_pickup(): void
+    {
+        [$buyer, $child] = $this->buyerAtTheCheckout();
+        // ร้านทางการเปิดหน้าร้าน + ไรเดอร์ + รับที่ร้านเมื่อไร ของจาก Lazada ก็ยังไม่ได้อยู่ที่ร้าน
+        [, $store] = $this->makeSellerWithStore();
+        $store->update(['user_id' => $child->seller_id, 'rider_delivery_enabled' => true, 'store_pickup_enabled' => true,
+            'pickup_latitude' => 13.7563, 'pickup_longitude' => 100.5018]);
+        $this->assertTrue($store->canUseRiderDelivery() && $store->canOfferStorePickup());
+
+        $quote = $this->actingAs($buyer)->getJson(route('checkout.quote'))->assertOk();
+        $this->assertSame([false, false], [$quote->json('data.summary.rider_available'), $quote->json('data.summary.pickup_available')]);
+        $this->assertSame((int) $store->id, $quote->json('data.stores.0.store_id'));
+        $this->assertSame('สินค้าจาก Lazada ส่งเป็นพัสดุถึงบ้านเท่านั้น', $quote->json('data.stores.0.rider.reason'));
+        $this->assertSame($quote->json('data.stores.0.rider.reason'), $quote->json('data.stores.0.pickup.reason'));
+
+        // ร้านลิงก์ Lazada: ไม่ขึ้นป้ายส่งด่วน แม้สวิตช์ในร้านจะเปิดอยู่
+        $store->update(['store_type' => \App\Models\VendorStore::STORE_TYPE_LAZADA]);
+        $this->assertFalse($store->fresh()->canUseRiderDelivery() || $store->fresh()->canOfferStorePickup());
+    }
+
     public function test_goods_sold_out_at_lazada_are_refused_before_paying_and_the_check_can_be_switched_off(): void
     {
         [$buyer, $child, $order] = $this->buyerAtTheCheckout();

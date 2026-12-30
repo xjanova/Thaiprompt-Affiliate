@@ -328,10 +328,12 @@ class VendorStore extends Model
 
     /**
      * ร้านนี้รับส่งด้วยไรเดอร์ได้จริงหรือไม่ (เปิดตัวเลือก + มีพิกัดจุดรับของ + ร้านเปิดอยู่)
+     * ร้านสินค้า Lazada/AliExpress ส่งตรงจากต้นทาง ไม่มีของที่ร้านให้ไรเดอร์หรือลูกค้ามารับ
      */
     public function canUseRiderDelivery(): bool
     {
         return (bool) $this->rider_delivery_enabled
+            && ! $this->isAffiliateStore()
             && $this->hasPickupLocation()
             && (bool) $this->is_active
             && ! in_array($this->status, ['suspended', 'closed'], true);
@@ -343,6 +345,7 @@ class VendorStore extends Model
     public function canOfferStorePickup(): bool
     {
         return (bool) $this->store_pickup_enabled
+            && ! $this->isAffiliateStore()
             && $this->hasPickupLocation()
             && (bool) $this->is_active
             && ! in_array($this->status, ['suspended', 'closed'], true);

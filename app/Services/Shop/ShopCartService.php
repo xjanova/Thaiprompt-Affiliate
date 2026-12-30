@@ -409,8 +409,13 @@ class ShopCartService
             'prep_minutes' => null, 'rider_to_shop_minutes' => null, 'eta_min_minutes' => null, 'eta_max_minutes' => null,
         ];
 
+        // 🏬 ของที่ส่งตรงจาก Lazada ไม่ได้อยู่ที่ร้าน → ไม่มีของให้ไรเดอร์หรือลูกค้ามารับ ส่งเป็นพัสดุอย่างเดียว
+        $fromOutside = collect($group['lines'])->contains(fn ($line) => TpixPriceService::isExternalProduct($line['product']));
+
         if (! $group['has_physical']) {
             $rider['reason'] = 'สินค้าดิจิทัลไม่ต้องจัดส่ง';
+        } elseif ($fromOutside) {
+            $rider['reason'] = 'สินค้าจาก Lazada ส่งเป็นพัสดุถึงบ้านเท่านั้น';
         } elseif (! $store || ! $store->canUseRiderDelivery()) {
             $rider['reason'] = 'ร้านนี้ยังไม่เปิดส่งด้วยไรเดอร์';
         } elseif (! $address) {
@@ -477,6 +482,8 @@ class ShopCartService
         $pickup = ['available' => false, 'reason' => null, 'point' => null];
         if (! $group['has_physical']) {
             $pickup['reason'] = 'สินค้าดิจิทัลไม่ต้องรับที่ร้าน';
+        } elseif ($fromOutside) {
+            $pickup['reason'] = 'สินค้าจาก Lazada ส่งเป็นพัสดุถึงบ้านเท่านั้น';
         } elseif (! $store || ! $store->canOfferStorePickup()) {
             $pickup['reason'] = 'ร้านนี้ยังไม่เปิดให้รับสินค้าที่ร้าน';
         } else {
