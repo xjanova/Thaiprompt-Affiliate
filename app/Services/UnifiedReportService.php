@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\AiBotProfile;
+use App\Models\ClassroomCourse;
+use App\Models\ClassroomEnrollment;
 use App\Models\CryptoTransaction;
 use App\Models\HotelBooking;
 use App\Models\MlmCommission;
@@ -352,7 +354,8 @@ class UnifiedReportService
                 'name_en' => 'HRM',
                 'icon' => 'user-tie',
                 'description' => 'รายงานพนักงาน การลา เงินเดือน',
-                'available' => true,
+                // ตารางพนักงานตอนนี้เป็นของร้านค้าแต่ละร้าน ยังไม่มีข้อมูลพนักงานของแพลตฟอร์ม
+                'available' => false,
             ],
             [
                 'id' => 'learning',
@@ -1145,93 +1148,58 @@ class UnifiedReportService
     // =================================================================
 
     /**
-     * สถิติการเรียนรู้ภาพรวม
+     * สถิติการเรียนรู้ภาพรวม (ห้องเรียนไทยพร้อม) · อัตราเรียนจบคิดจากคนที่เริ่มเรียนในช่วงนี้
      */
     protected function getLearningStats(array $dates): array
     {
-        $totalCourses = 0;
-        $totalEnrollments = 0;
-        $completions = 0;
-
-        if (class_exists(\App\Models\Course::class)) {
-            $totalCourses = \App\Models\Course::where('status', 'published')->count();
-        }
-
-        if (class_exists(\App\Models\Enrollment::class)) {
-            $totalEnrollments = \App\Models\Enrollment::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
-            $completions = \App\Models\Enrollment::whereBetween('completed_at', [$dates['start'], $dates['end']])->count();
-        }
+        $started = ClassroomEnrollment::whereBetween('enrolled_at', [$dates['start'], $dates['end']]);
+        $total = (clone $started)->count();
+        $finished = (clone $started)->whereNotNull('completed_at')->count();
 
         return [
-            'total_courses' => $totalCourses,
-            'total_enrollments' => $totalEnrollments,
-            'completions' => $completions,
-            'completion_rate' => $totalEnrollments > 0 ? round(($completions / $totalEnrollments) * 100, 2) : 0,
+            'total_courses' => ClassroomCourse::where('is_active', true)->count(),
+            'total_enrollments' => $total,
+            'completions' => ClassroomEnrollment::whereBetween('completed_at', [$dates['start'], $dates['end']])->count(),
+            'completion_rate' => $total > 0 ? round($finished / $total * 100, 1) : 0,
         ];
     }
 
     /**
-     * สถิติหลักสูตร
+     * คอร์สที่มีคนเริ่มเรียนมากสุด
      */
     protected function getCourseStats(array $dates): array
     {
-        if (! class_exists(\App\Models\Course::class)) {
-            return [];
-        }
-
-        return \App\Models\Course::where('status', 'published')
-            ->withCount(['enrollments' => function ($query) use ($dates) {
-                $query->whereBetween('created_at', [$dates['start'], $dates['end']]);
-            }])
-            ->orderByDesc('enrollments_count')
-            ->limit(10)
-            ->get(['id', 'title', 'enrollments_count'])
-            ->toArray();
+        return $this->courseRows($dates)->take(10)->map(fn ($row) => ['id' => $row->id, 'title' => $row->title, 'enrollments_count' => (int) $row->total_enrollments])->values()->all();
     }
 
     /**
-     * สถิติการลงทะเบียน
+     * คนเริ่มเรียนรายวัน (วันที่ไม่มีเป็นศูนย์)
      */
     protected function getEnrollmentStats(array $dates): array
     {
-        if (! class_exists(\App\Models\Enrollment::class)) {
-            return [];
-        }
+        $period = $dates['period'];
+        $rows = ClassroomEnrollment::whereBetween('enrolled_at', [$dates['start'], $dates['end']])->toBase()
+            ->selectRaw($period->bucketSql('enrolled_at').' as bucket, COUNT(*) as count')->groupBy('bucket')->pluck('count', 'bucket');
 
-        return \App\Models\Enrollment::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->selectRaw('DATE(created_at) as date, COUNT(*) as count')
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get()
-            ->toArray();
+        return collect($period->buckets())->map(fn ($label, $key) => ['date' => $label, 'count' => (int) ($rows[$key] ?? 0)])->values()->all();
     }
 
     /**
-     * อัตราการสำเร็จหลักสูตร
+     * อัตราเรียนจบรายคอร์ส
      */
     protected function getCourseCompletionRate(array $dates): array
     {
-        if (! class_exists(\App\Models\Course::class)) {
-            return [];
-        }
+        return $this->courseRows($dates)->map(fn ($row) => [
+            'title' => $row->title, 'total_enrollments' => (int) $row->total_enrollments, 'completions' => (int) $row->completions,
+            'completion_rate' => $row->total_enrollments > 0 ? round($row->completions / $row->total_enrollments * 100, 1) : 0,
+        ])->all();
+    }
 
-        return DB::table('enrollments')
-            ->join('courses', 'enrollments.course_id', '=', 'courses.id')
-            ->whereBetween('enrollments.created_at', [$dates['start'], $dates['end']])
-            ->select(
-                'courses.title',
-                DB::raw('COUNT(*) as total_enrollments'),
-                DB::raw('SUM(CASE WHEN enrollments.completed_at IS NOT NULL THEN 1 ELSE 0 END) as completions')
-            )
-            ->groupBy('courses.id', 'courses.title')
-            ->get()
-            ->map(function ($item) {
-                $item->completion_rate = $item->total_enrollments > 0
-                    ? round(($item->completions / $item->total_enrollments) * 100, 2)
-                    : 0;
-
-                return $item;
-            })
-            ->toArray();
+    private function courseRows(array $dates): \Illuminate\Support\Collection
+    {
+        return DB::table('classroom_enrollments as e')->join('classroom_courses as c', 'c.id', '=', 'e.course_id')
+            ->whereBetween('e.enrolled_at', [$dates['start'], $dates['end']])
+            ->selectRaw('c.id, c.title, COUNT(*) as total_enrollments, SUM(e.completed_at IS NOT NULL) as completions')
+            ->groupBy('c.id', 'c.title')->orderByDesc('total_enrollments')->get();
     }
 }

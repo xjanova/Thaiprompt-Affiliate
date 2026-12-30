@@ -1193,7 +1193,9 @@ class WalletService
      */
     public function periodTotals(Wallet $wallet, \DateTimeInterface $since): array
     {
-        $base = fn () => WalletTransaction::where('wallet_id', $wallet->id)->where('created_at', '>=', $since);
+        // ย้ายเงินระหว่างกระเป๋าของตัวเอง (กระเป๋าร้าน ไรเดอร์ ส่วนตัว) ไม่ใช่รายรับหรือรายจ่าย
+        $base = fn () => WalletTransaction::where('wallet_id', $wallet->id)->where('created_at', '>=', $since)
+            ->where(fn ($q) => $q->whereNull('reference_type')->orWhere('reference_type', '!=', WalletIncomeSource::OWN_TRANSFER));
 
         $refunds = $base()->refunds()->get(['id', 'wallet_id', 'type', 'amount', 'reference_type', 'reference_id', 'metadata']);
         $spent = (float) $base()->outgoing()->sum('amount');

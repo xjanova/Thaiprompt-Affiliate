@@ -55,7 +55,7 @@
     {{-- รายงาน --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px;" data-tour="shop.live-show.report">
         <x-seller-kit.stat label="ยอดขายจากไลฟ์" :value="'฿'.number_format((float) $report['sales_amount'], 2)" icon="💰" tone="gold"
-                           :hint="'ชำระแล้ว ฿'.number_format((float) $report['paid_sales_amount'], 2)" />
+                           :hint="$report['waiting_orders_count'] > 0 ? 'รอชำระอีก ฿'.number_format((float) $report['waiting_sales_amount'], 2) : 'เฉพาะที่ชำระแล้ว'" />
         <x-seller-kit.stat label="ออเดอร์" :value="number_format((int) $report['orders_count'])" icon="🧾" tone="ok"
                            :hint="number_format((int) $report['units_sold']).' ชิ้น · '.number_format((int) $report['buyers_count']).' ผู้ซื้อ'" />
         <x-seller-kit.stat label="คนดูทั้งหมด" :value="number_format((int) $report['total_viewers'])" icon="👁️" tone="info"

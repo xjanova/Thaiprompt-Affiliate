@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\Shop\ShopPresenter;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * แปลงข้อมูลไลฟ์เป็นรูปแบบที่หน้าเว็บ/แอปใช้
@@ -213,18 +214,15 @@ class LivePresenter
      */
     public function report(LiveSession $session): array
     {
+        // ยอดขาย = เงินที่จ่ายแล้วหักที่คืน · ออเดอร์ที่ยังไม่จ่ายแยกไว้ต่างหาก (หลายใบหมดเวลาโดยไม่จ่าย)
         $orders = Order::where('live_session_id', $session->id)->whereNotIn('status', ['cancelled', 'refunded']);
+        $paid = fn () => (clone $orders)->where('payment_status', 'paid');
 
-        $ordersCount = (clone $orders)->count();
-        $sales = round((float) (clone $orders)->sum('total_amount'), 2);
-        $paidSales = round((float) (clone $orders)->where('payment_status', 'paid')->sum('total_amount'), 2);
-        $buyers = (clone $orders)->distinct()->count('user_id');
-
-        $units = (int) OrderItem::query()
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->where('orders.live_session_id', $session->id)
-            ->whereNotIn('orders.status', ['cancelled', 'refunded'])
-            ->sum('order_items.quantity');
+        $ordersCount = $paid()->count();
+        $sales = round((float) $paid()->sum(DB::raw('total_amount - LEAST(COALESCE(refunded_amount, 0), total_amount)')), 2);
+        $waiting = (clone $orders)->where('payment_status', '!=', 'paid');
+        $buyers = $paid()->distinct()->count('user_id');
+        $units = (int) OrderItem::whereIn('order_id', $paid()->select('id'))->sum(DB::raw('GREATEST(CAST(quantity AS SIGNED) - CAST(COALESCE(refunded_quantity, 0) AS SIGNED), 0)'));
 
         $viewers = (int) $session->total_viewers;
         $seconds = $session->started_at
@@ -234,7 +232,10 @@ class LivePresenter
         return [
             'orders_count' => $ordersCount,
             'sales_amount' => $sales,
-            'paid_sales_amount' => $paidSales,
+            // แอปรุ่นเดิมอ่านช่องนี้ เก็บไว้ให้ตรงกัน
+            'paid_sales_amount' => $sales,
+            'waiting_orders_count' => (clone $waiting)->count(),
+            'waiting_sales_amount' => round((float) (clone $waiting)->sum('total_amount'), 2),
             'units_sold' => $units,
             'buyers_count' => $buyers,
             'total_viewers' => $viewers,
