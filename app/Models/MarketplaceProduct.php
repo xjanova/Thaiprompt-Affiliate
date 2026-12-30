@@ -98,6 +98,11 @@ class MarketplaceProduct extends Model
         'affiliate_link_fetched_at' => 'datetime',
         'is_available' => 'boolean',
         'stock_checked_at' => 'datetime',
+        'stock_asked_at' => 'datetime',
+        'stock_missing_since' => 'datetime',
+        'stock_missed_days' => 'integer',
+        'stock_hidden_at' => 'datetime',
+        'stock_keep_until' => 'datetime',
         'is_active' => 'boolean',
         'images' => 'array',
         'attributes' => 'array',
@@ -116,6 +121,14 @@ class MarketplaceProduct extends Model
 
     /** ตีกลับ — ห้ามใช้ทุกกรณี */
     public const APPROVAL_REJECTED = 'rejected';
+
+    /** stock_state — คำตอบล่าสุดของ Lazada (ว่าง = ยังไม่เคยถาม) */
+    public const STOCK_IN = 'in_stock';
+
+    public const STOCK_OUT = 'sold_out';
+
+    /** Lazada ไม่ตอบถึงสินค้านี้ ไม่ได้แปลว่าหมด */
+    public const STOCK_UNKNOWN = 'unknown';
 
     /**
      * Get the account that owns this product
@@ -268,6 +281,36 @@ class MarketplaceProduct extends Model
     }
 
     /**
+     * Scope: สินค้าลิงก์ที่ลูกค้าไปถึงได้ (หน้าร้านหรือแชท) — ต้องถามสต็อกจาก Lazada ทุกวัน
+     */
+    public function scopeStockWatched($query)
+    {
+        return $query->where('fulfillment_mode', 'affiliate')
+            ->where('is_active', true)
+            ->whereNotNull('affiliate_url')
+            ->where('affiliate_url', '!=', '');
+    }
+
+    /**
+     * Scope: เฉพาะที่มีสินค้าอยู่บนหน้าร้านของเรา
+     */
+    public function scopeOnStorefront($query)
+    {
+        return $query->whereIn('external_product_id', Product::where('is_affiliate', true)
+            ->where('external_platform', 'lazada')->whereNotNull('external_product_id')->select('external_product_id'));
+    }
+
+    /**
+     * Scope: ซื้อที่ Lazada ไม่ได้แล้ว = Lazada ตอบว่าหมด หรือไม่ตอบติดกันครบกำหนดวัน (ยกเว้นชิ้นที่แอดมินสั่งให้แสดงต่อ)
+     */
+    public function scopeStockGone($query, int $days)
+    {
+        return $query->where(fn ($q) => $q->where('stock_state', self::STOCK_OUT)
+            ->orWhere(fn ($missing) => $missing->where('stock_state', self::STOCK_UNKNOWN)->where('stock_missed_days', '>=', $days)))
+            ->where(fn ($q) => $q->whereNull('stock_keep_until')->orWhere('stock_keep_until', '<=', now()));
+    }
+
+    /**
      * Scope to search products
      */
     public function scopeSearch($query, $search)
@@ -339,6 +382,7 @@ class MarketplaceProduct extends Model
     {
         return $query->where('is_active', true)
             ->where('is_available', true)
+            ->whereNull('stock_hidden_at')
             ->whereNotNull('affiliate_url')
             ->where('affiliate_url', '!=', '')
             ->whereNotNull('main_image_url')

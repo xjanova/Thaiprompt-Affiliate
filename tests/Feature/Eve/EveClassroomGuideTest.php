@@ -47,6 +47,9 @@ class EveClassroomGuideTest extends TestCase
             $this->assertSame($title, $this->find($actor, $question)['title'] ?? null, $question);
         }
 
+        // ถามถึงป้ายไวนิลตรงๆ ต้องได้บทป้าย (คำถาม QR ทั่วไปด้านบนยังต้องได้บทสร้าง QR)
+        $this->assertStringContainsString('ป้าย', $this->find($actor, 'ป้ายไวนิลหน้าร้านทำยังไง')['title'] ?? '');
+
         // เรื่องอยู่แค่ในเนื้อบท ไม่ได้อยู่ในชื่อบทหรือหัวข้อ
         $this->assertStringContainsString('รหัสกู้คืน', $this->find($actor, 'รหัสกู้คืนคืออะไร')['excerpt'] ?? '');
 

@@ -53,14 +53,14 @@
 <section data-tour="wallet.transactions.stats" class="nvm-kpis nvm-kpis--3" aria-label="สรุปยอด">
     <div class="nvm-card nvm-kpi">
         <img class="nvm-kpi__img" src="{{ asset('images/nova/wallet/deposit.webp') }}" alt="" width="78" height="78" loading="lazy">
-        <div class="nvm-kpi__lbl">รายรับทั้งหมด</div>
-        <div class="nvm-kpi__en nvm-latin">Total income</div>
+        <div class="nvm-kpi__lbl">เงินเข้าทั้งหมด</div>
+        <div class="nvm-kpi__en nvm-latin">Money in</div>
         <div class="nvm-kpi__val nvm-num">฿{{ number_format((float) $wallet->total_income, 2) }}</div>
     </div>
     <div class="nvm-card nvm-kpi">
         <img class="nvm-kpi__img" src="{{ asset('images/nova/wallet/withdraw.webp') }}" alt="" width="78" height="78" loading="lazy">
-        <div class="nvm-kpi__lbl">รายจ่ายทั้งหมด</div>
-        <div class="nvm-kpi__en nvm-latin">Total spent</div>
+        <div class="nvm-kpi__lbl">เงินออกทั้งหมด</div>
+        <div class="nvm-kpi__en nvm-latin">Money out</div>
         <div class="nvm-kpi__val nvm-num">฿{{ number_format((float) $wallet->total_expense, 2) }}</div>
     </div>
     <div class="nvm-card nvm-kpi">

@@ -9,6 +9,7 @@ use App\Models\PaymentTransaction;
 use App\Models\SecurityLog;
 use App\Models\SystemAnalytic;
 use App\Models\User;
+use App\Services\Analytics\RequestWindow;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -85,22 +86,18 @@ class AnalyticsService
         // Active sessions
         $metrics['active_sessions'] = $this->getActiveSessionsCount();
 
-        // Request rate and response time (from cache if available)
-        $requestMetrics = $this->getRequestMetrics();
-        $metrics['request_rate'] = $requestMetrics['rate'] ?? 0;
-        $metrics['avg_response_time'] = $requestMetrics['avg_time'] ?? null;
-        $metrics['p50_response_time'] = $requestMetrics['p50'] ?? null;
-        $metrics['p95_response_time'] = $requestMetrics['p95'] ?? null;
-        $metrics['p99_response_time'] = $requestMetrics['p99'] ?? null;
-
-        // Error metrics (from logs or cache)
-        $errorMetrics = $this->getErrorMetrics();
-        $metrics['error_count'] = $errorMetrics['count'] ?? 0;
-        $metrics['error_rate'] = $errorMetrics['rate'] ?? 0;
-        $metrics['http_2xx'] = $errorMetrics['2xx'] ?? 0;
-        $metrics['http_3xx'] = $errorMetrics['3xx'] ?? 0;
-        $metrics['http_4xx'] = $errorMetrics['4xx'] ?? 0;
-        $metrics['http_5xx'] = $errorMetrics['5xx'] ?? 0;
+        // คำขอและเวลาตอบกลับของ 5 นาทีล่าสุดที่จบแล้ว
+        $requests = RequestWindow::last();
+        $metrics['request_rate'] = $requests['rate'];
+        $metrics['avg_response_time'] = $requests['avg'];
+        $metrics['p50_response_time'] = $requests['p50'];
+        $metrics['p95_response_time'] = $requests['p95'];
+        $metrics['p99_response_time'] = $requests['p99'];
+        $metrics['error_count'] = $requests['errors'];
+        $metrics['error_rate'] = $requests['error_rate'];
+        foreach ($requests['codes'] as $group => $count) {
+            $metrics['http_'.$group] = $count;
+        }
 
         return $metrics;
     }
@@ -285,9 +282,9 @@ class AnalyticsService
     protected function getSecurityMetrics(): array
     {
         return [
-            // Failed login attempts (last hour)
-            'failed_logins' => SecurityLog::where('event_type', 'failed_login')
-                ->where('created_at', '>=', now()->subHour())
+            // เก็บทุก 5 นาที แต่ละแถวจึงนับเฉพาะ 5 นาทีนั้น (หน้าจอเอาทุกแถวมาบวกกัน)
+            'failed_logins' => SecurityLog::where('event_type', 'login_failed')
+                ->where('created_at', '>=', now()->subSeconds(RequestWindow::SECONDS))
                 ->count(),
 
             // Currently blocked IPs
@@ -295,14 +292,14 @@ class AnalyticsService
                 ->orWhereNull('expires_at')
                 ->count(),
 
-            // Auto-bans triggered today
-            'auto_bans' => BlockedIp::whereDate('created_at', today())
+            // แบนอัตโนมัติ
+            'auto_bans' => BlockedIp::where('created_at', '>=', now()->subSeconds(RequestWindow::SECONDS))
                 ->where('reason', 'like', '%auto-ban%')
                 ->count(),
 
-            // CAPTCHA failures (last hour)
-            'captcha_failures' => SecurityLog::where('event_type', 'captcha_failed')
-                ->where('created_at', '>=', now()->subHour())
+            // CAPTCHA ไม่ผ่าน
+            'captcha_failures' => SecurityLog::where('event_type', 'turnstile_failed')
+                ->where('created_at', '>=', now()->subSeconds(RequestWindow::SECONDS))
                 ->count(),
         ];
     }
@@ -411,37 +408,6 @@ class AnalyticsService
         } catch (\Exception $e) {
             return 0;
         }
-    }
-
-    /**
-     * Helper: Get request metrics
-     * This would typically come from application performance monitoring
-     * For now, we'll use cached values that should be populated by middleware
-     */
-    protected function getRequestMetrics(): array
-    {
-        return [
-            'rate' => Cache::get('analytics.request_rate', 0),
-            'avg_time' => Cache::get('analytics.avg_response_time'),
-            'p50' => Cache::get('analytics.p50_response_time'),
-            'p95' => Cache::get('analytics.p95_response_time'),
-            'p99' => Cache::get('analytics.p99_response_time'),
-        ];
-    }
-
-    /**
-     * Helper: Get error metrics
-     */
-    protected function getErrorMetrics(): array
-    {
-        return [
-            'count' => Cache::get('analytics.error_count', 0),
-            'rate' => Cache::get('analytics.error_rate', 0),
-            '2xx' => Cache::get('analytics.http_2xx', 0),
-            '3xx' => Cache::get('analytics.http_3xx', 0),
-            '4xx' => Cache::get('analytics.http_4xx', 0),
-            '5xx' => Cache::get('analytics.http_5xx', 0),
-        ];
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Services\Eve;
 
+use App\Support\DirectPayment;
 use App\Support\UserManual;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -101,9 +102,13 @@ class EveTourCatalog
         }
 
         $out = [];
+        $closed = $platform === 'web' ? DirectPayment::hiddenPages() : [];
         foreach ($this->all() as $tour) {
-            // คู่มือแบบเก่าที่ปิดอยู่ไม่ต้องสอน (UserManual)
-            $pages = array_filter($tour['pages'][$platform] ?? [], fn (string $page) => ! UserManual::hides($page, $platform));
+            // คู่มือแบบเก่าที่ปิดอยู่ (UserManual) และรับชำระเงินตรงที่ยังไม่เปิด (DirectPayment) ไม่ต้องสอน
+            $pages = array_filter(
+                array_diff($tour['pages'][$platform] ?? [], $closed),
+                fn (string $page) => ! UserManual::hides($page, $platform)
+            );
             if (empty($pages)) {
                 continue;
             }

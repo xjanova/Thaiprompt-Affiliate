@@ -23,7 +23,8 @@
     <div class="tr-report">
     {{-- แนวโน้มรายเดือน --}}
     <x-royal.card title="แนวโน้ม Cashback รายเดือน" icon="fa-calendar" flush>
-        <p class="tr-hero px-4 md:px-[22px] pt-3"><span>Cashback รวม</span><b>฿{{ number_format($stats['total_cashback'] ?? 0, 2) }}</b></p>
+        <p class="tr-hero px-4 md:px-[22px] pt-3"><span>Cashback ที่จ่ายจริง</span><b>฿{{ number_format($stats['net_cashback'] ?? 0, 2) }}</b></p>
+        @if(($stats['clawed_back'] ?? 0) > 0)<p class="tr-hint px-4 md:px-[22px]">จ่าย ฿{{ number_format($stats['total_cashback'], 2) }} ดึงกลับจากออเดอร์ที่คืนเงิน ฿{{ number_format($stats['clawed_back'], 2) }} ตารางด้านล่างเป็นยอดก่อนดึงกลับ</p>@endif
         @if(isset($stats['monthly_trend']) && count($stats['monthly_trend']) > 0)
             <div class="tr-table-wrap">
                 <table class="tr-table">

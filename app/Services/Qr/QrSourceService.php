@@ -58,6 +58,38 @@ class QrSourceService
     }
 
     /**
+     * ร้านของสมาชิกที่ทำป้ายไวนิลหน้าร้านได้ — QR บนป้ายต้องใช้ได้ตลอดอายุป้าย
+     *
+     * ร้าน e-commerce ชี้ด้วยเลขร้าน (/s/{id}) เพราะ slug เปลี่ยนเมื่อแก้ชื่อร้าน · ร้านตลาดไทยพร้อมใช้เลขร้านอยู่แล้ว
+     *
+     * @return array<int, array{key: string, kind: string, name: string, url: string, live: bool, hint: string}>
+     */
+    public function shopSignsFor(User $user): array
+    {
+        $signs = [];
+        $rows = [
+            [self::STORE, 'ร้าน e-commerce', $this->storeRow(VendorStore::currentFor($user))],
+            [self::MARKET, 'ร้านตลาดไทยพร้อม', $this->marketRow($this->marketSeller($user))],
+        ];
+
+        foreach ($rows as [$key, $kind, $row]) {
+            if ($row === null) {
+                continue;
+            }
+            $signs[] = [
+                'key' => $key,
+                'kind' => $kind,
+                'name' => $row['label'],
+                'url' => $key === self::STORE ? route('qr.shop', $row['id']) : $row['url'],
+                'live' => $row['live'],
+                'hint' => $row['hint'],
+            ];
+        }
+
+        return $signs;
+    }
+
+    /**
      * ร้านไหนของสมาชิกมีสินค้าให้เลือกบ้าง (ใช้เปิด/ปิดแท็บ)
      *
      * @return array{product: int, listing: int}

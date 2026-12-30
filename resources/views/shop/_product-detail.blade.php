@@ -31,6 +31,8 @@
     $pdMaxQty = $product->track_inventory ? max(1, (int) $product->stock_quantity) : 99;
     $pdLowStock = $product->track_inventory && $pdInStock && (int) $product->stock_quantity < (int) ($product->low_stock_threshold ?? 5);
     $pdBlockReason = $product->purchaseBlockReason();
+    // สินค้าลิงก์ที่ซื้อที่ร้านต้นทางไม่ได้แล้ว (หมด หรือร้านต้นทางไม่ยืนยันว่ายังขาย) — กลับมาเองเมื่อมีของ
+    $pdPaused = $product->source_hidden_at !== null;
 
     // 🎨 ตัวเลือกสินค้า (สี/ขนาด) — ลูกค้าเลือกครบทุกกลุ่มแล้วจึงซื้อได้ · ตะกร้าใช้ id ของตัวเลือกที่เลือก
     //    สินค้า affiliate: เลือกแล้วปุ่มซื้อพาไปหน้า Lazada ของแบบนั้น
@@ -98,9 +100,9 @@
                             <span class="sf-badge sf-badge-gold" style="font-size:12px;"><i class="fas fa-star"></i> แนะนำ</span>
                         @endif
                     </div>
-                    @if(! $pdInStock && ! $pdAffiliate)
+                    @if($pdPaused || (! $pdInStock && ! $pdAffiliate))
                         <div style="position:absolute; inset:0; display:grid; place-items:center; background:color-mix(in srgb, var(--ink) 55%, transparent);">
-                            <span class="sf-badge sf-badge-ink" style="font-size:18px; padding:12px 20px;">สินค้าหมด</span>
+                            <span class="sf-badge sf-badge-ink" style="font-size:18px; padding:12px 20px;">{{ $pdPaused ? 'พักขาย' : 'สินค้าหมด' }}</span>
                         </div>
                     @elseif($pdLowStock)
                         <div style="position:absolute; left:14px; right:14px; bottom:14px;">
@@ -263,7 +265,13 @@
                 </div>
 
                 {{-- ปุ่มซื้อ --}}
-                @if($pdAffiliate)
+                @if($pdPaused)
+                    <div class="sf-note sf-note-warn" style="line-height:1.7;" data-tour="order.product.paused">
+                        <strong style="display:block;"><i class="fas fa-circle-pause"></i> พักขายชั่วคราว</strong>
+                        {{ $pdPlatformLabel }} ไม่ยืนยันว่าสินค้านี้ยังมีของ จึงยังซื้อไม่ได้ ถ้ากลับมามีของ ปุ่มซื้อจะกลับมาเอง
+                    </div>
+                    <a href="{{ route('storefront.index', array_filter(['category' => $product->category?->slug])) }}" class="tp-btn tp-btn-primary" style="min-height:50px; justify-content:center; text-decoration:none;"><i class="fas fa-magnifying-glass"></i> ดูสินค้าอื่นในหมวดนี้</a>
+                @elseif($pdAffiliate)
                     @if($pdVariants)
                         @include('shop._option-picker')
                         {{-- สต็อกของแบบที่เลือก (คนละแบบคนละสต็อก) · ไม่รู้จำนวนจริง = ไม่แต่งตัวเลข --}}

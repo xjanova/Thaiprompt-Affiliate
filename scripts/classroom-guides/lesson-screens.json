@@ -537,5 +537,19 @@
   "url": "/user/dashboard",
   "focus": "h1",
   "top": 135
+ },
+ {
+  "id": "market-vinyl",
+  "account": "market",
+  "url": "/qr-barcode/vinyl",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-vinyl",
+  "account": "seller",
+  "url": "/qr-barcode/vinyl",
+  "focus": "h1",
+  "top": 135
  }
 ]

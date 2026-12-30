@@ -8,6 +8,7 @@
 | screens  ภาพหน้าจอจริงของระบบ อยู่ที่ public/images/classroom/screens/{รหัส}.webp
 |          บทที่สอนใช้ระบบต้องใช้ภาพหน้าจอจริงเท่านั้น ห้ามใช้ภาพวาด (เจ้าของสั่ง 2026-12-27)
 |          หน้าจอเปลี่ยน = ถ่ายใหม่ด้วย scripts/classroom-guides/lesson-shots.cjs
+|          ค่าที่สาม (ถ้ามี) = เล่มคู่มือที่ให้หยิบก่อน เมื่อหน้าจอเดียวกันมีบทอยู่หลายเล่ม
 |
 | บทที่ยังไม่มีไฟล์ภาพใช้ปกหลักสูตรตามเดิม วางไฟล์เพิ่มแล้วภาพขึ้นเอง
 */
@@ -124,6 +125,8 @@ return [
         'market-register' => ['หน้าสมัครร้านตลาดไทยพร้อม', 'taladsod.register-seller'],
         'market-listing' => ['หน้าลงของขายในตลาดไทยพร้อม', 'taladsod.listing.create'],
         'market-home' => ['หน้าจัดการร้านตลาดไทยพร้อม', 'taladsod.seller.dashboard'],
+        'market-vinyl' => ['หน้าป้ายไวนิลหน้าร้าน', 'qr-barcode.vinyl', 'market-shop'],
+        'shop-vinyl' => ['หน้าป้ายไวนิลหน้าร้าน', 'qr-barcode.vinyl', 'shop-marketing'],
         'market-orders' => ['หน้าออเดอร์ร้านตลาดไทยพร้อม', 'taladsod.seller.orders'],
         'market-earnings' => ['หน้ารายได้ร้านตลาดไทยพร้อม', 'taladsod.seller.earnings'],
         'wallet-home' => ['หน้ากระเป๋าเงิน', 'user.wallet.index'],
@@ -236,6 +239,8 @@ return [
         'สมัครร้านตลาดไทยพร้อมให้เสร็จในครั้งเดียว' => 'market-register',
         'ลงของชิ้นแรก: รูป ราคาร้าน และตัวเลือก' => 'market-listing',
         'เปิดร้านตอนเช้า ปิดร้านตอนเย็น' => 'market-home',
+        'ป้ายไวนิลหน้าร้าน: ดาวน์โหลดแล้วส่งร้านพิมพ์' => 'market-vinyl',
+        'ป้ายหน้าร้าน: ให้ลูกค้าสแกนเข้าร้าน e-commerce' => 'shop-vinyl',
         'ร้านเคลื่อนที่: รถเข็นและตลาดนัด' => 'market-home',
         'ร้านตลาดไทยพร้อม: กติกาที่ต่างจากร้าน e-commerce' => 'market-home',
         'รับออเดอร์ เตรียมของ แล้วเรียกไรเดอร์' => 'market-orders',

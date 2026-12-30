@@ -780,6 +780,8 @@ Route::prefix('qr-barcode')->name('qr-barcode.')->controller(\App\Http\Controlle
 
     Route::middleware('auth')->group(function () {
         Route::get('/library', 'library')->name('library');
+        // ป้ายไวนิลหน้าร้านของฉัน (ชื่อร้าน + QR ไปหน้าร้าน)
+        Route::get('/vinyl', 'vinyl')->name('vinyl');
         Route::get('/products', 'products')->middleware('throttle:90,1,qr-products')->name('products');
         Route::get('/show/{id}', 'show')->whereNumber('id')->name('show');
         Route::post('/store', 'store')->middleware('throttle:40,1,qr-write')->name('store');
@@ -795,6 +797,12 @@ Route::match(['GET', 'HEAD'], '/q/{shortUrl}', [\App\Http\Controllers\QrBarcodeC
     ->where('shortUrl', '[A-Za-z0-9]{4,32}')
     ->middleware('throttle:120,1,qr-go')
     ->name('qr.go');
+
+// QR บนป้ายไวนิลหน้าร้าน e-commerce — ชี้ด้วยเลขร้านซึ่งไม่เปลี่ยน ร้านแก้ชื่อ (ได้ slug ใหม่) ป้ายที่พิมพ์แล้วยังใช้ได้
+Route::match(['GET', 'HEAD'], '/s/{store}', [\App\Http\Controllers\QrBarcodeController::class, 'shopSign'])
+    ->whereNumber('store')
+    ->middleware('throttle:120,1,qr-sign')
+    ->name('qr.shop');
 
 // ========================================
 // LABEL DESIGNER SYSTEM ROUTES

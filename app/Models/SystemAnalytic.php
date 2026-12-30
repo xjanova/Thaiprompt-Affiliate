@@ -150,33 +150,43 @@ class SystemAnalytic extends Model
             ];
         }
 
+        // ตัวเก็บสถิติทำงานทุก 5 นาที เงียบเกิน 15 นาที = ไม่รู้ว่าตอนนี้เป็นอย่างไร ห้ามบอกว่าปกติ
+        if ($latest->recorded_at->lt(now()->subMinutes(15))) {
+            return [
+                'status' => 'stale',
+                'message' => 'ตัวเก็บสถิติหยุดทำงาน',
+                'color' => 'yellow',
+                'issues' => ['ข้อมูลล่าสุดเก็บเมื่อ '.$latest->recorded_at->locale('th')->diffForHumans()],
+            ];
+        }
+
         // Check critical thresholds
         $issues = [];
 
         if ($latest->cpu_usage > 80) {
-            $issues[] = 'High CPU usage';
+            $issues[] = 'CPU ทำงานหนัก';
         }
 
         if ($latest->memory_usage > 85) {
-            $issues[] = 'High memory usage';
+            $issues[] = 'หน่วยความจำใกล้เต็ม';
         }
 
         if ($latest->disk_usage > 90) {
-            $issues[] = 'Low disk space';
+            $issues[] = 'พื้นที่เก็บข้อมูลใกล้เต็ม';
         }
 
         if ($latest->error_rate > 5) {
-            $issues[] = 'High error rate';
+            $issues[] = 'หน้าเว็บผิดพลาดบ่อย';
         }
 
         if ($latest->avg_response_time > 1000) {
-            $issues[] = 'Slow response time';
+            $issues[] = 'เว็บตอบสนองช้า';
         }
 
         if ($latest->db_connections_active && $latest->db_connections_total) {
             $connectionUsage = ($latest->db_connections_active / $latest->db_connections_total) * 100;
             if ($connectionUsage > 80) {
-                $issues[] = 'Database connection pool near limit';
+                $issues[] = 'การเชื่อมต่อฐานข้อมูลใกล้เต็ม';
             }
         }
 

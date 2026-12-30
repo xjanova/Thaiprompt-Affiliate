@@ -4,7 +4,9 @@ namespace App\Services\Analytics;
 
 use App\Http\Controllers\Api\Admin\Fortune\FortuneBillsController;
 use App\Models\BrandErrand;
+use App\Models\EscrowPayment;
 use App\Models\WalletHold;
+use App\Services\Escrow\EscrowService;
 use App\Services\ServiceBookingService;
 use App\Support\Analytics\Period;
 use Carbon\CarbonInterface;
@@ -56,10 +58,7 @@ class SalesBySource
 
         foreach (array_keys(self::SOURCES) as $source) {
             $sum = $zero;
-            foreach ($this->read($source, fn () => DB::query()->fromSub($this->rows($source, $from, $to), 's')
-                ->selectRaw($period->bucketSql('at').' as bucket, SUM(gross) as gross, SUM(refunded) as refunded, SUM(CASE WHEN gross > refunded THEN 1 ELSE 0 END) as orders')
-                ->groupBy('bucket')
-                ->get()) as $row) {
+            foreach ($this->read($source, fn () => $this->sums($source, $period, $from, $to)) as $row) {
                 $net = (float) $row->gross - (float) $row->refunded;
                 $sum['net'] += $net;
                 $sum['gross'] += (float) $row->gross;
@@ -82,6 +81,38 @@ class SalesBySource
         $out['failed'] = $this->failed;
 
         return $out;
+    }
+
+    /**
+     * ยอดของแหล่งเดียว ใช้กับหน้าสถิติเฉพาะเรื่อง (นิยามและตัวเลขตรงกับหน้าภาพรวม) · อ่านไม่ได้ = null
+     *
+     * @return array{net: float, gross: float, refunded: float, orders: int, buckets: array<string, array{net: float, orders: int}>}|null
+     */
+    public function source(string $source, Period $period, bool $previous = false): ?array
+    {
+        $this->failed = [];
+        [$from, $to] = $previous ? [$period->previousFrom, $period->previousTo] : [$period->from, $period->to];
+        $out = ['net' => 0.0, 'gross' => 0.0, 'refunded' => 0.0, 'orders' => 0, 'buckets' => array_map(fn () => ['net' => 0.0, 'orders' => 0], $period->buckets($previous))];
+        foreach ($this->read($source, fn () => $this->sums($source, $period, $from, $to)) as $row) {
+            $net = (float) $row->gross - (float) $row->refunded;
+            $out['net'] = round($out['net'] + $net, 2);
+            $out['gross'] = round($out['gross'] + (float) $row->gross, 2);
+            $out['refunded'] = round($out['refunded'] + (float) $row->refunded, 2);
+            $out['orders'] += (int) $row->orders;
+            if (isset($out['buckets'][$row->bucket])) {
+                $out['buckets'][$row->bucket] = ['net' => round($net, 2), 'orders' => (int) $row->orders];
+            }
+        }
+
+        return $this->failed === [] ? $out : null;
+    }
+
+    private function sums(string $source, Period $period, CarbonInterface $from, CarbonInterface $to): iterable
+    {
+        return DB::query()->fromSub($this->rows($source, $from, $to), 's')
+            ->selectRaw($period->bucketSql('at').' as bucket, SUM(gross) as gross, SUM(refunded) as refunded, SUM(CASE WHEN gross > refunded THEN 1 ELSE 0 END) as orders')
+            ->groupBy('bucket')
+            ->get();
     }
 
     /**
@@ -134,7 +165,10 @@ class SalesBySource
             'service' => DB::table('service_bookings')->whereNull('deleted_at')->whereIn('payment_status', ['paid', 'refunded'])->whereBetween('created_at', [$from, $to])
                 ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('wallet_holds')->where('wallet_holds.reference_type', ServiceBookingService::HOLD_REFERENCE)
                     ->whereColumn('wallet_holds.reference_id', 'service_bookings.id')->where('wallet_holds.status', WalletHold::HELD))
-                ->selectRaw("created_at as at, total_amount as gross, CASE WHEN payment_status = 'refunded' THEN total_amount ELSE 0 END as refunded, CONCAT('u', user_id) as buyer"),
+                // + ค่างานที่จ่ายผ่านแพลตฟอร์มและจ่ายคนรับงานแล้ว (เงินที่ยังพักไว้ยังไม่นับ) รวมเป็นการซื้อครั้งเดียวกับค่าเรียก
+                ->leftJoinSub(DB::table('escrow_payments')->where('kind', EscrowService::SERVICE_JOB)->where('status', EscrowPayment::RELEASED)
+                    ->selectRaw('reference_id, SUM(amount) as job, SUM(COALESCE(refunded_amount, 0)) as job_back')->groupBy('reference_id'), 'jobs', 'jobs.reference_id', '=', 'service_bookings.id')
+                ->selectRaw("created_at as at, total_amount + COALESCE(job, 0) as gross, CASE WHEN payment_status = 'refunded' THEN total_amount ELSE 0 END + COALESCE(job_back, 0) as refunded, CONCAT('u', user_id) as buyer"),
 
             // ห้องที่ยกเลิกแล้วบางใบยังค้างสถานะ "จ่ายแล้ว" → ดูสถานะการจองด้วย
             'hotel' => $this->paidAt(DB::table('hotel_bookings')->whereNull('deleted_at')->whereIn('payment_status', ['paid', 'refunded']), 'payment_date', $from, $to)

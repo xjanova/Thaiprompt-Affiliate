@@ -132,6 +132,7 @@ class Product extends Model
         'is_active' => 'boolean',
         'is_featured' => 'boolean',
         'is_hidden' => 'boolean',
+        'source_hidden_at' => 'datetime',
         'is_virtual' => 'boolean',
         'is_affiliate' => 'boolean',
         // Shipping casts
@@ -581,11 +582,13 @@ class Product extends Model
     /**
      * Scope: สินค้าที่ไม่ถูกซ่อน (แสดงในหน้าเว็บ)
      *
+     * is_hidden = ร้านหรือแอดมินซ่อนเอง · source_hidden_at = สินค้าลิงก์ที่ซื้อที่ Lazada ไม่ได้แล้ว (OutsideStockWatch)
+     *
      * ใช้สำหรับ: storefront, marketplace, search results
      */
     public function scopeVisible($query)
     {
-        return $query->where('is_hidden', false);
+        return $query->where('is_hidden', false)->whereNull('source_hidden_at');
     }
 
     /**
@@ -615,7 +618,7 @@ class Product extends Model
      *
      * 🐛 แก้ 2026-12-18: หน้ารายละเอียดสินค้า (/shop/{slug}, /store/{ร้าน}/product/{slug}, /official-shop/{slug})
      *   เดิมไม่กรองอะไรเลย → สินค้าที่ปิดขาย/ซ่อน/ถูกบล็อก/ยังไม่เผยแพร่ เปิดดูได้จากลิงก์ตรง
-     *   - บุคคลทั่วไป = เฉพาะ publicVisible()
+     *   - บุคคลทั่วไป = เฉพาะ publicVisible() และสินค้าลิงก์ที่พักขายเพราะต้นทางไม่มีของ
      *   - เจ้าของสินค้า (ผู้ขาย) และแอดมิน = ยังเปิดดูตัวอย่างได้
      *
      * @param  \Illuminate\Database\Eloquent\Builder  $query
@@ -631,7 +634,8 @@ class Product extends Model
         }
 
         return $query->where(function ($q) use ($viewer) {
-            $q->where(fn ($visible) => $visible->publicVisible());
+            // ลิงก์เก่าของสินค้าที่ซื้อที่ Lazada ไม่ได้แล้วยังเปิดได้ หน้านั้นบอกว่าพักขายและไม่มีปุ่มซื้อ
+            $q->where(fn ($visible) => $visible->active()->where('is_hidden', false)->notBlocked());
 
             if ($viewer) {
                 $q->orWhere('seller_id', $viewer->id);
@@ -824,6 +828,10 @@ class Product extends Model
      */
     public function isInStock(): bool
     {
+        if ($this->source_hidden_at !== null) {
+            return false;
+        }
+
         if (! $this->track_inventory) {
             return true;
         }

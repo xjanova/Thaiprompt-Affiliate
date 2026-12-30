@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Api\Admin\Fortune\FortuneBillsController;
 use App\Http\Controllers\Controller;
 use App\Models\AiApiKey;
 use App\Models\AiContentSetting;
@@ -31,65 +32,51 @@ class FortuneSettingsController extends Controller
      */
     public function dashboard()
     {
+        // บิลจริงเท่านั้น: ไม่นับแถวที่บอทสร้างตอนโชว์เมนู และไม่นับบิลเว็บจันทราที่เก็บเงินเอง
+        // เงินลงวันที่ตามเวลาที่จ่าย ตรงกับหน้าบิลและหน้าภาพรวม
+        $real = fn () => FortuneReading::query()->exceptNeverBilled()->withoutJuntra();
+        $income = fn (Carbon $from, ?Carbon $to = null) => (float) FortuneBillsController::paidTodayQuery($from, $to ?? now())->toBase()->sum(DB::raw('COALESCE(amount_received, amount_paid)'));
         $today = Carbon::today();
-        $weekAgo = Carbon::now()->subDays(7);
+        $weekStart = Carbon::today()->subDays(6);
         $monthStart = Carbon::now()->startOfMonth();
+        $ever = Carbon::create(2020);
 
-        // สถิติภาพรวม
+        // 30 วันล่าสุด: ลูกค้าที่ทักมา กับลูกค้าที่จ่ายเงิน (นับเป็นคน)
+        $customer = 'COALESCE(platform_user_id, facebook_user_id)';
+        $recent = Carbon::today()->subDays(29);
+        $chatted = (int) FortuneReading::query()->withoutJuntra()->where('created_at', '>=', $recent)->toBase()->selectRaw("COUNT(DISTINCT {$customer}) as people")->value('people');
+        $paying = (int) FortuneBillsController::paidTodayQuery($recent, now())->toBase()->selectRaw("COUNT(DISTINCT {$customer}) as people")->value('people');
+
         $stats = [
-            'total' => FortuneReading::count(),
-            'today' => FortuneReading::whereDate('created_at', $today)->count(),
-            'this_week' => FortuneReading::where('created_at', '>=', $weekAgo)->count(),
-            'this_month' => FortuneReading::where('created_at', '>=', $monthStart)->count(),
-            'basic_count' => FortuneReading::where('reading_type', 'basic')->count(),
-            'deep_count' => FortuneReading::where('reading_type', 'deep')->count(),
-            'paid_count' => FortuneReading::paid()->count(),
-            'free_count' => FortuneReading::free()->count(),
-            'total_revenue' => FortuneReading::paid()->sum('amount_paid'),
-            'today_revenue' => FortuneReading::paid()->whereDate('created_at', $today)->sum('amount_paid'),
-            'week_revenue' => FortuneReading::paid()->where('created_at', '>=', $weekAgo)->sum('amount_paid'),
-            'month_revenue' => FortuneReading::paid()->where('created_at', '>=', $monthStart)->sum('amount_paid'),
-            'unique_users' => FortuneReading::distinct('facebook_user_id')->count('facebook_user_id'),
+            'total' => $real()->count(),
+            'today' => $real()->where('created_at', '>=', $today)->count(),
+            'this_week' => $real()->where('created_at', '>=', $weekStart)->count(),
+            'this_month' => $real()->where('created_at', '>=', $monthStart)->count(),
+            'types' => $real()->toBase()->selectRaw('reading_type, COUNT(*) as readings')->groupBy('reading_type')->orderByDesc('readings')->pluck('readings', 'reading_type')->all(),
+            'paid_count' => FortuneBillsController::paidTodayQuery($ever, now())->count(),
+            'total_revenue' => $income($ever),
+            'today_revenue' => $income($today),
+            'week_revenue' => $income($weekStart),
+            'month_revenue' => $income($monthStart),
+            'unique_users' => (int) FortuneReading::query()->withoutJuntra()->toBase()->selectRaw("COUNT(DISTINCT {$customer}) as people")->value('people'),
             'avg_tokens' => (int) FortuneReading::whereNotNull('tokens_used')->avg('tokens_used'),
-            'conversion_rate' => FortuneReading::count() > 0
-                ? round(FortuneReading::where('reading_type', 'deep')->count() / FortuneReading::count() * 100, 1)
-                : 0,
+            'chatted' => $chatted,
+            'paying' => $paying,
+            'conversion_rate' => $chatted > 0 ? round($paying / $chatted * 100, 1) : null,
         ];
 
-        // กราฟ 7 วัน
-        $dailyData = FortuneReading::select(
-            DB::raw('DATE(created_at) as date'),
-            DB::raw('COUNT(*) as count'),
-            DB::raw('SUM(CASE WHEN is_paid = 1 THEN amount_paid ELSE 0 END) as revenue'),
-            DB::raw('SUM(CASE WHEN reading_type = "basic" THEN 1 ELSE 0 END) as basic_count'),
-            DB::raw('SUM(CASE WHEN reading_type = "deep" THEN 1 ELSE 0 END) as deep_count')
-        )
-            ->where('created_at', '>=', $weekAgo)
-            ->groupBy(DB::raw('DATE(created_at)'))
-            ->orderBy('date')
-            ->get();
-
-        // เตรียมข้อมูลกราฟ
+        // กราฟ 7 วัน (วันนี้กับ 6 วันก่อน)
+        $daily = $real()->where('created_at', '>=', $weekStart)->toBase()->selectRaw('DATE(created_at) as date, COUNT(*) as readings')->groupBy('date')->pluck('readings', 'date');
         $chartLabels = [];
         $chartReadings = [];
-        $chartRevenue = [];
-        $chartBasic = [];
-        $chartDeep = [];
-
         for ($i = 6; $i >= 0; $i--) {
-            $date = Carbon::now()->subDays($i)->format('Y-m-d');
-            $dayLabel = Carbon::now()->subDays($i)->locale('th')->isoFormat('D MMM');
-            $chartLabels[] = $dayLabel;
-
-            $dayData = $dailyData->firstWhere('date', $date);
-            $chartReadings[] = $dayData->count ?? 0;
-            $chartRevenue[] = (float) ($dayData->revenue ?? 0);
-            $chartBasic[] = $dayData->basic_count ?? 0;
-            $chartDeep[] = $dayData->deep_count ?? 0;
+            $date = Carbon::today()->subDays($i);
+            $chartLabels[] = $date->locale('th')->isoFormat('D MMM');
+            $chartReadings[] = (int) ($daily[$date->toDateString()] ?? 0);
         }
 
         // Top 5 ผู้ใช้บ่อย
-        $topUsers = BoardVisibility::excludeFortuneCustomers(FortuneReading::query())->select('facebook_user_id', 'facebook_user_name',
+        $topUsers = BoardVisibility::excludeFortuneCustomers($real())->select('facebook_user_id', 'facebook_user_name',
             DB::raw('COUNT(*) as reading_count'),
             DB::raw('MAX(created_at) as last_reading'))
             ->groupBy('facebook_user_id', 'facebook_user_name')
@@ -98,15 +85,17 @@ class FortuneSettingsController extends Controller
             ->get();
 
         // 10 รายการล่าสุด
-        $recentReadings = FortuneReading::orderByDesc('created_at')
+        $recentReadings = $real()->orderByDesc('created_at')
             ->limit(10)
             ->get();
 
         // สถิติตามหมวดหมู่
-        $categoryStats = FortuneReading::whereNotNull('categories')
-            ->where('categories', '!=', '[]')
-            ->get(['categories'])
-            ->pluck('categories')
+        // 90 วันล่าสุด อ่านทีละแถวเฉพาะคอลัมน์หมวด ไม่โหลดทั้งตารางเข้าหน่วยความจำ
+        $categoryStats = $real()->whereNotNull('categories')
+            ->where('created_at', '>=', Carbon::today()->subDays(89))
+            ->toBase()->select('categories')->cursor()
+            ->map(fn ($row) => (array) json_decode((string) $row->categories, true))
+            ->collect()
             ->flatten()
             ->countBy()
             ->sortDesc()
@@ -122,8 +111,8 @@ class FortuneSettingsController extends Controller
         ];
 
         return view('admin.fortune.dashboard', compact(
-            'stats', 'chartLabels', 'chartReadings', 'chartRevenue',
-            'chartBasic', 'chartDeep', 'topUsers', 'recentReadings',
+            'stats', 'chartLabels', 'chartReadings',
+            'topUsers', 'recentReadings',
             'categoryStats', 'aiStatus'
         ));
     }

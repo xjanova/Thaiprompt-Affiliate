@@ -9,6 +9,7 @@ use App\Models\SmsGatewayBankAccount;
 use App\Models\VendorPackage;
 use App\Models\VendorStore;
 use App\Services\SmsGatewaySubscriptionService;
+use App\Support\DirectPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -69,13 +70,19 @@ class SmsGatewaySellerController extends Controller
         ];
     }
 
+    /** ข้อความเมื่อร้านยังไม่มีสิทธิ์ — ชวนอัปเกรดเฉพาะตอนที่มีแพ็กเกจให้สิทธิ์นี้จริง */
+    private function noAccessMessage(): string
+    {
+        return DirectPayment::offered() ? 'กรุณาอัพเกรดเป็นแพ็คเกจ Enterprise เพื่อใช้งาน' : DirectPayment::CLOSED_MESSAGE;
+    }
+
     // ========================================
     // MAIN PAGE
     // ========================================
 
     /**
      * หน้าหลัก SMS Gateway — สถานะระบบ
-     * Enterprise → แสดง dashboard / Non-Enterprise → แสดงโฆษณาอัพเกรด
+     * Enterprise → แสดง dashboard / Non-Enterprise → แสดงโฆษณาอัพเกรด (ยังไม่เปิดระบบ → กลับแดชบอร์ดร้าน)
      *
      * GET /seller/sms-gateway
      */
@@ -89,6 +96,11 @@ class SmsGatewaySellerController extends Controller
         // เช็คสิทธิ์ Direct Payment
         $upgradeInfo = $this->checkDirectPaymentAccess($store);
         if ($upgradeInfo) {
+            // ยังไม่มีแพ็กเกจไหนเปิดสิทธิ์นี้ → ไม่ชวนซื้อแพ็กเกจเพื่อสิ่งที่ยังใช้ไม่ได้
+            if (! DirectPayment::offered()) {
+                return redirect()->route('seller.dashboard')->with('info', DirectPayment::CLOSED_MESSAGE);
+            }
+
             return view('seller.sms-gateway.upgrade-promo', array_merge(
                 $upgradeInfo,
                 ['store' => $store]
@@ -120,7 +132,7 @@ class SmsGatewaySellerController extends Controller
         // เช็คสิทธิ์ Direct Payment
         if (! $store->allowsDirectPayment()) {
             return redirect()->route('seller.sms-gateway.index')
-                ->with('error', 'กรุณาอัพเกรดเป็นแพ็คเกจ Enterprise เพื่อใช้งาน');
+                ->with('error', $this->noAccessMessage());
         }
 
         $devices = SmsCheckerDevice::forStore($store->id)
@@ -147,7 +159,7 @@ class SmsGatewaySellerController extends Controller
 
         // เช็คสิทธิ์ Direct Payment (Enterprise)
         if (! $store->allowsDirectPayment()) {
-            return back()->with('error', 'กรุณาอัพเกรดเป็นแพ็คเกจ Enterprise เพื่อใช้งาน');
+            return back()->with('error', $this->noAccessMessage());
         }
 
         // เช็คสิทธิ์ SMS Gateway
@@ -240,7 +252,7 @@ class SmsGatewaySellerController extends Controller
         // เช็คสิทธิ์ Direct Payment
         if (! $store->allowsDirectPayment()) {
             return redirect()->route('seller.sms-gateway.index')
-                ->with('error', 'กรุณาอัพเกรดเป็นแพ็คเกจ Enterprise เพื่อใช้งาน');
+                ->with('error', $this->noAccessMessage());
         }
 
         $accounts = SmsGatewayBankAccount::forStore($store->id)
@@ -264,7 +276,7 @@ class SmsGatewaySellerController extends Controller
 
         // เช็คสิทธิ์ Direct Payment
         if (! $store->allowsDirectPayment()) {
-            return back()->with('error', 'กรุณาอัพเกรดเป็นแพ็คเกจ Enterprise เพื่อใช้งาน');
+            return back()->with('error', $this->noAccessMessage());
         }
 
         $validator = Validator::make($request->all(), [
