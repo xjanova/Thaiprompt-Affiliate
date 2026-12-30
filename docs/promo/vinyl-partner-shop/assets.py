@@ -1,7 +1,7 @@
 """เตรียมวัตถุดิบของป้ายไวนิลร้านร่วมไทยพร้อม (รันครั้งเดียว หรือเมื่อเปลี่ยนภาพต้นฉบับ)
 
 python docs/promo/vinyl-partner-shop/assets.py
-  art/rider.png, art/owner.png (จาก ChatGPT พื้นโปร่ง) → art/*-clean.png  ตัดจุดสีหลุดและขอบฟุ้ง
+  art/rider.png, art/nongprom.png (จาก ChatGPT พื้นโปร่ง) → art/*-clean.png  ตัดจุดสีหลุดและขอบฟุ้ง
   public/images/brand/thaiprompt-logo-light.png       → art/logo-dark.svg / logo-light.svg  โลโก้เวกเตอร์ ขยายกี่เมตรก็คม
 """
 from pathlib import Path
@@ -15,9 +15,21 @@ ROOT = HERE.parents[2]
 ART = HERE / "art"
 
 
+SOFT = ("nongprom",)      # ผมเส้นบาง/ลูกไม้: ต้นฉบับขอบสะอาดอยู่แล้ว ถ้าแต่งขอบจะกลายเป็นเหลี่ยม
+
+
+def save_cropped(a, name):
+    out = Image.fromarray(a)
+    out = out.crop(out.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
+    out.save(ART / f"{name}-clean.png", optimize=True)
+    print(name, out.size)
+
+
 def clean_cutout(name):
     """ChatGPT ทิ้งพิกเซลสีเพี้ยนไว้ตามขอบกึ่งโปร่ง — บนไวนิลพื้นเข้มจะเห็นเป็นขอบแดง/เหลือง"""
     a = np.array(Image.open(ART / f"{name}.png").convert("RGBA"))
+    if name in SOFT:
+        return save_cropped(a, name)
     alpha = a[..., 3].astype(np.float32)
     # เก็บเฉพาะก้อนใหญ่สุด ตัดจุดลอย
     n, lab, stats, _ = cv2.connectedComponentsWithStats((alpha > 40).astype(np.uint8), 8)
@@ -35,10 +47,7 @@ def clean_cutout(name):
     edge = (solid == 0)[..., None]
     a[..., :3] = np.where(edge, nearest, a[..., :3])
     a[..., 3] = alpha.astype(np.uint8)
-    out = Image.fromarray(a)
-    out = out.crop(out.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
-    out.save(ART / f"{name}-clean.png", optimize=True)
-    print(name, out.size)
+    save_cropped(a, name)
 
 
 def trace(mask, scale=8):
@@ -96,6 +105,6 @@ def logo():
 
 
 if __name__ == "__main__":
-    for n in ("rider", "owner"):
+    for n in ("rider", "nongprom"):
         clean_cutout(n)
     logo()

@@ -32,12 +32,12 @@ MM = 96 / 25.4                                      # CSS px ต่อมิล�
 
 # ขนาด (มม.) · dpi ของไฟล์ JPG · ผังเป็นมิลลิเมตรทั้งหมด
 SIZES = {
-    "100x50cm": dict(w=1000, h=500, dpi=120, foot=62, people=("rider",), ph=462, edge=14,
-                     col=(34, 672), logo=410, chip=30, head=56, qr=104, row=True, cap=42, kanok=120),
-    "200x80cm": dict(w=2000, h=800, dpi=100, foot=92, people=("owner", "rider"), ph=752, edge=18,
-                     col=(506, 1512), logo=700, chip=48, head=88, qr=168, row=True, cap=68, kanok=190),
-    "300x100cm": dict(w=3000, h=1000, dpi=72, foot=112, people=("owner", "rider"), ph=942, edge=30,
-                      col=(636, 1900), logo=1180, chip=82, head=132, qr=356, row=False, cap=64, kanok=250),
+    "100x50cm": dict(w=1000, h=500, dpi=120, foot=62, ph=462, edge=14,
+                     col=(296, 704), logo=370, chip=30, head=56, qr=100, row=True, cap=39, kanok=120),
+    "200x80cm": dict(w=2000, h=800, dpi=100, foot=92, ph=752, edge=18,
+                     col=(488, 1512), logo=700, chip=48, head=88, qr=168, row=True, cap=68, kanok=190),
+    "300x100cm": dict(w=3000, h=1000, dpi=72, foot=112, ph=942, edge=30,
+                      col=(600, 1900), logo=1180, chip=82, head=132, qr=356, row=False, cap=64, kanok=250),
 }
 
 
@@ -72,10 +72,15 @@ def page(key, name, url):
     w, h, x0, x1 = s["w"], s["h"], *s["col"]
     chip = f"{name} เข้าร่วมกับ" if name else "ร้านนี้เข้าร่วมกับ"
     cap = "สแกนสั่ง<br>ร้านนี้" if url != HOME else "สแกนดูร้าน<br>ใกล้คุณ"
-    people = "".join(
-        f'<img class="who {p}" src="{uri(ART / f"{p}-clean.png")}" style="height:{s["ph"]}mm;'
-        f'{"left" if p == "owner" else "right"}:{s["edge"]}mm">'
-        for p in s["people"])
+    # น้องพร้อมอยู่ซ้าย ยกขึ้นให้โคมพ้นแถบทอง (ปลายภาพยังซ่อนใต้แถบ) · ไรเดอร์อยู่ขวา
+    lift = s["foot"] * .9
+    np_h = h - lift - h * .025
+    np_w = np_h * 962 / 1530
+    # แสงนุ่มหลังน้องพร้อม: ผมและชุดสีเข้มจะได้ไม่กลืนกับพื้นกรมท่า
+    people = (f'<div class="glow" style="left:{s["edge"] - np_w * .3:.0f}mm;bottom:{lift:.0f}mm;width:{np_w * 1.6:.0f}mm;height:{np_h:.0f}mm"></div>'
+              f'<img class="who" src="{uri(ART / "nongprom-clean.png")}" '
+              f'style="height:{np_h:.0f}mm;left:{s["edge"]}mm;bottom:{lift:.0f}mm">'
+              f'<img class="who" src="{uri(ART / "rider-clean.png")}" style="height:{s["ph"]}mm;right:{s["edge"]}mm;bottom:0">')
     qrbox = f'<div class="qr"><div class="code" style="width:{s["qr"]}mm;height:{s["qr"]}mm">{qr_svg(url)}</div><b style="font-size:{s["cap"]}mm">{cap}</b></div>'
     text = (f'<div class="chip" data-fit style="font-size:{s["chip"]}mm">{html.escape(chip)}</div>'
             f'<img class="logo" src="{uri(ART / "logo-dark.svg")}" style="width:{s["logo"]}mm">'
@@ -102,7 +107,8 @@ body{{font-family:A;color:#FDF9EE;position:relative;
  background:radial-gradient(ellipse 46% 80% at 50% 40%,#2A4274 0%,rgba(22,41,77,0) 100%),linear-gradient(180deg,#0C1A33,#10223F 60%,#0A1530)}}
 .sw{{position:absolute;left:0;top:0;width:100%;height:100%}}
 .kn{{position:absolute;top:0;width:{k}mm;opacity:.92}}.kn.r{{right:0}}.kn.l{{left:0;transform:scaleX(-1)}}
-.who{{position:absolute;bottom:0;width:auto}}
+.who{{position:absolute;width:auto}}
+.glow{{position:absolute;background:radial-gradient(closest-side,rgba(150,176,240,.42),rgba(233,201,120,.13) 62%,rgba(233,201,120,0))}}
 .col{{position:absolute;top:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:{h * .012:.1f}mm}}
 .chip{{max-width:100%;white-space:nowrap;font-weight:600;color:#E9C873;border:.055em solid #CFA349;border-radius:2em;padding:.02em .8em .08em;line-height:1.45}}
 .logo{{display:block;margin:{h * .006:.1f}mm 0}}
@@ -164,7 +170,7 @@ def main():
     slug = re.sub(r'[\\/:*?"<>|\s]+', "-", name).strip("-.")
     out = HERE / "out" / slug if slug else HERE / "out"
     out.mkdir(parents=True, exist_ok=True)
-    for n in ("rider", "owner"):
+    for n in ("nongprom", "rider"):
         if not (ART / f"{n}-clean.png").exists():
             assets.clean_cutout(n)
     files = {}
