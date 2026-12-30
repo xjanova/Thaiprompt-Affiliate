@@ -17,6 +17,7 @@ use App\Services\ZoneMapService;
 use App\Services\ZoneNearbyService;
 use App\Services\ZoneSuggestionService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -43,7 +44,7 @@ class ZoneMapController extends Controller
     public function index(Request $request, KeymanZoneReport $report, GpSplitService $gpSplit, ZoneNearbyService $nearby)
     {
         $topoUrl = asset('data/thailand-zones.topo.json').'?v='.(@filemtime(public_path('data/thailand-zones.topo.json')) ?: 1);
-        $canBook = $this->zones->canManage($request->user());
+        $canBook = $this->zones->canManage($request->user()); // จองได้ หรือถือเขตเดิมอยู่
         $wantsBooking = $canBook && ($request->query('view') === 'book' || $request->query('zone') || $request->query('province'));
 
         if (! $wantsBooking && $nearby->isVisitor($request->user())) {
@@ -69,6 +70,9 @@ class ZoneMapController extends Controller
             'incomeApproved' => $this->zones->isApproved($request->user()),
         ] : []) + [
             'isKeyman' => $isKeyman,
+            // เกจผู้สมัครผู้จัดการเขต (null = อนุมัติแล้ว หรือไม่ได้ใช้เกณฑ์)
+            'candidate' => $isKeyman && ZoneManagerQualification::enabled() && ! $this->zones->isApproved($request->user())
+                ? app(ZoneManagerQualification::class)->for((int) $request->user()->id) : null,
             // ผู้ใช้ทั่วไปที่เข้ามาจอง (ช่วงเปิดให้ทุกคน): เห็นชื่อเฉพาะผู้จัดการเขตใกล้ตัว
             'isVisitor' => $nearby->isVisitor($request->user()),
             // ซูเปอร์แอดมินเห็นปุ่มจอง/ยกเลิกแทนสมาชิก (server ตรวจซ้ำใน ZoneMapAdminController)
@@ -87,14 +91,43 @@ class ZoneMapController extends Controller
     public function qualification(Request $request, ZoneManagerQualification $qualification)
     {
         $user = $request->user();
+        $qualification->startTrialIfReady((int) $user->id);
 
         return view('user.zone-map.qualification', [
             'enabled' => ZoneManagerQualification::enabled(),
             'check' => $qualification->for((int) $user->id),
             'approved' => $this->zones->isKeyman($user),
-            'canBook' => $this->zones->canManage($user),
+            'canBook' => $this->zones->canClaim($user),
+            'canOpenMap' => $this->zones->canManage($user),
+            'trialDays' => ZoneManagerQualification::trialDays(),
             'claimCount' => ZoneClaim::query()->where('user_id', $user->id)->count(),
         ]);
+    }
+
+    /**
+     * กดเข้ารับการสอบเป็นผู้จัดการเขต — เริ่มบันทึกผลตั้งแต่ตอนนี้
+     */
+    public function applyForManager(Request $request, ZoneManagerQualification $qualification): RedirectResponse
+    {
+        $back = redirect()->route('user.zone-map.qualification');
+        if (! ZoneManagerQualification::enabled()) {
+            return $back->with('error', 'ตอนนี้ยังไม่เปิดรับการสอบผู้จัดการเขต');
+        }
+
+        $qualification->apply((int) $request->user()->id);
+
+        return $back->with('success', 'เข้ารับการสอบเป็นผู้จัดการเขตแล้ว เรียนและสอบให้ครบทุกหลักสูตรเพื่อรับสิทธิ์จองเขต');
+    }
+
+    /**
+     * เริ่มทำผลงานรอบใหม่หลังหมดเวลา
+     */
+    public function restartTrial(Request $request, ZoneManagerQualification $qualification): RedirectResponse
+    {
+        $restarted = $qualification->restart((int) $request->user()->id);
+
+        return redirect()->route('user.zone-map.qualification')
+            ->with($restarted ? 'success' : 'error', $restarted ? 'เริ่มทำผลงานรอบใหม่แล้ว' : 'ยังเริ่มรอบใหม่ไม่ได้');
     }
 
     /**
@@ -126,7 +159,7 @@ class ZoneMapController extends Controller
         return response()->json([
             'success' => false,
             'not_keyman' => true,
-            'message' => 'เฉพาะผู้ที่บริษัทกำหนดเป็นผู้จัดการเขตเท่านั้นที่สมัครและจองเขตได้ — แชทติดต่อผู้จัดการเขตได้เลย',
+            'message' => $this->zones->claimDeniedText($request->user()),
         ], 403);
     }
 
@@ -224,6 +257,11 @@ class ZoneMapController extends Controller
         $user = $request->user();
         if (! ZoneManagerProfile::where('user_id', $user->id)->exists()) {
             return response()->json(['success' => false, 'need_profile' => true, 'message' => 'กรุณาลงชื่อผู้จัดการเขตก่อนจองพื้นที่'], 422);
+        }
+
+        // ถือเขตเดิมอยู่แต่จองเพิ่มไม่ได้ (ยังสอบไม่ครบ / หมดเวลาทำผลงาน)
+        if (! $this->zones->canClaim($user)) {
+            return response()->json(['success' => false, 'message' => $this->zones->claimDeniedText($user)], 403);
         }
 
         $result = $this->zones->claim($user, $data['codes']);

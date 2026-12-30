@@ -150,6 +150,7 @@ class IncomePlanTest extends TestCase
         Setting::set(GpSplitService::KEY_CEO_USER_ID, $ceo->id);
         // เปิดให้ทุกคนจองเขตได้ ไม่ได้แปลว่าทุกคนมีสิทธิ์เห็นส่วนแบ่งผู้จัดการเขต
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
 
         // [ผู้ใช้, ?as=, เห็นส่วนผู้จัดการเขต, เห็นส่วน CEO]
         $cases = [

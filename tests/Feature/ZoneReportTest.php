@@ -35,6 +35,7 @@ class ZoneReportTest extends TestCase
         Setting::set(GpSplitService::KEY_CEO_USER_ID, (string) $this->ceo->id, 'integer', 'gp_split');
         Setting::set(ZoneMapService::KEY_MANAGER_USER_IDS, json_encode([$this->manager->id]), 'json', 'zone_map');
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
         $this->claim($this->manager, 'ผจก.เอ', '5007', '1001');
         $this->claim($this->waiting, '=ผจก.บี', '5008');
     }

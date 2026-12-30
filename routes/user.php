@@ -91,6 +91,8 @@ Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\U
     Route::get('/', 'index')->name('index');
     Route::get('/data', 'data')->name('data');
     Route::get('/qualification', 'qualification')->name('qualification');
+    Route::post('/qualification/apply', 'applyForManager')->middleware('throttle:10,1,zone-qualification')->name('qualification.apply');
+    Route::post('/qualification/restart', 'restartTrial')->middleware('throttle:10,1,zone-qualification')->name('qualification.restart');
     Route::get('/suggest', 'suggest')->middleware('throttle:30,1,zone-suggest')->name('suggest');
     Route::post('/profile', 'saveProfile')->middleware('throttle:20,1')->name('profile');
     Route::post('/claims', 'claim')->middleware('throttle:30,1')->name('claim');

@@ -133,6 +133,7 @@ class ZoneMapSuggestTest extends TestCase
     public function test_opening_booking_to_everyone_opens_eve_too(): void
     {
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
         $member = User::factory()->create(['role' => 'user']);
         $this->address($member, 'แม่ริม', 'เชียงใหม่');
 

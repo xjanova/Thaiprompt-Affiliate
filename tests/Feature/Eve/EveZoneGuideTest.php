@@ -185,8 +185,14 @@ class EveZoneGuideTest extends TestCase
     {
         $data = $this->chat($this->eveUser(['name' => 'สมาชิกทั่วไป']), 'อยากจองเขตแม่ริม');
 
-        $this->assertStringContainsString('บริษัทกำหนด', $data['reply']);
+        $this->assertStringContainsString('กดเข้ารับการสอบ', $data['reply']);
         $this->assertStringNotContainsString('ไปกดจอง', json_encode($data['actions'], JSON_UNESCAPED_UNICODE));
+        $this->assertContains(route('user.zone-map.qualification'), array_column($data['actions'], 'url'));
+
+        // ปิดเกณฑ์คุณสมบัติ → เฉพาะคนที่บริษัทกำหนด
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map');
+        $data = $this->chat($this->eveUser(['name' => 'สมาชิกอีกคน']), 'อยากจองเขตแม่ริม');
+        $this->assertStringContainsString('บริษัทกำหนด', $data['reply']);
         $this->assertContains(route('user.tickets.create'), array_column($data['actions'], 'url'));
     }
 
@@ -213,16 +219,17 @@ class EveZoneGuideTest extends TestCase
 
         $block = app(EveKnowledge::class)->buildBlockFor('ผู้จัดการเขตคืออะไร');
         $this->assertStringContainsString('หนึ่งอำเภอมีผู้ดูแลได้หนึ่งคน', $block);
-        $this->assertStringContainsString('จองได้เฉพาะคนที่บริษัทกำหนด', $block);
+        $this->assertStringContainsString('สอบผ่านครบทุกหลักสูตร', $block);
         $this->assertStringContainsString('จองไว้เฉยๆ ยังไม่ได้ส่วนแบ่ง', $block);
 
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
         $this->assertStringContainsString('เปิดให้สมาชิกทุกคนจองได้', app(EveKnowledge::class)->buildBlockFor('ผู้จัดการเขตคืออะไร'));
     }
 
     public function test_a_broken_map_file_never_breaks_the_chat(): void
     {
-        $this->mock(ZoneMapService::class, fn (MockInterface $m) => $m->shouldReceive('canManage')->andThrow(new \RuntimeException('ไฟล์เสีย'))->getMock()->shouldIgnoreMissing());
+        $this->mock(ZoneMapService::class, fn (MockInterface $m) => $m->shouldReceive('canClaim')->andThrow(new \RuntimeException('ไฟล์เสีย'))->getMock()->shouldIgnoreMissing());
 
         $this->assertStringContainsString('คำตอบจาก AI', $this->chat($this->me, 'เลือกเขตว่างให้หน่อย')['reply']);
     }

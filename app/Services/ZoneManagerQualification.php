@@ -9,6 +9,7 @@ use App\Models\ClassroomLesson;
 use App\Models\ClassroomLessonProgress;
 use App\Models\Setting;
 use App\Models\ZoneClaim;
+use App\Models\ZoneManagerCandidate;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -16,9 +17,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * ✅ คุณสมบัติของผู้จัดการเขต (เจ้าของสั่ง 2026-12-30)
  *
+ * 0. กดเข้ารับการสอบเป็นผู้จัดการเขต (ZoneManagerCandidate) — ไม่กดไม่บันทึกผล
  * 1. เรียนจบทุกบทของหลักสูตรที่ต้องรู้
- * 2. สอบผ่านทุกหลักสูตรที่ต้องรู้
- * 3. มีบิลที่เสร็จสิ้นจนแบ่งปันผลแล้วครบจำนวน ในอำเภอที่ตัวเองจองไว้
+ * 2. สอบผ่านทุกหลักสูตรที่ต้องรู้ → ได้สิทธิ์จองเขต
+ * 3. จองเขตแรกแล้วเริ่มจับเวลา: บิลที่สั่งภายในเวลา ในอำเภอที่จองไว้ และแบ่งปันผลแล้ว ต้องครบจำนวน
  *
  * บังคับตอนเพิ่มผู้จัดการเขตคนใหม่ (หน้าแบ่ง GP) และตอนออกหนังสือแต่งตั้ง
  * คนที่อยู่ในรายชื่ออยู่แล้วไม่หลุด และหนังสือที่ออกไปแล้วไม่ถูกแตะ
@@ -31,7 +33,30 @@ class ZoneManagerQualification
 
     public const KEY_MIN_BILLS = 'zone_map.qualification_min_bills';
 
+    public const KEY_TRIAL_DAYS = 'zone_map.qualification_trial_days';
+
     public const DEFAULT_MIN_BILLS = 10;
+
+    /** เวลาทำผลงาน (วัน) นับจากวันที่จองเขตแรกหลังสอบผ่าน */
+    public const DEFAULT_TRIAL_DAYS = 60;
+
+    /** ยังไม่กดเข้ารับการสอบ */
+    public const NOT_APPLIED = 'not_applied';
+
+    /** กำลังเรียน/สอบ — ยังจองเขตไม่ได้ */
+    public const STUDYING = 'studying';
+
+    /** สอบผ่านครบ จองเขตได้ — ยังไม่เริ่มจับเวลา */
+    public const BOOKING = 'booking';
+
+    /** กำลังทำผลงานในเวลา */
+    public const TRIAL = 'trial';
+
+    /** หมดเวลา บิลไม่ครบ */
+    public const EXPIRED = 'expired';
+
+    /** ครบทุกข้อ รอทีมงานอนุมัติ */
+    public const PASSED = 'passed';
 
     /**
      * หลักสูตรที่ต้องรู้เมื่อแอดมินยังไม่เคยเลือกเอง (seed_key):
@@ -47,6 +72,86 @@ class ZoneManagerQualification
     public static function minBills(): int
     {
         return max(0, (int) Setting::get(self::KEY_MIN_BILLS, self::DEFAULT_MIN_BILLS));
+    }
+
+    public static function trialDays(): int
+    {
+        return max(1, (int) Setting::get(self::KEY_TRIAL_DAYS, self::DEFAULT_TRIAL_DAYS));
+    }
+
+    /**
+     * กดเข้ารับการสอบเป็นผู้จัดการเขต (กดซ้ำได้ ไม่เริ่มใหม่)
+     */
+    public function apply(int $userId): ZoneManagerCandidate
+    {
+        $candidate = ZoneManagerCandidate::query()->createOrFirst(['user_id' => $userId], ['applied_at' => now(), 'round' => 1]);
+        // เคยสอบผ่านครบและถือเขตอยู่แล้ว → เริ่มจับเวลาเลย
+        $this->startTrialIfReady($userId);
+
+        return $candidate->refresh();
+    }
+
+    /**
+     * เริ่มจับเวลาทำผลงาน เมื่อสอบผ่านครบและมีเขตแล้ว (เริ่มไปแล้วไม่เริ่มซ้ำ)
+     *
+     * เรียกหลังจองเขต · หลังจบหลักสูตร · ตอนเปิดหน้าคุณสมบัติ
+     */
+    public function startTrialIfReady(int $userId): void
+    {
+        if (! self::enabled()
+            || ! ZoneManagerCandidate::query()->where('user_id', $userId)->whereNull('trial_started_at')->exists()
+            || ! ZoneClaim::query()->where('user_id', $userId)->exists()
+            || $this->for($userId)['status'] !== self::BOOKING) {
+            return;
+        }
+
+        // whereNull ซ้ำ: สองคำขอพร้อมกันไม่ทำให้เวลาเลื่อน
+        ZoneManagerCandidate::query()->where('user_id', $userId)->whereNull('trial_started_at')
+            ->update(['trial_started_at' => now(), 'trial_ends_at' => now()->addDays(self::trialDays())]);
+    }
+
+    /**
+     * เริ่มทำผลงานรอบใหม่หลังหมดเวลา — บิลรอบก่อนไม่นับ
+     *
+     * @return bool false = ยังไม่หมดเวลา หรือครบแล้ว
+     */
+    public function restart(int $userId): bool
+    {
+        if ($this->for($userId)['status'] !== self::EXPIRED) {
+            return false;
+        }
+
+        $restarted = ZoneManagerCandidate::query()->where('user_id', $userId)->where('trial_ends_at', '<', now())
+            ->update(['trial_started_at' => null, 'trial_ends_at' => null, 'round' => DB::raw('round + 1')]) === 1;
+        $this->startTrialIfReady($userId);
+
+        return $restarted;
+    }
+
+    /**
+     * ผู้สมัครคนนี้มีสิทธิ์จองเขตแล้วหรือยัง (สอบผ่านครบ และรอบทำผลงานยังไม่หมดเวลา)
+     */
+    public function mayBook(int $userId): bool
+    {
+        return $this->isCandidate($userId)
+            && in_array($this->for($userId)['status'], [self::BOOKING, self::TRIAL, self::PASSED], true);
+    }
+
+    public function isCandidate(int $userId): bool
+    {
+        return ZoneManagerCandidate::query()->where('user_id', $userId)->exists();
+    }
+
+    /**
+     * ทำไมยังจองเขตไม่ได้ (ใช้กับคนที่ mayBook = false)
+     */
+    public function bookingDeniedText(int $userId): string
+    {
+        return match ($this->for($userId)['status']) {
+            self::NOT_APPLIED => 'ยังจองเขตไม่ได้ กดเข้ารับการสอบเป็นผู้จัดการเขตก่อน สอบผ่านครบแล้วจึงจองได้',
+            self::EXPIRED => 'หมดเวลาทำผลงานรอบนี้แล้ว จองเขตเพิ่มไม่ได้ กดเริ่มรอบใหม่ที่หน้าคุณสมบัติผู้จัดการเขต',
+            default => 'ยังจองเขตไม่ได้ ต้องเรียนจบและสอบผ่านให้ครบทุกหลักสูตรก่อน ดูว่าขาดอะไรที่หน้าคุณสมบัติผู้จัดการเขต',
+        };
     }
 
     /**
@@ -83,7 +188,7 @@ class ZoneManagerQualification
     /**
      * ผลตรวจของคนเดียว
      *
-     * @return array{passed: bool, courses: list<array{id: int, title: string, learned: bool, examined: bool}>, learned: int, examined: int, bills: int, min_bills: int, missing: list<string>}
+     * @return array{passed: bool, status: string, started_at: ?\Illuminate\Support\Carbon, ends_at: ?\Illuminate\Support\Carbon, round: int, courses: list<array{id: int, title: string, learned: bool, examined: bool}>, learned: int, examined: int, bills: int, min_bills: int, missing: list<string>}
      */
     public function for(int $userId): array
     {
@@ -94,7 +199,7 @@ class ZoneManagerQualification
      * ผลตรวจหลายคนในครั้งเดียว (จำนวน query คงที่ ไม่ขึ้นกับจำนวนคน)
      *
      * @param  array<int, int>  $userIds
-     * @return array<int, array{passed: bool, courses: list<array{id: int, title: string, learned: bool, examined: bool}>, learned: int, examined: int, bills: int, min_bills: int, missing: list<string>}>
+     * @return array<int, array{passed: bool, status: string, started_at: ?\Illuminate\Support\Carbon, ends_at: ?\Illuminate\Support\Carbon, round: int, courses: list<array{id: int, title: string, learned: bool, examined: bool}>, learned: int, examined: int, bills: int, min_bills: int, missing: list<string>}>
      */
     public function evaluate(array $userIds): array
     {
@@ -106,6 +211,7 @@ class ZoneManagerQualification
         $learned = $this->learned($userIds, $courses->modelKeys());
         $examined = $this->examined($userIds, $courses->modelKeys());
         $bills = $this->billCounts($userIds);
+        $candidates = ZoneManagerCandidate::query()->whereIn('user_id', $userIds)->get()->keyBy('user_id');
         $minBills = self::minBills();
 
         $out = [];
@@ -121,7 +227,20 @@ class ZoneManagerQualification
             $unexamined = array_column(array_filter($rows, fn (array $r) => ! $r['examined']), 'title');
             $count = $bills[$userId] ?? 0;
 
+            $candidate = $candidates->get($userId);
+            $status = match (true) {
+                $candidate === null => self::NOT_APPLIED,
+                $unlearned !== [] || $unexamined !== [] => self::STUDYING,
+                $count >= $minBills => self::PASSED,
+                $candidate->trial_started_at === null => self::BOOKING,
+                $candidate->trial_ends_at->isPast() => self::EXPIRED,
+                default => self::TRIAL,
+            };
+
             $missing = [];
+            if ($candidate === null) {
+                $missing[] = 'ยังไม่ได้กดเข้ารับการสอบเป็นผู้จัดการเขต';
+            }
             if ($unlearned !== []) {
                 $missing[] = 'ยังเรียนไม่จบ '.count($unlearned).' หลักสูตร ('.implode(', ', $unlearned).')';
             }
@@ -129,11 +248,15 @@ class ZoneManagerQualification
                 $missing[] = 'ยังสอบไม่ผ่าน '.count($unexamined).' หลักสูตร ('.implode(', ', $unexamined).')';
             }
             if ($count < $minBills) {
-                $missing[] = 'บิลที่แบ่งปันผลแล้วในเขต '.number_format($count).' จาก '.number_format($minBills).' บิล';
+                $missing[] = 'บิลที่แบ่งปันผลแล้วในเขต '.number_format($count).' จาก '.number_format($minBills).' บิล'.($status === self::EXPIRED ? ' (หมดเวลาแล้ว)' : '');
             }
 
             $out[$userId] = [
-                'passed' => $missing === [],
+                'passed' => $status === self::PASSED,
+                'status' => $status,
+                'ends_at' => $candidate?->trial_ends_at,
+                'started_at' => $candidate?->trial_started_at,
+                'round' => $candidate?->round ?? 1,
                 'courses' => $rows,
                 'learned' => count($rows) - count($unlearned),
                 'examined' => count($rows) - count($unexamined),
@@ -195,8 +318,9 @@ class ZoneManagerQualification
     }
 
     /**
-     * จำนวนบิลที่แบ่งปันผลแล้ว ในอำเภอที่แต่ละคนจองอยู่ และสั่งตั้งแต่วันที่จองเป็นต้นมา
+     * จำนวนบิลที่แบ่งปันผลแล้ว ในอำเภอที่แต่ละคนจองอยู่ และสั่งภายในช่วงทำผลงาน (ยังไม่เริ่มจับเวลา = 0)
      *
+     * - ดูเวลาที่สั่งซื้อ: บิลที่สั่งทันเวลาแต่แบ่งปันผลทีหลัง (ต้องรอพ้นช่วงคืนสินค้า) ยังนับให้
      * - ใช้แถวหัวของการแบ่งเงิน (ตัวเดียวกับ KeymanZoneReport) — บิลที่คืนเงินแล้วไม่นับ
      * - นับได้ก่อนได้รับอนุมัติ: แถวหัวจำอำเภอไว้เสมอ แม้ตอนนั้นส่วนแบ่งเข้ากระเป๋ากลาง
      * - ออเดอร์ที่ไรเดอร์ส่งมี 2 แถว (GP + ค่าเที่ยว) เลขออเดอร์เดียวกัน = 1 บิล
@@ -232,11 +356,14 @@ class ZoneManagerQualification
     private function bills(array $userIds, string $header, string $source, string $key): Builder
     {
         return DB::table((new ZoneClaim)->getTable().' as c')
+            ->join((new ZoneManagerCandidate)->getTable().' as k', 'k.user_id', '=', 'c.user_id')
             ->join($header.' as g', 'g.zone_amp_code', '=', 'c.amp_code')
             ->join($source.' as o', 'o.id', '=', 'g.'.$key)
             ->whereIn('c.user_id', $userIds)
             ->whereNotNull('g.zone_amount')
             ->whereNull('g.zone_reversed_at')
-            ->whereColumn('o.created_at', '>=', 'c.created_at');
+            ->whereColumn('o.created_at', '>=', 'c.created_at')
+            ->whereColumn('o.created_at', '>=', 'k.trial_started_at')
+            ->whereColumn('o.created_at', '<=', 'k.trial_ends_at');
     }
 }

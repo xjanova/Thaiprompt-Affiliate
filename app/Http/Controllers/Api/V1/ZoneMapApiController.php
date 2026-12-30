@@ -157,7 +157,7 @@ class ZoneMapApiController extends Controller
 
         return $this->fail(
             'NOT_ZONE_MANAGER',
-            'เฉพาะผู้ที่บริษัทกำหนดเป็นผู้จัดการเขตเท่านั้นที่สมัครและจองเขตได้ — แชทติดต่อผู้จัดการเขตได้เลย',
+            $this->zones->claimDeniedText($request->user()),
             403,
         );
     }
@@ -235,6 +235,11 @@ class ZoneMapApiController extends Controller
         $user = $request->user();
         if (! ZoneManagerProfile::where('user_id', $user->id)->exists()) {
             return $this->fail('NEED_PROFILE', 'กรุณาลงชื่อผู้จัดการเขตก่อนจองพื้นที่', 422);
+        }
+
+        // ถือเขตเดิมอยู่แต่จองเพิ่มไม่ได้ (ยังสอบไม่ครบ / หมดเวลาทำผลงาน)
+        if (! $this->zones->canClaim($user)) {
+            return $this->fail('NOT_ZONE_MANAGER', $this->zones->claimDeniedText($user), 403);
         }
 
         $result = $this->zones->claim($user, $data['codes']);

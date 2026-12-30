@@ -123,6 +123,7 @@ class KeymanZoneDividendTest extends TestCase
     public function test_claiming_a_district_without_admin_approval_pays_nothing(): void
     {
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
         $squatter = User::factory()->create();
         $keyman = User::factory()->create();
         $this->approveKeymen([$keyman->id]);

@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\ZoneClaim;
 use App\Models\ZoneClaimPeriod;
+use App\Models\ZoneManagerCandidate;
 use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
 use App\Services\Moderation\PartyBlockService;
@@ -137,13 +138,62 @@ class ZoneMapService
     }
 
     /**
-     * ผู้ใช้คนนี้สมัคร/จองเขต/ปักหมุดออฟฟิศบนแผนที่ได้หรือไม่ (เปิดให้ทุกคน หรือได้รับอนุมัติแล้ว)
+     * คนที่การจองแสดงบนแผนที่และห้ามจองทับ ตอนไม่ได้เปิดให้ทุกคน = อนุมัติแล้ว + ผู้สมัครผู้จัดการเขต
+     * (ไม่เกี่ยวกับเงิน — ส่วนแบ่งดูจาก approvedIds เท่านั้น)
+     *
+     * @return array<int, int>
+     */
+    public function holderIds(): array
+    {
+        $candidates = ZoneManagerQualification::enabled()
+            ? ZoneManagerCandidate::query()->pluck('user_id')->map(fn ($id) => (int) $id)->all()
+            : [];
+
+        return array_values(array_unique(array_merge($this->approvedIds(), $candidates)));
+    }
+
+    /**
+     * ผู้ใช้คนนี้จองเขตใหม่ได้หรือไม่
+     *
+     * อนุมัติแล้ว = ได้ · ใช้เกณฑ์คุณสมบัติอยู่ = ต้องกดเข้ารับการสอบและสอบผ่านครบ (เจ้าของสั่ง 2026-12-30)
+     * ปิดเกณฑ์ = ตามสวิตช์เปิดให้ทุกคน
+     */
+    public function canClaim(User|int $user): bool
+    {
+        $id = $user instanceof User ? (int) $user->id : $user;
+        if ($id <= 0) {
+            return false;
+        }
+
+        return $this->isApproved($id)
+            || (ZoneManagerQualification::enabled() ? app(ZoneManagerQualification::class)->mayBook($id) : $this->openToAll());
+    }
+
+    /**
+     * ผู้ใช้คนนี้ใช้แผนที่แบบผู้จัดการเขต (ลงชื่อ/ปักหมุดออฟฟิศ/ยกเลิกเขต) ได้หรือไม่
+     *
+     * = จองได้ หรือถือเขตอยู่แล้ว (จองไว้ก่อนมีเกณฑ์ / หมดเวลาทำผลงาน) — กลุ่มหลังดูแลของเดิมได้แต่จองเพิ่มไม่ได้
      */
     public function canManage(User|int $user): bool
     {
         $id = $user instanceof User ? (int) $user->id : $user;
+        if ($this->canClaim($id)) {
+            return true;
+        }
 
-        return $id > 0 && ($this->openToAll() || $this->isApproved($id));
+        return $id > 0 && ZoneManagerQualification::enabled()
+            && ($this->openToAll() || app(ZoneManagerQualification::class)->isCandidate($id))
+            && ZoneClaim::query()->where('user_id', $id)->exists();
+    }
+
+    /**
+     * ข้อความตอบคนที่จองเขตไม่ได้ (เว็บและแอปใช้ข้อความเดียวกัน)
+     */
+    public function claimDeniedText(User $user): string
+    {
+        return ZoneManagerQualification::enabled()
+            ? app(ZoneManagerQualification::class)->bookingDeniedText((int) $user->id)
+            : 'เฉพาะผู้ที่บริษัทกำหนดเป็นผู้จัดการเขตเท่านั้นที่สมัครและจองเขตได้ — แชทติดต่อผู้จัดการเขตได้เลย';
     }
 
     /**
@@ -223,7 +273,7 @@ class ZoneMapService
         // แสดงเฉพาะเขต/โปรไฟล์ของคนที่อนุมัติอยู่ตอนนี้ (ถูกถอดจากรายชื่อ = หายจากแผนที่ ข้อมูลยังอยู่)
         // เปิดให้ทุกคน → แสดงของทุกคน
         $open = $this->openToAll();
-        $keymen = $this->approvedIds();
+        $keymen = $this->holderIds();
         $isKeyman = $this->canManage($me);
 
         $claims = $this->visibleClaims($open, $keymen);
@@ -286,7 +336,7 @@ class ZoneMapService
     public function visibleClaims(?bool $open = null, ?array $approved = null): \Illuminate\Support\Collection
     {
         $open ??= $this->openToAll();
-        $approved ??= $open ? [] : $this->approvedIds();
+        $approved ??= $open ? [] : $this->holderIds();
 
         return ! $open && $approved === []
             ? collect()
@@ -329,8 +379,8 @@ class ZoneMapService
         $index = $this->amphoeIndex();
         $codes = array_values(array_unique(array_filter($codes, fn ($c) => is_string($c) && isset($index[$c]))));
 
-        // ด่านสุดท้าย: จองได้เฉพาะคนที่อนุมัติแล้ว หรือตอนเปิดให้ทุกคน (ผู้เรียกควรเช็คก่อนแล้ว)
-        if (! $this->canManage($user)) {
+        // ด่านสุดท้าย: อนุมัติแล้ว / สอบผ่านครบ / เปิดให้ทุกคน (ผู้เรียกควรเช็คก่อนแล้ว)
+        if (! $this->canClaim($user)) {
             return ['claimed' => [], 'taken' => [], 'limited' => $codes];
         }
 
@@ -349,7 +399,7 @@ class ZoneMapService
                 // ไม่แสดงบนแผนที่ → ปล่อยให้คนที่จองตอนนี้ได้ไป แทนที่จะขึ้นว่า "มีผู้จองแล้ว" ทั้งที่ดูว่างอยู่
                 // เปิดให้ทุกคนอยู่ → ทุกการจองแสดงบนแผนที่ ห้ามยึดของใคร (แอดมินย้ายให้เองที่หน้าแบ่ง GP — reassign)
                 $stale = ZoneClaim::query()->whereIn('amp_code', $wanted)
-                    ->whereNotIn('user_id', $this->approvedIds())
+                    ->whereNotIn('user_id', $this->holderIds())
                     ->lockForUpdate()->get();
                 if ($stale->isNotEmpty()) {
                     $this->closePeriods($stale);
@@ -374,6 +424,11 @@ class ZoneMapService
             $claimed = array_values(array_intersect($wanted, $mineNow));
 
             $this->openPeriods((int) $user->id, $claimed, now());
+
+            // ผู้สมัครที่สอบผ่านครบแล้ว: จองเขตแรก = เริ่มจับเวลาทำผลงาน
+            if ($claimed !== []) {
+                app(ZoneManagerQualification::class)->startTrialIfReady((int) $user->id);
+            }
 
             return [
                 'claimed' => $claimed,
@@ -425,7 +480,7 @@ class ZoneMapService
     public function claimFor(User $actor, User $target, array $codes, ?string $ip = null): array
     {
         // ด่านสุดท้าย (controller เช็คและตอบข้อความให้แล้ว)
-        if (! $actor->isSuperAdmin() || ! $this->canManage($target)) {
+        if (! $actor->isSuperAdmin() || ! $this->canClaim($target)) {
             return ['claimed' => [], 'taken' => [], 'limited' => []];
         }
 
@@ -935,7 +990,7 @@ class ZoneMapService
         }
 
         // ผู้จัดการเขต (คนที่อนุมัติแล้ว) ใช้ชื่อ/รูปบนแผนที่ · คนทั่วไปที่ทักมาใช้ชื่อ/รูปบัญชี
-        $ids = $this->openToAll() ? array_keys($rows) : array_values(array_intersect(array_keys($rows), $this->approvedIds()));
+        $ids = $this->openToAll() ? array_keys($rows) : array_values(array_intersect(array_keys($rows), $this->holderIds()));
         $profiles = ZoneManagerProfile::query()->with('user')
             ->whereIn('user_id', $ids)->get()->keyBy('user_id');
         $users = User::query()->whereIn('id', array_keys($rows))->get()->keyBy('id');

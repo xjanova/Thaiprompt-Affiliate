@@ -4,6 +4,7 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\ZoneManagerQualification;
 use App\Services\ZoneMapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -62,10 +63,12 @@ class ZoneMapAdminController extends Controller
         if (! $target) {
             return response()->json(['success' => false, 'message' => 'ไม่พบสมาชิกคนนี้'], 422);
         }
-        if (! $this->zones->canManage($target)) {
+        if (! $this->zones->canClaim($target)) {
             return response()->json([
                 'success' => false,
-                'message' => $target->name.' ยังไม่อยู่ในรายชื่อผู้จัดการเขต — เพิ่มชื่อที่หน้าแบ่ง GP การ์ด "ผู้จัดการเขต" ก่อน',
+                'message' => $target->name.(ZoneManagerQualification::enabled()
+                    ? ' ยังจองเขตไม่ได้ — ต้องกดเข้ารับการสอบและสอบผ่านครบทุกหลักสูตรก่อน (หรือหมดเวลาทำผลงานแล้ว)'
+                    : ' ยังไม่อยู่ในรายชื่อผู้จัดการเขต — เพิ่มชื่อที่หน้าแบ่ง GP การ์ด "ผู้จัดการเขต" ก่อน'),
             ], 422);
         }
 

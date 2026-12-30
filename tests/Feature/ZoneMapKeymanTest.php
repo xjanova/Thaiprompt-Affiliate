@@ -203,6 +203,7 @@ class ZoneMapKeymanTest extends TestCase
     public function test_open_to_all_lets_any_member_register_claim_and_pin_office(): void
     {
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
 
         $this->actingAs($this->member)->get(route('user.zone-map.index', ['view' => 'book']))
             ->assertOk()

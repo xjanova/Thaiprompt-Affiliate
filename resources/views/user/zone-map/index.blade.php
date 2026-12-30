@@ -102,9 +102,12 @@
                 <span>📋</span> รายงานเขต
             </a>
             @endif
-            @if ($isKeyman && \App\Services\ZoneManagerQualification::enabled())
+            @if ($candidate)
             <a href="{{ route('user.zone-map.qualification') }}" class="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold ring-1 ring-amber-300/40 transition hover:bg-white/15">
                 <span>✅</span> คุณสมบัติของฉัน
+                @if ($candidate['started_at'] && ! $candidate['passed'])
+                    <span class="text-amber-300">{{ $candidate['bills'] }}/{{ $candidate['min_bills'] }} บิล · {{ $candidate['ends_at']->isPast() ? 'หมดเวลา' : 'เหลือ '.max(1, (int) ceil(now()->diffInDays($candidate['ends_at']))).' วัน' }}</span>
+                @endif
             </a>
             @endif
             @if ($isVisitor)
