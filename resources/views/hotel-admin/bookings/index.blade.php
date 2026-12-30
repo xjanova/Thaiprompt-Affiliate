@@ -1,105 +1,33 @@
 @extends('layouts.hotel-admin')
 
-@section('title', 'Bookings Management')
-@section('page-title', 'Bookings')
+@section('title', 'การจอง')
+@section('page-title', 'การจอง')
 
 @section('content')
-<div class="container-fluid p-4">
-    {{-- Header --}}
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body bg-gradient-primary text-white rounded">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h2 class="mb-2"><i class="fas fa-calendar-check me-2"></i>Booking Management</h2>
-                            <p class="mb-0 opacity-75">View and manage all hotel bookings</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+<div class="hotel-page an-page">
+    <div class="an-period">
+        <nav class="an-pills" aria-label="สถานะการจอง">
+            <a class="an-pill" href="{{ route('hotel-admin.bookings.index', array_filter(['q' => $search])) }}" @if(! $status) aria-current="true" @endif>ทั้งหมด {{ number_format($counts->sum()) }}</a>
+            @foreach(\App\Services\Analytics\HotelAnalytics::STATUSES as $key => [$label])
+                @if(($counts[$key] ?? 0) > 0 || $status === $key)
+                    <a class="an-pill" href="{{ route('hotel-admin.bookings.index', array_filter(['status' => $key, 'q' => $search])) }}" @if($status === $key) aria-current="true" @endif>{{ $label }} {{ number_format($counts[$key] ?? 0) }}</a>
+                @endif
+            @endforeach
+        </nav>
+        <form method="GET" action="{{ route('hotel-admin.bookings.index') }}" class="an-custom">
+            @if($status)<input type="hidden" name="status" value="{{ $status }}">@endif
+            <label style="flex:1 1 220px; max-width:360px;">ชื่อผู้เข้าพักหรือเลขที่จอง<input type="search" name="q" class="an-input" value="{{ $search }}" maxlength="60"></label>
+            <button type="submit" class="an-btn is-line">ค้นหา</button>
+        </form>
     </div>
 
-    {{-- Filters --}}
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <form method="GET" action="{{ route('hotel-admin.bookings.index') }}">
-                        <div class="row g-3">
-                            <div class="col-md-3">
-                                <label class="form-label">Status</label>
-                                <select name="status" class="form-select">
-                                    <option value="">All Statuses</option>
-                                    <option value="pending">Pending</option>
-                                    <option value="confirmed">Confirmed</option>
-                                    <option value="checked_in">Checked In</option>
-                                    <option value="completed">Completed</option>
-                                    <option value="cancelled">Cancelled</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Date From</label>
-                                <input type="date" name="date_from" class="form-control">
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Date To</label>
-                                <input type="date" name="date_to" class="form-control">
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">&nbsp;</label>
-                                <button type="submit" class="btn btn-primary w-100">
-                                    <i class="fas fa-filter me-2"></i>Filter
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Bookings Table --}}
-    <div class="row">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>Booking ID</th>
-                                    <th>Guest</th>
-                                    <th>Hotel</th>
-                                    <th>Room Type</th>
-                                    <th>Check-In</th>
-                                    <th>Check-Out</th>
-                                    <th>Total</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {{-- Sample data - replace with actual data --}}
-                                <tr>
-                                    <td colspan="9" class="text-center py-5">
-                                        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
-                                        <p class="text-muted">No bookings found.</p>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <section class="an-card">
+        @if($bookings->isEmpty())
+            <div class="an-empty"><i class="fas fa-calendar-check" aria-hidden="true"></i><strong>{{ $search !== '' ? 'ไม่พบการจองที่ค้นหา' : 'ยังไม่มีการจอง' }}</strong><p>{{ $search !== '' ? 'ลองพิมพ์เฉพาะบางส่วนของชื่อหรือเลขที่จอง' : 'เมื่อลูกค้าจองห้อง รายการจะขึ้นที่นี่' }}</p></div>
+        @else
+            @include('hotel-admin.partials.booking-rows', ['bookings' => $bookings])
+        @endif
+    </section>
+    {{ $bookings->links('pagination::bootstrap-5') }}
 </div>
-
-<style>
-.bg-gradient-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-</style>
 @endsection

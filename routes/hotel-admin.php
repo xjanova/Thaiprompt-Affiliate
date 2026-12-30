@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\HotelAdmin\BookingController;
 use App\Http\Controllers\HotelAdmin\DashboardController;
 use App\Http\Controllers\HotelAdmin\HotelManagementController;
+use App\Http\Controllers\HotelAdmin\ReportController;
+use App\Http\Controllers\HotelAdmin\ReviewController;
 use App\Http\Controllers\HotelAdmin\ReviewManagementController;
 use App\Http\Controllers\HotelAdmin\RoomManagementController;
 use App\Http\Controllers\HotelAdmin\SpecialOfferManagementController;
@@ -24,12 +27,8 @@ Route::middleware(['auth', 'hotel-admin'])->prefix('hotel-admin')->name('hotel-a
 
     // Bookings
     Route::prefix('bookings')->name('bookings.')->group(function () {
-        Route::get('/', function () {
-            return view('hotel-admin.bookings.index');
-        })->name('index');
-        Route::get('/{id}', function () {
-            return view('hotel-admin.bookings.show');
-        })->name('show');
+        Route::get('/', [BookingController::class, 'index'])->name('index');
+        Route::get('/{id}', [BookingController::class, 'show'])->whereNumber('id')->name('show');
     });
 
     // Hotels (Super Admin only)
@@ -51,9 +50,7 @@ Route::middleware(['auth', 'hotel-admin'])->prefix('hotel-admin')->name('hotel-a
 
     // Rooms
     Route::prefix('rooms')->name('rooms.')->group(function () {
-        Route::get('/', function () {
-            return view('hotel-admin.rooms.index');
-        })->name('index');
+        Route::get('/', [ReportController::class, 'rooms'])->name('index');
         Route::get('/create', function () {
             return view('hotel-admin.rooms.create');
         })->name('create');
@@ -61,22 +58,15 @@ Route::middleware(['auth', 'hotel-admin'])->prefix('hotel-admin')->name('hotel-a
 
     // Reviews
     Route::prefix('reviews')->name('reviews.')->group(function () {
-        Route::get('/', function () {
-            return view('hotel-admin.reviews.index');
-        })->name('index');
-        Route::post('/{id}/approve', function () {
-            return redirect()->back();
-        })->name('approve');
+        Route::get('/', [ReviewController::class, 'index'])->name('index');
+        Route::post('/{id}/reply', [ReviewController::class, 'reply'])->whereNumber('id')->name('reply');
     });
 
     // Reports
     Route::prefix('reports')->name('reports.')->group(function () {
-        Route::get('/revenue', function () {
-            return view('hotel-admin.reports.revenue');
-        })->name('revenue');
-        Route::get('/occupancy', function () {
-            return view('hotel-admin.reports.occupancy');
-        })->name('occupancy');
+        Route::get('/revenue', [ReportController::class, 'revenue'])->name('revenue');
+        Route::get('/occupancy', [ReportController::class, 'occupancy'])->name('occupancy');
+        Route::get('/export', [ReportController::class, 'export'])->name('export');
     });
 
     // Hotel Management (Hotel Owner)

@@ -13,6 +13,7 @@ use App\Models\Wallet;
 use App\Models\WalletSetting;
 use App\Models\WithdrawalRequest;
 use App\Services\AccountEmailChangeService;
+use App\Services\Analytics\ShopAnalytics;
 use App\Services\ImageUploadService;
 use App\Services\Security\AccountPassword;
 use App\Services\SellerPayoutService;
@@ -20,6 +21,7 @@ use App\Services\Shop\SellerOrderService;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
+use App\Support\Analytics\Period;
 use App\Support\Wallet\PayoutRound;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -60,63 +62,19 @@ class DashboardController extends Controller
         $pendingSales = $orderCount(['pending', 'processing']);
         $completedSales = $orderCount(['completed']);
 
-        // Revenue statistics
-        $totalRevenue = OrderItem::where('seller_id', $sellerId)
-            ->whereHas('order', function ($q) {
-                $q->where('payment_status', 'paid');
-            })
-            ->sum('seller_earning');
+        // รายได้ของร้านใช้นิยามเดียวกับหน้าวิเคราะห์: หลังหัก GP และเงินที่คืน ลงวันที่ตามเวลาที่ลูกค้าจ่าย (เฉพาะออนไลน์)
+        $shop = app(ShopAnalytics::class);
+        $period = Period::preset('this_month');
+        $totalRevenue = $shop->onlineEarning($store);
+        $todayRevenue = $shop->onlineEarning($store, today());
+        // เทียบเดือนก่อนถึงวันเดียวกัน (เดิมเอาครึ่งเดือนไปเทียบทั้งเดือน ต้นเดือนจึงติดลบเสมอ)
+        $salesGrowth = Period::change($shop->onlineEarning($store, $period->from), $shop->onlineEarning($store, $period->previousFrom, $period->previousTo)) ?? 0;
 
-        // Today's revenue
-        $todayRevenue = OrderItem::where('seller_id', $sellerId)
-            ->whereHas('order', function ($q) {
-                $q->where('payment_status', 'paid')
-                    ->whereDate('created_at', today());
-            })
-            ->sum('seller_earning');
-
-        // Previous month revenue for growth calculation
-        $currentMonthRevenue = OrderItem::where('seller_id', $sellerId)
-            ->whereHas('order', function ($q) {
-                $q->where('payment_status', 'paid')
-                    ->whereMonth('created_at', now()->month)
-                    ->whereYear('created_at', now()->year);
-            })
-            ->sum('seller_earning');
-
-        $previousMonthRevenue = OrderItem::where('seller_id', $sellerId)
-            ->whereHas('order', function ($q) {
-                $q->where('payment_status', 'paid')
-                    // subMonthNoOverflow: วันที่ 29-31 ใช้ subMonth() แล้วล้นกลับมาเดือนเดิม (31 ธ.ค. → 1 ธ.ค.)
-                    //    ทำให้ "เดือนก่อน" = เดือนนี้ และ % การเติบโตเป็น 0 เสมอ
-                    ->whereMonth('created_at', now()->subMonthNoOverflow()->month)
-                    ->whereYear('created_at', now()->subMonthNoOverflow()->year);
-            })
-            ->sum('seller_earning');
-
-        $salesGrowth = 0;
-        if ($previousMonthRevenue > 0) {
-            $salesGrowth = (($currentMonthRevenue - $previousMonthRevenue) / $previousMonthRevenue) * 100;
-        }
-
-        // Monthly revenue for the last 12 months
-        $monthlyRevenue = collect();
-        for ($i = 11; $i >= 0; $i--) {
-            // เริ่มจากวันที่ 1 ก่อนถอยเดือน — วันที่ 29-31 ถอยตรงๆ แล้วเดือนซ้ำ/ข้าม (เช่น ก.พ. หายจากกราฟ)
-            $date = now()->startOfMonth()->subMonths($i);
-            $revenue = OrderItem::where('seller_id', $sellerId)
-                ->whereHas('order', function ($q) use ($date) {
-                    $q->where('payment_status', 'paid')
-                        ->whereMonth('created_at', $date->month)
-                        ->whereYear('created_at', $date->year);
-                })
-                ->sum('seller_earning');
-
-            $monthlyRevenue->push([
-                'month' => $date->format('M Y'),
-                'total' => $revenue,
-            ]);
-        }
+        // 12 เดือนล่าสุด — ถอยจากวันที่ 1 (วันที่ 29-31 ถอยตรง ๆ แล้วเดือนซ้ำหรือหาย)
+        $firstMonth = now()->startOfMonth()->subMonths(11);
+        $byMonth = $shop->onlineEarningBy($store, $firstMonth, '%Y-%m');
+        $monthlyRevenue = collect(range(0, 11))->map(fn ($i) => $firstMonth->copy()->addMonths($i))
+            ->map(fn ($month) => ['month' => $month->format('M Y'), 'total' => $byMonth[$month->format('Y-m')] ?? 0.0]);
 
         // Product stats
         $totalProducts = Product::where('seller_id', $sellerId)->whereNull('parent_product_id')->count();
@@ -125,8 +83,7 @@ class DashboardController extends Controller
         $lowStockProducts = Product::where('seller_id', $sellerId)->whereNull('parent_product_id')->lowStock()->count();
 
         // 📈 (2026-12-20 · ดีไซน์ v5) รายได้รายวัน 30 วันล่าสุด — ให้ปุ่ม 7 วัน / 30 วัน บนกราฟ
-        //    คิวรีเดียว group ตามวันที่ของออเดอร์ (เงื่อนไขเดียวกับกราฟรายเดือน: ออเดอร์ชำระแล้ว + seller_earning)
-        $dailyRevenue = $this->dailyRevenue($sellerId, 30);
+        $dailyRevenue = $this->dailyRevenue($shop, $store, 30);
 
         // ✅ (2026-12-20 · ดีไซน์ v5) "สิ่งที่ต้องทำวันนี้" — นับของที่ร้านต้องลงมือ แต่ละตัวพังเองได้ไม่ล้มทั้งหน้า
         $todo = $this->todoCounts($sellerId, $store, (int) $lowStockProducts + (int) $outOfStockProducts);
@@ -157,19 +114,11 @@ class DashboardController extends Controller
             \Illuminate\Support\Facades\Log::warning('Seller dashboard: gift totals failed', ['user_id' => $sellerId, 'error' => $e->getMessage()]);
         }
 
-        // ผู้เยี่ยมชมร้าน 30 วันล่าสุด (นับผู้เยี่ยมชมไม่ซ้ำจาก vendor_store_visits — เดิมเป็นเลขสุ่ม audit SELLER-23)
-        $totalVisitors = 0;
-        if ($store) {
-            try {
-                $totalVisitors = (int) \App\Models\VendorStoreVisit::where('store_id', $store->id)
-                    ->where('visited_at', '>=', now()->subDays(30))
-                    ->distinct()
-                    ->count('visitor_id');
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Seller dashboard: visitor count failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
-            }
-        }
-        $conversionRate = $totalSales > 0 ? ($completedSales / $totalSales) * 100 : 0;
+        // 30 วันล่าสุดเหมือนหน้าวิเคราะห์: คนเข้าร้าน และออเดอร์ออนไลน์ต่อคนเข้าร้าน 100 คน
+        // (เดิมหารออเดอร์ที่ส่งเสร็จด้วยออเดอร์ทั้งหมด ซึ่งไม่ใช่อัตราการซื้อ)
+        $lastDays = Period::preset('30d');
+        $totalVisitors = (int) $shop->visitors($store, $lastDays)['total'];
+        $conversionRate = $totalVisitors > 0 ? $shop->totals($store, $lastDays)['online']['orders'] / $totalVisitors * 100 : null;
 
         // ดึงคำขวัญสำหรับ Seller Dashboard (สุ่ม 5 คำ)
         $slogans = Slogan::getForSellerDashboard(5);
@@ -203,36 +152,18 @@ class DashboardController extends Controller
     /**
      * รายได้รายวันย้อนหลัง N วัน (รวมวันนี้) — วันที่ไม่มียอดเติม 0 ให้ครบทุกวัน
      *
-     * @param  int  $sellerId  ผู้ขาย
-     * @param  int  $days  จำนวนวันย้อนหลัง
      * @return array<int, array{date: string, total: float}> เรียงจากเก่าไปใหม่ date = Y-m-d
      */
-    private function dailyRevenue(int $sellerId, int $days): array
+    private function dailyRevenue(ShopAnalytics $shop, VendorStore $store, int $days): array
     {
         $from = today()->subDays($days - 1);
+        $rows = $shop->onlineEarningBy($store, $from, '%Y-%m-%d');
 
-        $rows = [];
-        try {
-            $rows = OrderItem::query()
-                ->join('orders', 'orders.id', '=', 'order_items.order_id')
-                ->where('order_items.seller_id', $sellerId)
-                ->where('orders.payment_status', 'paid')
-                ->where('orders.created_at', '>=', $from)
-                ->selectRaw('DATE(orders.created_at) as d, SUM(order_items.seller_earning) as total')
-                ->groupBy('d')
-                ->pluck('total', 'd')
-                ->all();
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Seller dashboard: daily revenue failed', ['seller_id' => $sellerId, 'error' => $e->getMessage()]);
-        }
+        return array_map(function (int $i) use ($from, $rows) {
+            $date = $from->copy()->addDays($i)->toDateString();
 
-        $out = [];
-        for ($i = 0; $i < $days; $i++) {
-            $d = $from->copy()->addDays($i)->toDateString();
-            $out[] = ['date' => $d, 'total' => round((float) ($rows[$d] ?? 0), 2)];
-        }
-
-        return $out;
+            return ['date' => $date, 'total' => $rows[$date] ?? 0.0];
+        }, range(0, $days - 1));
     }
 
     /**

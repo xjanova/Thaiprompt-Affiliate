@@ -2,7 +2,7 @@
  * หน้าวิเคราะห์ข้อมูล (ใช้ร่วมกันทุกฝั่ง) — คู่กับ <x-analytics.*>
  *
  * สีทั้งหมดอ่านจากตัวแปร --an-* ธีมไหนจะใช้ก็กำหนดชุดนี้ชุดเดียว
- * ตอนนี้ผูกกับธีมหลังบ้าน (--tr-*) ฝั่งอื่นเพิ่มบล็อกของตัวเองต่อท้ายส่วนที่ 1
+ * ผูกแล้ว: หลังบ้าน (--tr-*) หน้าร้านค้ากับสมาชิกธีมโนวา (--nvm-*) และโรงแรม (html.an-plain) · โหลดผ่าน admin-royal.css, theme-v4.css หรือโหลดไฟล์นี้ตรง ๆ
  * =========================================================================== */
 
 /* 1) ตัวแปรของแต่ละธีม */
@@ -16,7 +16,42 @@ html.tr-theme {
   --an-bad: var(--tr-danger); --an-bad-soft: var(--tr-danger-soft);
   --an-info: var(--tr-info); --an-info-soft: var(--tr-info-soft);
   --an-on: var(--tr-on-primary); --an-primary: var(--tr-primary);
-  --an-num: var(--tr-font-num); --an-pop: var(--tr-shadow-pop);
+  --an-num: var(--tr-font-num); --an-pop: var(--tr-shadow-pop); --an-field: var(--tr-field);
+  --an-on-series: #FFFFFF;
+}
+html.tr-theme.dark { --an-on-series: #0B1730; }
+html.nvm-v4 {
+  --an-surface: var(--nvm-paper); --an-raised: var(--nvm-paper-2); --an-sunken: var(--nvm-paper-2);
+  --an-border: var(--nvm-line-2); --an-line: var(--nvm-line);
+  --an-ink: var(--nvm-ink); --an-muted: #5C6579; --an-link: var(--nvm-gold-ink);
+  --an-series: #2A67B8; --an-accent: #C99A35; --an-on-series: #FFFFFF;
+  --an-good: #1B7348; --an-good-soft: #E2F1E8;
+  --an-warn: #8A5A00; --an-warn-soft: #FBEED0;
+  --an-bad: #B3261E; --an-bad-soft: #FBE4E1;
+  --an-info: #2A67B8; --an-info-soft: #E3ECF8;
+  --an-on: #FFFFFF; --an-primary: #1B2A4A; --an-field: #A98F5F;
+  --an-num: var(--nvm-font-display); --an-pop: 0 12px 30px -12px rgba(20, 26, 43, .35);
+}
+html.nvm-v4.dark {
+  --an-muted: #A9AFBF; --an-series: #5B9BE6; --an-accent: #B98F38; --an-on-series: #0A142B;
+  --an-good: #6FD3A0; --an-good-soft: rgba(111, 211, 160, .14);
+  --an-warn: #F0C96A; --an-warn-soft: rgba(240, 201, 106, .14);
+  --an-bad: #FF9C92; --an-bad-soft: rgba(255, 156, 146, .14);
+  --an-info: #8FBDF2; --an-info-soft: rgba(143, 189, 242, .14);
+  --an-on: #241804; --an-primary: #F0C96A; --an-field: #6E6A5C;
+}
+/* โครงที่ไม่ได้ใช้ธีมหลัก (โรงแรม) · มีแต่โหมดสว่าง */
+html.an-plain {
+  --an-surface: #FFFFFF; --an-raised: #F8FAFC; --an-sunken: #EEF2F7;
+  --an-border: #DDE3EC; --an-line: #E8ECF2;
+  --an-ink: #1E293B; --an-muted: #56637A; --an-link: #4338CA;
+  --an-series: #2A67B8; --an-accent: #C99A35; --an-on-series: #FFFFFF;
+  --an-good: #1B7348; --an-good-soft: #E2F1E8;
+  --an-warn: #8A5A00; --an-warn-soft: #FBEED0;
+  --an-bad: #B3261E; --an-bad-soft: #FBE4E1;
+  --an-info: #2A67B8; --an-info-soft: #E3ECF8;
+  --an-on: #FFFFFF; --an-primary: #1E293B; --an-field: #8893A7;
+  --an-num: 'Inter', 'Noto Sans Thai', sans-serif; --an-pop: 0 12px 30px -12px rgba(15, 23, 42, .35);
 }
 
 /* 2) แถบเลือกช่วงเวลา: เลื่อนแนวนอนบนมือถือ ปุ่มสูงพอให้นิ้วกด */
@@ -55,6 +90,10 @@ html.tr-theme {
   .an-kpis.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+/* สามใบเท่ากัน (อันดับ 1-3) */
+@media (max-width: 767px) { .an-kpis.is-trio > :nth-child(3) { grid-column: span 2; } }
+@media (min-width: 768px) { .an-kpis.is-trio { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
 /* เทียบช่วงก่อน: ลูกศร + ตัวเลข + ข้อความ ไม่พึ่งสีอย่างเดียว */
 .an-delta { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--an-muted); }
 .an-delta.is-good { color: var(--an-good); }
@@ -71,8 +110,8 @@ html.tr-theme {
 .an-tip.is-good .an-tip-i { background: var(--an-good-soft); color: var(--an-good); }
 .an-tip strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--an-ink); }
 .an-tip p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--an-muted); }
-.an-tip a { justify-self: start; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--an-link); text-decoration: none; }
-.an-tip a:hover { text-decoration: underline; }
+.an-tips .an-tip a { justify-self: start; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--an-link); text-decoration: none; }
+.an-tips .an-tip a:hover { text-decoration: underline; }
 .an-more { width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--an-line); background: none; color: var(--an-link); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 @media (min-width: 900px) {
   .an-tip { grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; }
@@ -122,3 +161,77 @@ a.an-bar:hover { background: var(--an-raised); }
 .an-sub { padding: 12px 18px 4px; font-size: 13px; font-weight: 600; color: var(--an-muted); }
 .an-foot { padding: 0 18px 14px; font-size: 12.5px; line-height: 1.55; color: var(--an-muted); }
 .an-note { margin: 4px 0 0; font-size: 12.5px; color: var(--an-muted); }
+
+/* 7) ของใช้ร่วม: การ์ด หัวการ์ด ช่องกรอก ปุ่ม ลิงก์ ว่างเปล่า (หน้าหลังบ้านใช้ชุด tr-* ของตัวเองได้ตามเดิม) */
+.an-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.an-page > * { min-width: 0; }
+.an-card, .tp-card.an-card { padding: 0; overflow: hidden; border: 1px solid var(--an-border); border-radius: 16px; background: var(--an-surface); }
+.an-card-h { padding: 16px 18px 10px; }
+.an-card-h h2 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4; color: var(--an-ink); }
+.an-card-h p { margin: 2px 0 0; font-size: 13px; line-height: 1.55; color: var(--an-muted); }
+.an-card-b { padding: 4px 18px 18px; }
+.an-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 1024px) { .an-two { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; } .an-two.is-even { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.an-input { min-height: 44px; padding: 8px 12px; border: 1px solid var(--an-field); border-radius: 10px; background: var(--an-surface); color: var(--an-ink); font: inherit; font-size: 16px; }
+.dark .an-input { color-scheme: dark; }
+.an-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 1px solid var(--an-primary); border-radius: 10px; background: var(--an-primary); color: var(--an-on); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.an-btn.an-btn { color: var(--an-on); }
+.an-btn.an-btn.is-line { border-color: var(--an-border); background: var(--an-surface); color: var(--an-ink); }
+.an-link { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; color: var(--an-link); font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.an-link.an-link { color: var(--an-link); }
+.an-link:hover { text-decoration: underline; }
+.an-details { margin-top: 8px; }
+.an-pill i, .an-range i { margin-right: 8px; }
+.an-empty { display: grid; justify-items: center; gap: 4px; padding: 28px 18px; text-align: center; color: var(--an-muted); }
+.an-empty i { margin-bottom: 6px; font-size: 22px; }
+.an-empty strong { font-size: 15px; font-weight: 600; color: var(--an-ink); }
+.an-empty p { max-width: 46ch; margin: 0; font-size: 13.5px; line-height: 1.55; }
+.an-tag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; background: var(--an-info-soft); color: var(--an-info); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.an-tag.is-good { background: var(--an-good-soft); color: var(--an-good); }
+.an-tag.is-warn { background: var(--an-warn-soft); color: var(--an-warn); }
+.an-tag.is-bad { background: var(--an-bad-soft); color: var(--an-bad); }
+.tp-card.an-live { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 11px 18px; font-size: 14px; color: var(--an-muted); }
+.an-live b { font-family: var(--an-num); font-size: 15px; font-variant-numeric: tabular-nums; color: var(--an-ink); }
+
+/* 8) ตาราง: บนมือถือแถวกลายเป็นการ์ด ชื่ออยู่บนสุด ตัวเลขเรียงสองช่อง ไม่ต้องเลื่อนข้าง */
+.an-scroll { max-height: 340px; overflow: auto; }
+.an-table { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--an-ink); }
+.an-table th { position: sticky; top: 0; padding: 10px 12px; background: var(--an-sunken); font-size: 13px; font-weight: 600; text-align: left; white-space: nowrap; }
+.an-table td { padding: 11px 12px; border-top: 1px solid var(--an-line); vertical-align: middle; }
+.an-table .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.an-table td.num { font-family: var(--an-num); }
+.an-table small { display: block; font-size: 12.5px; color: var(--an-muted); }
+.an-table :is(th, td):first-child { padding-left: 18px; }
+.an-table :is(th, td):last-child { padding-right: 18px; }
+@media (max-width: 767px) {
+  .an-table.is-cards, .an-table.is-cards tbody { display: block; }
+  .an-table.is-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .an-table.is-cards tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; padding: 13px 18px; border-top: 1px solid var(--an-line); }
+  .an-table.is-cards.is-tri tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .an-table.is-cards tbody tr:first-child { border-top: 0; }
+  .an-table.is-cards td { display: block; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .an-table.is-cards td:first-child { grid-column: span 2; font-weight: 600; }
+  .an-table.is-cards.is-tri td:first-child { grid-column: span 3; }
+  .an-table.is-cards td[data-label]::before { content: attr(data-label); display: block; font-family: var(--nvm-font-ui, inherit); font-size: 12.5px; font-weight: 400; color: var(--an-muted); }
+}
+
+/* 9) ตารางความเข้ม (เวลาขายดี ลูกค้ากลับมาซื้อ): สีเดียวไล่อ่อนไปเข้ม ตัวเลขอยู่ในช่องเสมอ */
+.an-heat { display: grid; gap: 3px; font-size: 12.5px; color: var(--an-muted); }
+.an-heat span { display: grid; place-items: center; min-width: 0; min-height: 34px; white-space: nowrap; }
+.an-heat .is-day { place-items: center start; padding-right: 6px; }
+.an-heat .is-cell { position: relative; display: block; line-height: 34px; text-align: center; overflow: hidden; border-radius: 5px; background: var(--an-sunken); font-family: var(--an-num); font-variant-numeric: tabular-nums; color: var(--an-ink); }
+.an-heat .is-cell i { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 5px; background: var(--an-series); }
+.an-heat .is-cell b { position: relative; font-weight: 600; }
+.an-heat .is-cell.is-strong { color: var(--an-on-series); }
+
+/* 10) เส้นทางการซื้อ */
+.an-steps { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.an-steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 14px; color: var(--an-ink); }
+.an-steps small { font-size: 12.5px; color: var(--an-muted); }
+.an-steps b { font-family: var(--an-num); font-variant-numeric: tabular-nums; }
+.an-steps .an-track { height: 12px; }
+.an-steps .is-loss { grid-column: span 2; }
+
+/* 11) ปฏิทินห้องพัก: วันที่อยู่เหนือช่อง จำนวนห้องที่จองอยู่ในช่อง */
+.an-night { display: grid; min-width: 0; gap: 2px; }
+.an-night small { font-size: 12px; text-align: center; white-space: nowrap; color: var(--an-muted); }
