@@ -167,6 +167,13 @@ class VendorStore extends Model
             }
         });
 
+        // 🔗 แก้ชื่อร้าน = ได้ slug ใหม่ แต่ QR/ลิงก์ที่แจกไปแล้วยังถือ slug เดิม → จดไว้พาต่อ
+        static::updated(function (self $store) {
+            if ($store->wasChanged('store_slug')) {
+                VendorStoreOldSlug::rememberRename((int) $store->id, (string) $store->getOriginal('store_slug'), (string) $store->store_slug);
+            }
+        });
+
         // 📍 (2026-12-23) เขต (อำเภอ) ของร้าน — คิดใหม่เฉพาะตอนที่อยู่/หมุดเปลี่ยน ออเดอร์ใหม่คัดลอกไปใช้แบ่งกองคีย์แมน
         static::saving(fn (self $store) => app(\App\Services\OrderZoneService::class)->stampShop($store));
 
@@ -233,7 +240,8 @@ class VendorStore extends Model
             return static::withTrashed()
                 ->where('store_slug', $slug)
                 ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-                ->exists();
+                ->exists()
+                || VendorStoreOldSlug::belongsToAnother($slug, $ignoreId);
         };
 
         $slug = $base;
