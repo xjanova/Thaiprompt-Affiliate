@@ -14,6 +14,8 @@ export class SlideDeck {
 
     #seq = 0;
 
+    #still = { page: 0, canvas: null, busy: false };
+
     async open(url) {
         this.close();
         this.#url = url;
@@ -33,6 +35,28 @@ export class SlideDeck {
         this.#job = null;
         this.#doc?.destroy();
         this.#doc = null;
+        this.#still = { page: 0, canvas: null, busy: false };
+    }
+
+    /**
+     * ภาพหน้านี้สำหรับไฟล์บันทึก กว้าง 1600 พิกเซลเสมอ ไม่ขึ้นกับขนาดจอของคนที่บันทึก
+     * intent 'print' = วาดได้แม้แท็บถูกบังอยู่ · หน้าใหม่ยังวาดไม่เสร็จให้ภาพเดิมไปก่อน
+     */
+    still(page) {
+        const s = this.#still;
+        if (this.#doc && s.page !== page && !s.busy) {
+            s.busy = true;
+            (async () => {
+                const p = await this.#doc.getPage(page);
+                const view = p.getViewport({ scale: 1600 / p.getViewport({ scale: 1 }).width });
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.floor(view.width);
+                canvas.height = Math.floor(view.height);
+                await p.render({ canvasContext: canvas.getContext('2d'), viewport: view, intent: 'print' }).promise;
+                Object.assign(s, { page, canvas });
+            })().catch((e) => { s.page = page; console.warn('slide', e?.name); }).finally(() => { s.busy = false; });
+        }
+        return s.canvas;
     }
 
     async draw(canvas, page, box) {

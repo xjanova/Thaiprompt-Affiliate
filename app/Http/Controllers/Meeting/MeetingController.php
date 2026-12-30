@@ -28,10 +28,10 @@ class MeetingController extends Controller
         private readonly LiveKitClient $relay,
     ) {}
 
-    /** ห้องของฉัน + ฟอร์มสร้างห้อง (แอดมิน CEO คีย์แมน) */
+    /** ห้องของฉัน + ฟอร์มสร้างห้อง (ผู้ดูแลระบบสูงสุด CEO ผู้จัดการเขต) */
     public function index(Request $request): View
     {
-        abort_unless($this->access->canHost($request->user()), 403, 'เปิดห้องประชุมได้เฉพาะแอดมิน CEO และคีย์แมน');
+        abort_unless($this->access->canHost($request->user()), 403, 'เปิดห้องประชุมได้เฉพาะผู้ดูแลระบบสูงสุด CEO และผู้จัดการเขตที่อนุมัติแล้ว');
 
         $mine = MeetingRoom::where('host_id', $request->user()->id);
 
@@ -84,6 +84,7 @@ class MeetingController extends Controller
                 'ready' => $this->relay->configured(),
                 'moderator' => (bool) $participant?->isModerator(),
                 'me' => [
+                    'id' => $request->user()->id,
                     'name' => $this->meetings->displayName($request->user()),
                     'avatar' => $request->user()->profile_picture_url,
                 ],
@@ -194,6 +195,29 @@ class MeetingController extends Controller
         }
 
         return response()->json(['room' => $room->sharedState()]);
+    }
+
+    /** เริ่ม พัก หรือหยุดบันทึกการประชุม (หัวห้องสั่งเครื่องของผู้ช่วยที่กำลังบันทึกได้ด้วย) */
+    public function record(Request $request, MeetingRoom $room): JsonResponse
+    {
+        $me = $this->moderatorOf($request, $room);
+        $data = $request->validate([
+            'state' => ['required', Rule::in(['on', 'paused', 'off'])],
+            'who' => ['nullable', 'string', 'max:40'],
+        ]);
+        $who = $data['who'] ?? $me->identity($this->device($request));
+        if (MeetingParticipant::idFromIdentity($who) !== $me->id) {
+            abort_unless($me->role === 'host' && $room->participants()->whereKey(MeetingParticipant::idFromIdentity($who))->exists(), 403, 'เฉพาะหัวห้องเท่านั้น');
+        }
+
+        try {
+            $problem = $this->meetings->record($room, $who, $data['state']);
+        } catch (Throwable $e) {
+            report($e);
+            $problem = 'แจ้งทุกคนในห้องไม่สำเร็จ ลองใหม่อีกครั้ง';
+        }
+
+        return $problem ? response()->json(['message' => $problem], 409) : response()->json(['ok' => true]);
     }
 
     /** ให้เข้า/ไม่ให้เข้า (ไม่ระบุคน = ทุกคนที่รออยู่) */

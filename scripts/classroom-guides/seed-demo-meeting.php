@@ -8,7 +8,7 @@
  *   php scripts/classroom-guides/seed-demo-meeting.php --ids=/path/meeting.json
  *   แล้วรัน node scripts/classroom-guides/capture-meeting.cjs --base=http://127.0.0.1:8790 --ids=/path/meeting.json
  *
- * สร้าง: หัวห้อง 2 บัญชี (คีย์แมน) สมาชิก 6 คน และห้องตัวอย่าง (ทั่วไป · ต้องรออนุมัติ · มีสไลด์ · ต้องยกมือขอพูด)
+ * สร้าง: หัวห้อง 2 บัญชี (ผู้จัดการเขต) สมาชิก 6 คน และห้องตัวอย่าง (ทั่วไป · ต้องรออนุมัติ · มีสไลด์ · ต้องยกมือขอพูด · สปอตไลต์ · บันทึก)
  * ชื่อทุกคนเป็นชื่อสมมติ รหัสผ่านทุกบัญชี demo-pass-1234 — รันซ้ำได้ (ลบห้องเก่าของหัวห้องตัวอย่างก่อน)
  */
 
@@ -72,6 +72,9 @@ foreach ([
     'door' => ['title' => 'อบรมสมาชิกใหม่', 'waiting_room' => true],
     'slides' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
     'quiet' => ['title' => 'บรรยายพิเศษ', 'allow_unmute' => false, 'theme' => 'pavilion'],
+    'spot' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
+    'record' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
+    'file' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
     'main' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
 ] as $key => $over) {
     $room = $meetings->create($host, array_merge($base, $over));

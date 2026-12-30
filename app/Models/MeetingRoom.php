@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $allow_chat สมาชิกพิมพ์แชทได้
  * @property bool $locked ปิดรับคนใหม่
  * @property bool $multi_device ไอดีเดียวเข้าห้องพร้อมกันได้หลายเครื่อง
+ * @property bool $spotlight จอใหญ่ตามคนที่กำลังพูด ทุกคนเห็นเหมือนกัน
  */
 class MeetingRoom extends Model
 {
@@ -42,17 +43,18 @@ class MeetingRoom extends Model
 
     /** สวิตช์ที่หัวห้องปรับได้ */
     public const SWITCHES = [
-        'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked', 'multi_device',
+        'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked', 'multi_device', 'spotlight',
     ];
 
     protected $fillable = [
         'code', 'host_id', 'title', 'starts_at', 'status', 'theme',
-        'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked', 'multi_device',
+        'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked', 'multi_device', 'spotlight',
         'slides_path', 'slides_name', 'slides_page', 'slides_showing', 'started_at', 'ended_at',
     ];
 
     protected $attributes = [
         'multi_device' => true,
+        'spotlight' => false,
     ];
 
     protected $casts = [
@@ -67,6 +69,7 @@ class MeetingRoom extends Model
         'allow_chat' => 'boolean',
         'locked' => 'boolean',
         'multi_device' => 'boolean',
+        'spotlight' => 'boolean',
         'slides_showing' => 'boolean',
         'slides_page' => 'integer',
     ];

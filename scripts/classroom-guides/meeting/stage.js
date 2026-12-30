@@ -42,11 +42,11 @@ class StageTrack {
 class Person {
     trackPublications = new Map();
 
-    constructor({ identity, name, role = 'member', avatar = '', hand = 0, mic = false }) {
+    constructor({ identity, name, role = 'member', avatar = '', hand = 0, mic = false, rec = false }) {
         this.identity = identity;
         this.name = name;
         this.metadata = JSON.stringify({ role, avatar });
-        this.attributes = hand ? { hand: String(hand) } : {};
+        this.attributes = { ...(hand && { hand: String(hand) }), ...(rec && { rec: 'on' }) };
         if (mic) this.add(Source.Microphone, null);
     }
 
