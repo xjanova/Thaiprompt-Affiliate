@@ -16,6 +16,7 @@ use App\Services\Marketplace\LazadaDealScanner;
 use App\Services\Seller\ProductVariantService;
 use App\Services\Sourcing\SourcingCategories;
 use App\Support\LazadaDealSettings;
+use App\Support\LazadaGiveaway;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -126,7 +127,7 @@ class LazadaScanDeals extends Command
                 $seenTotal += count($rows);
 
                 foreach ($rows as $row) {
-                    if (! $row['in_stock'] || $row['original_price'] === null) {
+                    if (! $row['in_stock'] || $row['original_price'] === null || LazadaGiveaway::matches($row['name'])) {
                         continue;
                     }
                     if ($row['discount_percent'] < $minDiscount || $row['discount_percent'] > $maxDiscount) {
@@ -251,7 +252,8 @@ class LazadaScanDeals extends Command
             $itemId = (string) $itemId;
 
             $feedItem = $eligible[$itemId] ?? null;
-            if ($feedItem === null) {
+            // ชื่อในฟีดเป็นอีกภาษากับหน้ารายการได้ จึงดูคำว่าของแถมทั้งสองชื่อ
+            if ($feedItem === null || LazadaGiveaway::matches($feedItem['name'])) {
                 continue;
             }
 
