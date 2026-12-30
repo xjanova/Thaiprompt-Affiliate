@@ -132,6 +132,7 @@ class Product extends Model
         'is_active' => 'boolean',
         'is_featured' => 'boolean',
         'is_hidden' => 'boolean',
+        'source_hidden_at' => 'datetime',
         'is_virtual' => 'boolean',
         'is_affiliate' => 'boolean',
         // Shipping casts
@@ -206,6 +207,25 @@ class Product extends Model
                 $product->sku = 'PRD-'.strtoupper(Str::random(8));
             }
         });
+
+        // 🎨 แถวตัวเลือก (สี/ขนาด) ต้องซ่อนจากรายการเสมอ — ตัวนำเข้า Lazada ตั้ง is_hidden=false ให้ทุกชิ้นที่มันแตะ
+        static::saving(function ($product) {
+            if ($product->parent_product_id) {
+                $product->is_hidden = true;
+            }
+        });
+    }
+
+    /**
+     * สินค้าหลักของแถวตัวเลือกที่ลิงก์นี้ชี้ไป (null = ลิงก์นี้ไม่ใช่ตัวเลือก)
+     *
+     * ต้องเรียกก่อนกรองการมองเห็น เพราะแถวตัวเลือกซ่อนอยู่เสมอ ไม่งั้นลิงก์เก่าของสินค้าที่ถูกรวมจะเป็น 404
+     */
+    public static function optionParentFor(string $slugOrId): ?Product
+    {
+        return static::whereNotNull('parent_product_id')
+            ->where(fn ($q) => $q->where('slug', $slugOrId)->when(is_numeric($slugOrId), fn ($id) => $id->orWhere('id', $slugOrId)))
+            ->first()?->variantParent();
     }
 
     /**
@@ -562,11 +582,13 @@ class Product extends Model
     /**
      * Scope: สินค้าที่ไม่ถูกซ่อน (แสดงในหน้าเว็บ)
      *
+     * is_hidden = ร้านหรือแอดมินซ่อนเอง · source_hidden_at = สินค้าลิงก์ที่ซื้อที่ Lazada ไม่ได้แล้ว (OutsideStockWatch)
+     *
      * ใช้สำหรับ: storefront, marketplace, search results
      */
     public function scopeVisible($query)
     {
-        return $query->where('is_hidden', false);
+        return $query->where('is_hidden', false)->whereNull('source_hidden_at');
     }
 
     /**
@@ -596,7 +618,7 @@ class Product extends Model
      *
      * 🐛 แก้ 2026-12-18: หน้ารายละเอียดสินค้า (/shop/{slug}, /store/{ร้าน}/product/{slug}, /official-shop/{slug})
      *   เดิมไม่กรองอะไรเลย → สินค้าที่ปิดขาย/ซ่อน/ถูกบล็อก/ยังไม่เผยแพร่ เปิดดูได้จากลิงก์ตรง
-     *   - บุคคลทั่วไป = เฉพาะ publicVisible()
+     *   - บุคคลทั่วไป = เฉพาะ publicVisible() และสินค้าลิงก์ที่พักขายเพราะต้นทางไม่มีของ
      *   - เจ้าของสินค้า (ผู้ขาย) และแอดมิน = ยังเปิดดูตัวอย่างได้
      *
      * @param  \Illuminate\Database\Eloquent\Builder  $query
@@ -612,7 +634,8 @@ class Product extends Model
         }
 
         return $query->where(function ($q) use ($viewer) {
-            $q->where(fn ($visible) => $visible->publicVisible());
+            // ลิงก์เก่าของสินค้าที่ซื้อที่ Lazada ไม่ได้แล้วยังเปิดได้ หน้านั้นบอกว่าพักขายและไม่มีปุ่มซื้อ
+            $q->where(fn ($visible) => $visible->active()->where('is_hidden', false)->notBlocked());
 
             if ($viewer) {
                 $q->orWhere('seller_id', $viewer->id);
@@ -632,6 +655,16 @@ class Product extends Model
             ->whereHas('parentProduct', fn ($parent) => $parent->where('is_active', true))
             ->orWhere(fn ($own) => $own->whereNull('parent_product_id')
                 ->where(fn ($options) => $options->whereNull('variant_options')->orWhereJsonLength('variant_options', 0))));
+    }
+
+    /**
+     * Scope: สินค้าหนึ่งชิ้น = หนึ่งแถว — ตัดแถวตัวเลือก (สี/ขนาด) ออก ให้ไปเลือกในหน้าสินค้าหลัก
+     *
+     * ใช้กับทุกหน้าที่ "แสดงหรือนับสินค้า" โดยไม่ได้กรอง visible() ไม่งั้นสินค้า 1 ชิ้นที่มี 10 สีจะขึ้นเป็น 10 ชิ้น
+     */
+    public function scopeMainRows($query)
+    {
+        return $query->whereNull($query->qualifyColumn('parent_product_id'));
     }
 
     /**
@@ -795,6 +828,10 @@ class Product extends Model
      */
     public function isInStock(): bool
     {
+        if ($this->source_hidden_at !== null) {
+            return false;
+        }
+
         if (! $this->track_inventory) {
             return true;
         }

@@ -63,7 +63,7 @@ class CashbackSettingController extends Controller
      */
     public function create()
     {
-        $products = Product::where('is_active', true)
+        $products = Product::mainRows()->where('is_active', true)
             ->orderBy('name')
             ->get();
 
@@ -122,7 +122,7 @@ class CashbackSettingController extends Controller
      */
     public function edit(CashbackSetting $cashback)
     {
-        $products = Product::where('is_active', true)
+        $products = Product::mainRows()->where('is_active', true)
             ->orderBy('name')
             ->get();
 

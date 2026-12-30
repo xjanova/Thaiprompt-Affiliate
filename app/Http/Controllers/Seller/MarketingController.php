@@ -106,6 +106,7 @@ class MarketingController extends Controller
 
         // ดึงสินค้าที่ยังไม่เคยโปรโมท
         $products = Product::where('store_id', $store->id)
+            ->mainRows()
             ->where('is_active', true)
             ->whereDoesntHave('newProductPromotion')
             ->latest()

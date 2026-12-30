@@ -46,7 +46,7 @@ class SourcingPublisher
         if ($meta['origin'] !== SourcingJob::ORIGIN_MANUAL && ($cheapest['price'] < $s['min_price'] || $cheapest['price'] > $s['max_price'])) {
             throw new SourcingException('ราคาจริงอยู่นอกช่วงที่ตั้งไว้');
         }
-        $categoryId = $meta['category_id'] ?? $this->categories->guess([$item['name'], ...$item['category_ids']]);
+        $categoryId = $meta['category_id'] ?? $this->categories->resolve($item['name'], $item['category_ids']);
         if (! $categoryId) {
             throw new SourcingException('หาหมวดสินค้าที่เหมาะไม่ได้');
         }

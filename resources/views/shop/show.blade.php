@@ -49,6 +49,7 @@
         'pdPlatform' => $platform,
         'pdPlatformLabel' => $platformLabel,
         'pdOutbound' => $outboundUrl,
+        'pdOutsideOptions' => $outsideOptions,
         'pdCashback' => $cashbackInfo,
         'pdShipping' => $shippingInfo,
     ])

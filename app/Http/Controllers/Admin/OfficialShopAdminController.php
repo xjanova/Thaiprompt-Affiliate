@@ -6,13 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductImage;
+use App\Models\Sourcing\SourcedProduct;
 use App\Models\User;
 use App\Services\ImageUploadService;
+use App\Services\Seller\ProductVariantService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Official Shop Admin Controller
@@ -138,6 +141,43 @@ class OfficialShopAdminController extends Controller
         return $product->seller_id === $this->getOfficialSellerId();
     }
 
+    /** แก้สี/ขนาดในฟอร์มได้ไหม — ของที่นำเข้าจาก Lazada ตัวเลือกมาจากต้นทางและอัปเดตเอง */
+    private function editsOptions(Product $product): bool
+    {
+        return ! $product->isVariant() && ! SourcedProduct::where('product_id', $product->id)->exists();
+    }
+
+    /**
+     * ตัวเลือกจากฟอร์ม · null = ฟอร์มไม่ได้ส่งมา หรือสินค้านี้แก้ตัวเลือกที่นี่ไม่ได้
+     *
+     * @return array{enabled: bool, options: array, rows: array<string, array<string, mixed>>}|null
+     *
+     * @throws ValidationException
+     */
+    private function optionsFrom(Request $request, ?Product $product): ?array
+    {
+        if (! $request->has('variants_json') || ($product && ! $this->editsOptions($product))) {
+            return null;
+        }
+
+        return app(ProductVariantService::class)->parsePayload((string) $request->input('variants_json'), (float) $request->input('price'));
+    }
+
+    /**
+     * บันทึกตัวเลือก แล้วให้ราคาและสต็อกของสินค้าหลักตรงกับแบบที่ขายอยู่เสมอ
+     *
+     * @throws ValidationException
+     */
+    private function saveOptions(Product $product, ?array $options): void
+    {
+        $variants = app(ProductVariantService::class);
+        if ($options !== null) {
+            $variants->sync($product, $options);
+        } else {
+            $variants->afterAdminSave($product);
+        }
+    }
+
     /**
      * แสดง Dashboard ของ Official Shop
      *
@@ -149,16 +189,17 @@ class OfficialShopAdminController extends Controller
 
         // สถิติสินค้า Official Shop
         $stats = [
-            'total_products' => Product::where('seller_id', $officialSellerId)->count(),
-            'active_products' => Product::where('seller_id', $officialSellerId)->where('is_active', true)->count(),
-            'featured_products' => Product::where('seller_id', $officialSellerId)->where('is_featured', true)->count(),
-            'out_of_stock' => Product::where('seller_id', $officialSellerId)->where('stock_status', 'out_of_stock')->count(),
+            'total_products' => Product::where('seller_id', $officialSellerId)->mainRows()->count(),
+            'active_products' => Product::where('seller_id', $officialSellerId)->mainRows()->where('is_active', true)->count(),
+            'featured_products' => Product::where('seller_id', $officialSellerId)->mainRows()->where('is_featured', true)->count(),
+            'out_of_stock' => Product::where('seller_id', $officialSellerId)->mainRows()->where('stock_status', 'out_of_stock')->count(),
             'total_views' => Product::where('seller_id', $officialSellerId)->sum('view_count'),
             'total_sales' => Product::where('seller_id', $officialSellerId)->sum('sales_count'),
         ];
 
         // สินค้าขายดี
         $topProducts = Product::where('seller_id', $officialSellerId)
+            ->mainRows()
             ->with('category')
             ->orderBy('sales_count', 'desc')
             ->take(5)
@@ -166,6 +207,7 @@ class OfficialShopAdminController extends Controller
 
         // สินค้าที่เพิ่มล่าสุด
         $recentProducts = Product::where('seller_id', $officialSellerId)
+            ->mainRows()
             ->with('category')
             ->latest()
             ->take(5)
@@ -173,7 +215,7 @@ class OfficialShopAdminController extends Controller
 
         // หมวดหมู่ที่มีสินค้า Official
         $categoriesWithProducts = ProductCategory::withCount(['products' => function ($q) use ($officialSellerId) {
-            $q->where('seller_id', $officialSellerId)->where('is_active', true);
+            $q->where('seller_id', $officialSellerId)->mainRows()->where('is_active', true);
         }])
             ->having('products_count', '>', 0)
             ->orderBy('products_count', 'desc')
@@ -198,15 +240,18 @@ class OfficialShopAdminController extends Controller
         $officialSellerId = $this->getOfficialSellerId();
 
         $query = Product::with(['category', 'images'])
-            ->where('seller_id', $officialSellerId); // เฉพาะสินค้าของระบบ
+            ->where('seller_id', $officialSellerId) // เฉพาะสินค้าของระบบ
+            ->mainRows() // สินค้า 1 ชิ้น = 1 แถว · สีและขนาดอยู่ในหน้าของสินค้านั้น
+            ->withCount('variants');
 
-        // ค้นหา
+        // ค้นหา (รหัส SKU ของสี/ขนาด หาเจอสินค้าหลัก)
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('sku', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhereHas('variants', fn ($variant) => $variant->where('sku', $search));
             });
         }
 
@@ -250,10 +295,10 @@ class OfficialShopAdminController extends Controller
 
         // สถิติ
         $stats = [
-            'total' => Product::where('seller_id', $officialSellerId)->count(),
-            'active' => Product::where('seller_id', $officialSellerId)->where('is_active', true)->count(),
-            'featured' => Product::where('seller_id', $officialSellerId)->where('is_featured', true)->count(),
-            'out_of_stock' => Product::where('seller_id', $officialSellerId)->where('stock_status', 'out_of_stock')->count(),
+            'total' => Product::where('seller_id', $officialSellerId)->mainRows()->count(),
+            'active' => Product::where('seller_id', $officialSellerId)->mainRows()->where('is_active', true)->count(),
+            'featured' => Product::where('seller_id', $officialSellerId)->mainRows()->where('is_featured', true)->count(),
+            'out_of_stock' => Product::where('seller_id', $officialSellerId)->mainRows()->where('stock_status', 'out_of_stock')->count(),
         ];
 
         return view('admin.official-shop.products.index', compact(
@@ -274,7 +319,9 @@ class OfficialShopAdminController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('admin.official-shop.products.create', compact('categories'));
+        $optionEditor = app(ProductVariantService::class)->editorState(null);
+
+        return view('admin.official-shop.products.create', compact('categories', 'optionEditor'));
     }
 
     /**
@@ -310,6 +357,7 @@ class OfficialShopAdminController extends Controller
             'price_tpix' => self::PRICE_TPIX_RULES,
         ], self::PRICE_TPIX_MESSAGES);
         $this->normalizePriceTpix($validated);
+        $options = $this->optionsFrom($request, null);
 
         DB::beginTransaction();
 
@@ -360,6 +408,7 @@ class OfficialShopAdminController extends Controller
 
             // สร้างสินค้า
             $product = Product::create($validated);
+            $this->saveOptions($product, $options);
 
             // อัพโหลดรูปเพิ่มเติม
             if ($request->hasFile('images')) {
@@ -386,6 +435,10 @@ class OfficialShopAdminController extends Controller
                 ->route('admin.official-shop.products.index')
                 ->with('success', 'เพิ่มสินค้า Official Shop สำเร็จ: '.$product->name);
 
+        } catch (ValidationException $e) {
+            DB::rollBack();
+
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -407,9 +460,16 @@ class OfficialShopAdminController extends Controller
             abort(403, 'สินค้านี้ไม่ใช่สินค้าของ Official Shop');
         }
 
+        if ($product->isVariant() && $product->parent_product_id) {
+            // สี/ขนาดไม่มีหน้าของตัวเอง ดูรวมกันในสินค้าหลัก
+            return redirect()->route('admin.official-shop.products.show', $product->parent_product_id);
+        }
+
         $product->load(['category', 'images', 'approvedReviews.user']);
 
-        return view('admin.official-shop.products.show', compact('product'));
+        $optionRows = Product::where('parent_product_id', $product->id)->orderBy('variant_sort')->orderBy('id')->get();
+
+        return view('admin.official-shop.products.show', compact('product', 'optionRows'));
     }
 
     /**
@@ -430,7 +490,9 @@ class OfficialShopAdminController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('admin.official-shop.products.edit', compact('product', 'categories'));
+        $optionEditor = $this->editsOptions($product) ? app(ProductVariantService::class)->editorState($product) : null;
+
+        return view('admin.official-shop.products.edit', compact('product', 'categories', 'optionEditor'));
     }
 
     /**
@@ -472,6 +534,7 @@ class OfficialShopAdminController extends Controller
             'price_tpix' => self::PRICE_TPIX_RULES,
         ], self::PRICE_TPIX_MESSAGES);
         $this->normalizePriceTpix($validated);
+        $options = $this->optionsFrom($request, $product);
 
         DB::beginTransaction();
 
@@ -504,7 +567,8 @@ class OfficialShopAdminController extends Controller
             // ตั้งค่า
             $validated['is_active'] = $request->boolean('is_active', true);
             $validated['is_featured'] = $request->boolean('is_featured', false);
-            $validated['is_hidden'] = $request->boolean('is_hidden', false);
+            // แถวสี/ขนาดต้องซ่อนเสมอ ไม่งั้นจะโผล่เป็นสินค้าอีกชิ้นในร้าน
+            $validated['is_hidden'] = $product->isVariant() || $request->boolean('is_hidden', false);
             $validated['track_inventory'] = $request->boolean('track_inventory', true);
             $validated['allow_coin_purchase'] = $request->boolean('allow_coin_purchase', false);
 
@@ -520,6 +584,7 @@ class OfficialShopAdminController extends Controller
 
             // อัพเดทสินค้า
             $product->update($validated);
+            $this->saveOptions($product, $options);
 
             // ลบรูปที่เลือก
             if ($request->filled('delete_images')) {
@@ -562,6 +627,10 @@ class OfficialShopAdminController extends Controller
                 ->route('admin.official-shop.products.index')
                 ->with('success', 'อัพเดทสินค้า Official Shop สำเร็จ: '.$product->name);
 
+        } catch (ValidationException $e) {
+            DB::rollBack();
+
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -626,6 +695,7 @@ class OfficialShopAdminController extends Controller
         }
 
         $product->update(['is_active' => ! $product->is_active]);
+        $this->saveOptions($product, null);
 
         $status = $product->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน';
 

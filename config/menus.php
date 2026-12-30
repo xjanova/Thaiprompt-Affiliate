@@ -464,6 +464,7 @@ return [
                 ['label' => 'คำค้นและแคมเปญ', 'route' => 'admin.lazada-hub.sourcing.keywords', 'icon' => 'fas fa-tags'],
                 ['label' => 'รอสั่งซื้อที่ Lazada', 'route' => 'admin.lazada-hub.sourcing.purchases', 'icon' => 'fas fa-cart-shopping'],
                 ['label' => 'แคตตาล็อก', 'route' => 'admin.lazada-hub.catalog.index', 'icon' => 'fas fa-layer-group'],
+                ['label' => 'เช็กสต็อกสินค้าลิงก์', 'route' => 'admin.lazada-hub.link-stock.index', 'icon' => 'fas fa-boxes-stacked'],
                 ['label' => 'นำเข้าสินค้าเข้าแคตตาล็อก', 'route' => 'admin.lazada-hub.catalog.import', 'icon' => 'fas fa-cloud-download-alt'],
                 ['label' => 'นำเข้าอัตโนมัติ', 'route' => 'admin.lazada-hub.auto-import.index', 'icon' => 'fas fa-robot'],
                 ['label' => 'นำเข้าเป็นสินค้าขายเอง', 'route' => 'admin.ecommerce.lazada-import.form', 'icon' => 'fas fa-cloud-download-alt'],

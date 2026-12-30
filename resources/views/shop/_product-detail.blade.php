@@ -6,6 +6,7 @@
  | ตัวแปร (ส่งผ่าน @include):
  |   $product (บังคับ — โหลด images, approvedReviews.user มาแล้ว)
  |   $pdAffiliate bool, $pdPlatform string, $pdPlatformLabel string, $pdOutbound string  (สินค้า affiliate — ลิงก์ขาออกต้องผ่าน /go/{code})
+ |   $pdOutsideOptions array|null  (สินค้า affiliate ที่รวมหลายขนาด/สี — ProductVariantService::outsidePayload)
  |   $pdCashback array|null (CashbackService::calculateProductCashback), $pdShipping array|null (ShippingService::getShippingDisplayInfo)
  |   $pdStore VendorStore|null (ไม่ส่ง = resolveStore()), $pdStoreHref string|null
  |   $pdCoin array|null ['price' => coins ต่อชิ้น, 'balance' => coins ของผู้ใช้, 'action' => url ฟอร์มซื้อด้วย Coins]
@@ -30,9 +31,12 @@
     $pdMaxQty = $product->track_inventory ? max(1, (int) $product->stock_quantity) : 99;
     $pdLowStock = $product->track_inventory && $pdInStock && (int) $product->stock_quantity < (int) ($product->low_stock_threshold ?? 5);
     $pdBlockReason = $product->purchaseBlockReason();
+    // สินค้าลิงก์ที่ซื้อที่ร้านต้นทางไม่ได้แล้ว (หมด หรือร้านต้นทางไม่ยืนยันว่ายังขาย) — กลับมาเองเมื่อมีของ
+    $pdPaused = $product->source_hidden_at !== null;
 
     // 🎨 ตัวเลือกสินค้า (สี/ขนาด) — ลูกค้าเลือกครบทุกกลุ่มแล้วจึงซื้อได้ · ตะกร้าใช้ id ของตัวเลือกที่เลือก
-    $pdVariants = $pdAffiliate ? null : app(\App\Services\Seller\ProductVariantService::class)->buyerPayload($product);
+    //    สินค้า affiliate: เลือกแล้วปุ่มซื้อพาไปหน้า Lazada ของแบบนั้น
+    $pdVariants = $pdAffiliate ? ($pdOutsideOptions ?? null) : app(\App\Services\Seller\ProductVariantService::class)->buyerPayload($product);
     $pdVariantPrices = [];
     if ($pdVariants) {
         $pdBuyable = collect($pdVariants['variants'])->where('buyable', true);
@@ -55,6 +59,7 @@
     $pdReviewTotal = max(1, $pdReviews->count());
     $pdDescription = \App\Support\Shop\SafeHtml::clean($product->description);
     $pdPoints = (float) ($product->pv_value ?? 0);
+    $pdPointsText = fn (float $points) => rtrim(rtrim(number_format($points, 2), '0'), '.');
     $pdFav = false;
     if (auth()->check()) {
         try {
@@ -95,9 +100,9 @@
                             <span class="sf-badge sf-badge-gold" style="font-size:12px;"><i class="fas fa-star"></i> แนะนำ</span>
                         @endif
                     </div>
-                    @if(! $pdInStock && ! $pdAffiliate)
+                    @if($pdPaused || (! $pdInStock && ! $pdAffiliate))
                         <div style="position:absolute; inset:0; display:grid; place-items:center; background:color-mix(in srgb, var(--ink) 55%, transparent);">
-                            <span class="sf-badge sf-badge-ink" style="font-size:18px; padding:12px 20px;">สินค้าหมด</span>
+                            <span class="sf-badge sf-badge-ink" style="font-size:18px; padding:12px 20px;">{{ $pdPaused ? 'พักขาย' : 'สินค้าหมด' }}</span>
                         </div>
                     @elseif($pdLowStock)
                         <div style="position:absolute; left:14px; right:14px; bottom:14px;">
@@ -260,44 +265,41 @@
                 </div>
 
                 {{-- ปุ่มซื้อ --}}
-                @if($pdAffiliate)
-                    <a href="{{ $pdOutbound }}" target="_blank" rel="noopener nofollow sponsored" class="sf-btn3d is-block" data-tour="order.product.affiliate-buy" style="min-height:54px; font-size:15.5px; background:{{ $pdAffBg }};">
+                @if($pdPaused)
+                    <div class="sf-note sf-note-warn" style="line-height:1.7;" data-tour="order.product.paused">
+                        <strong style="display:block;"><i class="fas fa-circle-pause"></i> พักขายชั่วคราว</strong>
+                        {{ $pdPlatformLabel }} ไม่ยืนยันว่าสินค้านี้ยังมีของ จึงยังซื้อไม่ได้ ถ้ากลับมามีของ ปุ่มซื้อจะกลับมาเอง
+                    </div>
+                    <a href="{{ route('storefront.index', array_filter(['category' => $product->category?->slug])) }}" class="tp-btn tp-btn-primary" style="min-height:50px; justify-content:center; text-decoration:none;"><i class="fas fa-magnifying-glass"></i> ดูสินค้าอื่นในหมวดนี้</a>
+                @elseif($pdAffiliate)
+                    @if($pdVariants)
+                        @include('shop._option-picker')
+                        {{-- สต็อกของแบบที่เลือก (คนละแบบคนละสต็อก) · ไม่รู้จำนวนจริง = ไม่แต่งตัวเลข --}}
+                        <div class="tp-muted" style="font-size:12.5px;" data-tour="order.product.option-stock" x-show="variant && variant.buyable" x-cloak
+                             x-text="variant ? (variant.stock === null ? @js($pdPlatformLabel.' ไม่แจ้งจำนวนของแบบนี้ กรุณาตรวจที่หน้า '.$pdPlatformLabel) : @js('คงเหลือที่ '.$pdPlatformLabel.' ') + Number(variant.stock).toLocaleString('th-TH') + ' ชิ้น') : ''"></div>
+                    @endif
+                    <a href="{{ $pdOutbound }}" target="_blank" rel="noopener nofollow sponsored" class="sf-btn3d is-block" data-tour="order.product.affiliate-buy" style="min-height:54px; font-size:15.5px; color:#fff; background:{{ $pdAffBg }};"
+                       @if($pdVariants)
+                           :href="variant && variant.url ? variant.url : @js($pdOutbound)"
+                           @click="if (!variant) { $event.preventDefault(); vWarn = true; } else if (!variant.url) { $event.preventDefault(); window.tpShop.notify(variant.reason, 'error'); }"
+                       @endif>
                         <i class="fas fa-arrow-up-right-from-square"></i> ซื้อที่ {{ $pdPlatformLabel }}
                     </a>
                     <p class="tp-muted" style="margin:0; font-size:12.5px; text-align:center; line-height:1.6;">
                         เปิดหน้า {{ $pdPlatformLabel }} ในแท็บใหม่ · ชำระเงินและจัดส่งโดย {{ $pdPlatformLabel }}
                         @if($pdPoints > 0)
-                            <br>ซื้อผ่านลิงก์นี้เพื่อรับคะแนนสะสม {{ rtrim(rtrim(number_format($pdPoints, 2), '0'), '.') }} คะแนน
+                            <br>ซื้อผ่านลิงก์นี้เพื่อรับคะแนนสะสม
+                            @if($pdVariants)
+                                <span x-text="variant ? Number(variant.points).toLocaleString('th-TH', { maximumFractionDigits: 2 }) : @js('เริ่มต้น '.$pdPointsText($pdPoints))">เริ่มต้น {{ $pdPointsText($pdPoints) }}</span>
+                            @else
+                                {{ $pdPointsText($pdPoints) }}
+                            @endif
+                            คะแนน
                         @endif
                     </p>
                 @elseif($pdInStock)
                     @if($pdVariants)
-                        <div class="sf-stack" style="gap:12px;" data-tour="order.product.options">
-                            <template x-for="(group, gi) in vg" :key="gi">
-                                <div>
-                                    <div style="font-weight:700; color:var(--ink); margin-bottom:8px;">
-                                        <span x-text="group.name"></span>
-                                        <span class="tp-muted" style="font-weight:600; font-size:12.5px;" x-show="pick[gi]" x-text="': ' + (pick[gi] || '')"></span>
-                                    </div>
-                                    <div style="display:flex; flex-wrap:wrap; gap:8px;" role="group" :aria-label="group.name">
-                                        <template x-for="value in group.values" :key="value">
-                                            <button type="button" class="tp-pill" @click="choose(gi, value)"
-                                                    :aria-pressed="pick[gi] === value ? 'true' : 'false'"
-                                                    :style="(pick[gi] === value
-                                                        ? 'color:var(--on-accent, #fff); background:linear-gradient(135deg, var(--accent1), var(--accent2));'
-                                                        : 'color:var(--ink); background:var(--surf); box-shadow:var(--raise);')
-                                                        + 'padding:9px 14px; border:0; cursor:pointer; font-weight:700;'
-                                                        + (can(gi, value) ? '' : 'opacity:.45; text-decoration:line-through;')">
-                                                <template x-if="thumb(gi, value)"><img :src="thumb(gi, value)" alt="" loading="lazy" style="width:36px; height:36px; object-fit:cover; border-radius:9px; margin-right:6px;"></template>
-                                                <span x-text="value"></span>
-                                            </button>
-                                        </template>
-                                    </div>
-                                </div>
-                            </template>
-                            <div class="sf-note" x-show="vWarn" x-cloak style="font-weight:700;"><i class="fas fa-hand-pointer"></i> กรุณาเลือก <span x-text="vg.filter((g, i) => !pick[i]).map((g) => g.name).join(' และ ')"></span> ก่อน</div>
-                            <div class="tp-muted" style="font-size:12.5px;" x-show="variant && !variant.buyable" x-cloak x-text="variant ? (variant.reason || 'ตัวเลือกนี้สั่งซื้อไม่ได้ในขณะนี้') : ''"></div>
-                        </div>
+                        @include('shop._option-picker')
                     @endif
                     <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;" data-tour="order.product.qty">
                         <span style="font-weight:700; color:var(--ink);">จำนวน</span>

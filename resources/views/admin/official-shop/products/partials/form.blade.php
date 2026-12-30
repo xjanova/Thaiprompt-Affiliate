@@ -26,11 +26,11 @@
 @endif
 
 <form method="POST" action="{{ $action }}" enctype="multipart/form-data"
-      x-data="{ busy: false, coins: @js((bool) old('allow_coin_purchase', $p?->allow_coin_purchase ?? false)), mainPreview: null, gallery: [], removed: [],
+      x-data="{ busy: false, price: @js((string) old('price', $p?->price)), hasOptions: @js((bool) $p?->hasVariantOptions()), coins: @js((bool) old('allow_coin_purchase', $p?->allow_coin_purchase ?? false)), mainPreview: null, gallery: [], removed: [],
                 pickMain(e) { const f = e.target.files[0]; if (f && f.size > 5 * 1024 * 1024) { this.$dispatch('notify', { type: 'error', message: 'ขนาดไฟล์ต้องไม่เกิน 5MB' }); e.target.value = ''; return; } this.mainPreview = f ? URL.createObjectURL(f) : null; },
                 pickGallery(e) { this.gallery = Array.from(e.target.files).slice(0, 10).map(f => URL.createObjectURL(f)); },
                 toggleRemove(id) { this.removed.includes(id) ? this.removed = this.removed.filter(x => x !== id) : this.removed.push(id); } }"
-      @submit="busy = true" data-once>
+      @submit="busy = true" @variants-changed.window="hasOptions = $event.detail.enabled" data-once>
     @csrf
     @if(($method ?? 'POST') === 'PUT')
         @method('PUT')
@@ -80,7 +80,7 @@
             <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-[14px]">
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ราคาขาย (฿) <span style="color:{{ $bad }};">*</span></label>
-                    <input type="number" name="price" step="0.01" min="0" required value="{{ old('price', $p?->price) }}" class="tr-input tr-num">
+                    <input type="number" name="price" step="0.01" min="0" required value="{{ old('price', $p?->price) }}" x-model="price" class="tr-input tr-num">
                 </div>
                 <div>
                     <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ราคาก่อนลด (฿)</label>
@@ -99,6 +99,7 @@
                     <input type="number" name="low_stock_threshold" min="0" value="{{ old('low_stock_threshold', $p?->low_stock_threshold ?? 5) }}" class="tr-input tr-num">
                 </div>
             </div>
+            <div class="text-xs text-tr-muted mt-[8px]" x-show="hasOptions" x-cloak>สินค้านี้มีหลายแบบ ราคาและสต็อกที่ใช้ขายจริงคือของแต่ละแบบ</div>
 
             {{-- ราคา TPIX คงที่ — มีเฉพาะฟอร์ม Official Shop (ห้ามเพิ่มในฟอร์มผู้ขายทั่วไป) --}}
             @php
@@ -116,6 +117,14 @@
                 @endif
             </div>
 </x-royal.section>
+
+        @if(isset($optionEditor))
+            @include('admin.official-shop.products.partials.options')
+        @elseif($p?->hasVariantOptions())
+            <x-royal.section title="ตัวเลือกสินค้า" icon="fa-palette">
+                <div class="text-[13px] text-tr-muted">สีและขนาดของสินค้านี้มาจาก Lazada ระบบอัปเดตราคาและสต็อกให้เอง <a class="tr-link" href="{{ route('admin.official-shop.products.show', $p) }}">ดูและแก้ราคาทีละแบบ</a></div>
+            </x-royal.section>
+        @endif
 
         <x-royal.section title="รูปภาพ" icon="fa-images">
             <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-[16px]">

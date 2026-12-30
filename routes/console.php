@@ -67,6 +67,22 @@ Schedule::command('sourcing:watch')
     ->name('sourcing-watch')
     ->runInBackground();
 
+// สต็อกแยกตามสี/ขนาดของสินค้าลิงก์ Lazada ที่รวมเป็นชิ้นเดียว (ถามครั้งละไม่เกิน 100 แบบ = ใช้เวลาไม่กี่วินาที)
+Schedule::command('products:refresh-option-stock')
+    ->hourlyAt(22)
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('products-refresh-option-stock')
+    ->runInBackground();
+
+// สินค้าลิงก์ Lazada ทุกชิ้นยังซื้อได้ไหม — ถามชิ้นละวันละครั้ง ทยอยรอบละไม่เกิน 6 ครั้งของ API (ราว 10 วินาที) คนละนาทีกับงานข้างบน
+Schedule::command('products:check-outside-stock')
+    ->hourlyAt(37)
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('products-check-outside-stock')
+    ->runInBackground();
+
 Schedule::command('lazada-hub:auto-import --limit=5')
     ->everyFiveMinutes()
     ->withoutOverlapping(10)

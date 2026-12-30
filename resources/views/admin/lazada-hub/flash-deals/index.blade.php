@@ -231,7 +231,7 @@
                                placeholder="เช่น หม้อทอดไร้น้ำมัน" maxlength="120"
                                class="tr-input !flex-1 !min-w-[200px]">
                         <select :name="`seeds[${i}][category]`" x-model="row.category" class="tr-select !w-[230px]">
-                            <option value="">— ไม่ระบุหมวด (ลงหมวดสินค้า Lazada) —</option>
+                            <option value="">— ไม่ระบุหมวด (ลงหมวดสินค้าจาก Lazada) —</option>
                             @foreach($categories as $category)
                                 <option value="{{ $category->slug }}">{{ $category->name }}</option>
                             @endforeach

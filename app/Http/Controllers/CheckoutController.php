@@ -240,6 +240,7 @@ class CheckoutController extends Controller
                     'address_id' => is_numeric($opts['address_id'] ?? null) ? (int) $opts['address_id'] : null,
                     'delivery_method' => \App\Models\Order::normalizeDeliveryMethod($opts['delivery_method'] ?? null),
                     'coupon_code' => is_string($opts['coupon_code'] ?? null) ? trim($opts['coupon_code']) : null,
+                    'check_source' => true,
                 ]
             );
         } catch (\Throwable $e) {

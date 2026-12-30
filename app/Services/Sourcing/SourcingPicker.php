@@ -87,7 +87,8 @@ class SourcingPicker
             'profit' => $range(array_column($quotes, 'profit')),
             'shipping_included' => $this->pricing->shippingIncluded(),
             'price_seconds' => $item['price_seconds'] ?? null,
-            'category_id' => $this->categories->guess([$item['name'], ...$item['category_ids']]),
+            // null = ยังไม่มีหมวดที่เหมือน ตอนกดเพิ่มระบบสร้างหมวดตาม Lazada ให้
+            'category_id' => $this->categories->match($item['name'], $item['category_ids']),
             'problem' => $this->publisher->refusal($item),
         ];
     }

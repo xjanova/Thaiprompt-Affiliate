@@ -87,6 +87,9 @@
                                     <div class="min-w-0">
                                         <a class="font-bold text-tr-ink no-underline block max-w-[260px] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap" href="{{ route('admin.ecommerce.products.show', $product) }}">{{ $product->name }}</a>
                                         <div class="text-xs text-tr-muted">SKU: {{ $product->sku ?: '-' }}</div>
+                                        @if($product->hasVariantOptions())
+                                            <span class="tr-pill mt-[4px]"><i class="fas fa-palette" aria-hidden="true"></i> มี {{ number_format($product->variants_count) }} แบบ ({{ collect($product->variant_options)->pluck('name')->implode(' / ') }})</span>
+                                        @endif
                                     </div>
                                 </div>
                             </td>
