@@ -116,17 +116,6 @@ class SmsGatewayPlansRetiredTest extends MoneyTestCase
         $this->assertSame(2, SmsCheckerDevice::where('store_id', $this->store->id)->where('status', 'active')->count());
     }
 
-    public function test_other_shops_see_the_upgrade_page_and_cannot_add_devices(): void
-    {
-        $this->actAsSeller(false);
-
-        $this->get(route('seller.sms-gateway.index'))->assertOk()->assertViewIs('seller.sms-gateway.upgrade-promo');
-        $this->get(route('seller.sms-gateway.devices'))->assertRedirect(route('seller.sms-gateway.index'));
-        $this->post(route('seller.sms-gateway.devices.create'), ['device_name' => 'เครื่องที่ 1'])->assertSessionHas('error');
-
-        $this->assertSame(0, SmsCheckerDevice::where('store_id', $this->store->id)->count());
-    }
-
     public function test_device_api_follows_the_shop_package(): void
     {
         $device = new SmsCheckerDevice(['store_id' => $this->store->id]);

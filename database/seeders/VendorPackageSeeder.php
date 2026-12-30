@@ -87,18 +87,6 @@ class VendorPackageSeeder extends Seeder
         if ($skipped > 0) {
             $this->command->info("   ⏭️  Skipped {$skipped} existing packages (preserved).");
         }
-
-        // อัพเดท allow_direct_payment สำหรับ Enterprise ที่มีอยู่แล้ว
-        $updated = VendorPackage::where('package_slug', 'enterprise')
-            ->where(function ($q) {
-                $q->whereNull('allow_direct_payment')
-                    ->orWhere('allow_direct_payment', false);
-            })
-            ->update(['allow_direct_payment' => true]);
-
-        if ($updated > 0) {
-            $this->command->info('   🔄 อัพเดท allow_direct_payment = true สำหรับ Enterprise package');
-        }
     }
 
     /**
@@ -250,8 +238,6 @@ class VendorPackageSeeder extends Seeder
                     'ทุกอย่างใน Premium',
                     'ไม่จำกัดทุกอย่าง',
                     'พื้นที่จัดเก็บไม่จำกัด',
-                    'รับชำระเงินเข้าบัญชีตนเองโดยตรง',
-                    'จับคู่แอป SMS Checker เพื่อยืนยันอัตโนมัติ',
                     'Account Manager เฉพาะ',
                     'Custom Development',
                     'ความปลอดภัยขั้นสูง',
@@ -277,7 +263,7 @@ class VendorPackageSeeder extends Seeder
                 'allow_bulk_operations' => true,
                 'allow_ai_bot' => true,
                 'allow_marketing_tools' => true,
-                'allow_direct_payment' => true,
+                'allow_direct_payment' => false, // เจ้าของสั่งยังไม่เปิด 2026-12-29 (App\Support\DirectPayment)
                 'priority_support' => true,
                 'trial_days' => 30,
                 'badge' => 'องค์กร',

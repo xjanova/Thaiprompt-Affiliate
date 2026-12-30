@@ -1105,6 +1105,9 @@ return [
             'route' => null,
             'order' => 4.5,
             'permissions' => [],
+            // ซ่อนไว้จนกว่าจะมีแพ็กเกจร้านที่เปิดสิทธิ์รับชำระเงินตรง (App\Support\DirectPayment)
+            'condition' => 'directPaymentOffered',
+            'strict_condition' => true,
             'badge' => 'Enterprise',
             'badge_color' => 'bg-gradient-to-r from-yellow-500 to-amber-500',
             'submenu' => [
