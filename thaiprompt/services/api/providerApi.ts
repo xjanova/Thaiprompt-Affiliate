@@ -132,6 +132,8 @@ export interface ProviderEarnings {
   total: number;
   jobs: number;
   today: number;
+  /** ค่างานที่จบแล้วแต่ยังพักไว้ในระบบ (ก่อนหัก GP) */
+  held: number;
   lifetime: number;
   daily: Array<{ date: string; total: number; jobs: number }>;
   recent: Array<{ id: number; booking_number: string; service_name: string | null; completed_at: string | null; earnings: number }>;
@@ -429,6 +431,10 @@ export const proposeProviderAgreement = (id: number, input: AgreementInput): Pro
 export const respondProviderAgreement = (id: number, accept: boolean, proposedAt: string | null): Promise<ApiResult<any>> =>
   apiPost<any>(`/provider/bookings/${id}/agreement/respond`, { accept, proposed_at: proposedAt }, { fallbackMessage: 'ตอบไม่สำเร็จ ลองใหม่นะ' });
 
+/** POST /provider/bookings/{id}/payment/return — คืนค่างานที่พักไว้ให้ลูกค้าเต็มจำนวน */
+export const returnJobPayment = (id: number): Promise<ApiResult<any>> =>
+  apiPost<any>(`/provider/bookings/${id}/payment/return`, {}, { fallbackMessage: 'คืนเงินไม่สำเร็จ ลองใหม่นะ' });
+
 export type ProviderJobStep = 'start-journey' | 'start-service' | 'complete';
 
 /** POST /provider/bookings/{id}/start-journey | start-service | complete */
@@ -450,6 +456,7 @@ export const getProviderEarnings = async (days: number = 30): Promise<ApiResult<
       total: num(d.total),
       jobs: num(d.jobs),
       today: num(d.today),
+      held: num(d.held),
       lifetime: num(d.lifetime),
       daily: Array.isArray(d.daily) ? d.daily.map((x: any) => ({ date: String(x?.date ?? ''), total: num(x?.total), jobs: num(x?.jobs) })) : [],
       recent: Array.isArray(d.recent)

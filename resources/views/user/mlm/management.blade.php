@@ -149,7 +149,7 @@
                     <ul class="nvt-list">
                         @foreach(array_slice($summary['payouts']['latest'], 0, 8) as $row)
                             <li>
-                                <span>{{ in_array($row['source'], ['trip', 'errand'], true) ? '' : 'ออเดอร์' }}{{ $row['source_label'] }} #{{ $row['order_number'] ?? '—' }} <small>· ชั้น {{ $row['level'] }}</small><br><small>{{ $fmtDate($row['created_at']) }}</small></span>
+                                <span>{{ in_array($row['source'], ['trip', 'errand', 'service'], true) ? '' : 'ออเดอร์' }}{{ $row['source_label'] }} #{{ $row['order_number'] ?? '—' }} <small>· ชั้น {{ $row['level'] }}</small><br><small>{{ $fmtDate($row['created_at']) }}</small></span>
                                 <span class="amt">฿{{ number_format($row['amount'], 2) }}</span>
                             </li>
                         @endforeach
@@ -176,7 +176,7 @@
                 @endforeach
             </ul>
             <p class="nvt-muted nvt-mt">คุณได้รับจาก "ค่าบริหารสายงาน" ตามชั้นที่ผู้ซื้ออยู่ใต้คุณ ชั้นที่ไม่มีนักธุรกิจคืนกองกลาง · "ผู้ดูแลเขตของร้าน" คือคีย์แมนหรือผู้จัดการเขตที่แอดมินอนุมัติ ได้เฉพาะออเดอร์ของร้านในเขตที่ดูแล แยกจากผังนี้</p>
-            <p class="nvt-muted nvt-mt">ค่าเที่ยวไรเดอร์และค่าหิ้วแบ่งด้วยสัดส่วนเดียวกัน: ไรเดอร์ได้ส่วนของตัวเองก่อน แล้วนำ {{ $pctTxt($riderFeePool) }} ของค่าเที่ยวหรือค่าหิ้วมาแบ่ง ค่าบริหารสายงานทั้ง {{ $maxLevels }} ชั้นรวมกันจึงได้ {{ $pctTxt($riderFeeManagement) }} ของค่าเที่ยวหรือค่าหิ้ว · GP ที่นำมาแบ่งหักแคชแบ็กและคูปองที่แพลตฟอร์มออกให้แล้ว</p>
+            <p class="nvt-muted nvt-mt">ค่าเที่ยวไรเดอร์และค่าหิ้วแบ่งด้วยสัดส่วนเดียวกัน: ไรเดอร์ได้ส่วนของตัวเองก่อน แล้วนำ {{ $pctTxt($riderFeePool) }} ของค่าเที่ยวหรือค่าหิ้วมาแบ่ง ค่าบริหารสายงานทั้ง {{ $maxLevels }} ชั้นรวมกันจึงได้ {{ $pctTxt($riderFeeManagement) }} ของค่าเที่ยวหรือค่าหิ้ว · GP ที่นำมาแบ่งหักแคชแบ็กและคูปองที่แพลตฟอร์มออกให้แล้ว · งานช่างที่ลูกค้าจ่ายผ่านแพลตฟอร์มมีค่า GP แบ่งด้วยสัดส่วนเดียวกับออเดอร์</p>
         </section>
     </div>
 </div>

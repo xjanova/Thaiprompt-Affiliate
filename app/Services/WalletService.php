@@ -9,6 +9,7 @@ use App\Models\RiderDepositRecord;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletAdminAdjustment;
+use App\Models\WalletHold;
 use App\Models\WalletLog;
 use App\Models\WalletSetting;
 use App\Models\WalletTransaction;
@@ -145,7 +146,7 @@ class WalletService
     /**
      * การ์ดกระเป๋าของสมาชิก: ส่วนตัวเสมอ · กระเป๋าร้านขึ้นเมื่อมีร้านแบบนั้น หรือยังมีเงินค้างอยู่ในใบนั้น
      *
-     * @return array<int, array{type: string, label: string, description: string, balance: float, pending: float}>
+     * @return array<int, array{type: string, label: string, description: string, balance: float, pending: float, held: float}>
      */
     public function ownWalletCards(User $user): array
     {
@@ -169,8 +170,9 @@ class WalletService
             $wallet = $wallets->get($type);
             $balance = $wallet ? $wallet->availableAmount() : 0.0;
             $pending = $wallet ? $wallet->pendingWithdrawalAmount() : 0.0;
-            if ($has[$type] || $balance > 0 || $pending > 0) {
-                $cards[] = ['type' => $type, 'label' => $label, 'description' => $descriptions[$type], 'balance' => $balance, 'pending' => $pending];
+            $held = $wallet ? $wallet->heldAmount() : 0.0;
+            if ($has[$type] || $balance > 0 || $pending > 0 || $held > 0) {
+                $cards[] = ['type' => $type, 'label' => $label, 'description' => $descriptions[$type], 'balance' => $balance, 'pending' => $pending, 'held' => $held];
             }
         }
 
@@ -1094,7 +1096,8 @@ class WalletService
         return [
             'balance' => $wallet->balance,
             'total_income' => $wallet->total_income,
-            'total_expense' => $wallet->total_expense,
+            // เงินที่ล็อกอยู่ยังไม่ใช่รายจ่าย (คอลัมน์นับไว้ตั้งแต่ตอนล็อก เพื่อให้ยอดรวมรายการตรงกับยอดคงเหลือเสมอ)
+            'total_expense' => round(max(0.0, (float) $wallet->total_expense - $wallet->heldAmount()), 2),
             'transactions_count' => $wallet->transactions()->count(),
             'last_30_days_income' => $last30Days['income'],
             'last_30_days_expense' => $last30Days['expense'],
@@ -1183,7 +1186,7 @@ class WalletService
      * รายรับ / รายจ่าย / เงินคืน ของกระเป๋าตั้งแต่วันที่กำหนด
      *
      * - income  = เงินเข้า ไม่รวมเงินคืน
-     * - expense = เงินออก − เงินคืนของเงินที่จ่ายจากกระเป๋านี้ (ไม่ต่ำกว่า 0)
+     * - expense = เงินออก − เงินคืนของเงินที่จ่ายจากกระเป๋านี้ − เงินที่ยังล็อกอยู่ (ไม่ต่ำกว่า 0)
      * - refund  = เงินคืนทั้งหมดในช่วงนั้น (ไว้แสดงแยกบรรทัด)
      *
      * @return array{income: float, expense: float, refund: float}
@@ -1194,10 +1197,11 @@ class WalletService
 
         $refunds = $base()->refunds()->get(['id', 'wallet_id', 'type', 'amount', 'reference_type', 'reference_id', 'metadata']);
         $spent = (float) $base()->outgoing()->sum('amount');
+        $held = (float) WalletHold::where('wallet_id', $wallet->id)->where('status', WalletHold::HELD)->where('created_at', '>=', $since)->sum('amount');
 
         return [
             'income' => round((float) $base()->incoming()->notRefunds()->sum('amount'), 2),
-            'expense' => round(max(0.0, $spent - $this->walletPaidRefundTotal($refunds)), 2),
+            'expense' => round(max(0.0, $spent - $held - $this->walletPaidRefundTotal($refunds)), 2),
             'refund' => round((float) $refunds->sum('amount'), 2),
         ];
     }
@@ -1628,6 +1632,11 @@ class WalletService
      */
     public function rollbackBlockReason(WalletTransaction $transaction): ?string
     {
+        // เงินที่ล็อกไว้มีทางตัดและทางคืนของตัวเอง คืนจากตรงนี้จะจ่ายซ้ำ
+        if (in_array($transaction->holdState(), [WalletHold::HELD, WalletHold::RELEASED], true)) {
+            return 'รายการนี้เป็นเงินที่ล็อกไว้ ระบบตัดหรือคืนให้เองเมื่อเรื่องนั้นจบ';
+        }
+
         if ($transaction->status !== 'completed') {
             return 'ย้อนได้เฉพาะรายการที่สำเร็จแล้วเท่านั้น';
         }
@@ -1663,6 +1672,11 @@ class WalletService
     {
         if ($transaction->status !== 'completed') {
             return 'คืนเงินได้เฉพาะรายการหักเงินที่สำเร็จแล้ว';
+        }
+
+        // เงินที่ล็อกไว้มีทางตัดและทางคืนของตัวเอง คืนจากตรงนี้จะจ่ายซ้ำ
+        if (in_array($transaction->holdState(), [WalletHold::HELD, WalletHold::RELEASED], true)) {
+            return 'รายการนี้เป็นเงินที่ล็อกไว้ ระบบตัดหรือคืนให้เองเมื่อเรื่องนั้นจบ';
         }
 
         if ($transaction->reference_type === 'rollback') {

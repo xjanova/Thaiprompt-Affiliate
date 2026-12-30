@@ -4,6 +4,8 @@ namespace App\Services\Analytics;
 
 use App\Http\Controllers\Api\Admin\Fortune\FortuneBillsController;
 use App\Models\BrandErrand;
+use App\Models\WalletHold;
+use App\Services\ServiceBookingService;
 use App\Support\Analytics\Period;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder;
@@ -128,7 +130,10 @@ class SalesBySource
             'errand' => DB::table('brand_errands')->where('status', BrandErrand::STATUS_COMPLETED)->whereBetween('completed_at', [$from, $to])
                 ->selectRaw("completed_at as at, GREATEST(paid_amount - refunded_amount, 0) as gross, 0 as refunded, CONCAT('u', buyer_id) as buyer"),
 
+            // ค่าเรียกที่ยังล็อกอยู่ในกระเป๋าลูกค้า (ยังไม่มีคนรับงาน) ยังไม่ใช่เงินที่จ่ายแล้ว
             'service' => DB::table('service_bookings')->whereNull('deleted_at')->whereIn('payment_status', ['paid', 'refunded'])->whereBetween('created_at', [$from, $to])
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('wallet_holds')->where('wallet_holds.reference_type', ServiceBookingService::HOLD_REFERENCE)
+                    ->whereColumn('wallet_holds.reference_id', 'service_bookings.id')->where('wallet_holds.status', WalletHold::HELD))
                 ->selectRaw("created_at as at, total_amount as gross, CASE WHEN payment_status = 'refunded' THEN total_amount ELSE 0 END as refunded, CONCAT('u', user_id) as buyer"),
 
             // ห้องที่ยกเลิกแล้วบางใบยังค้างสถานะ "จ่ายแล้ว" → ดูสถานะการจองด้วย

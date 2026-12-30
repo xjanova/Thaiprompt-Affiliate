@@ -8,6 +8,8 @@
     $baht = fn ($n) => '฿'.number_format((float) $n, 2);
     [$balInt, $balDec] = explode('.', number_format((float) $wallet->balance, 2));
     $locked = $wallet->isLocked();
+    // เงินที่ล็อกไว้ (หักจากยอดคงเหลือแล้ว) เช่น ค่าธรรมเนียมเรียกบริการระหว่างรอคนรับงาน
+    $held = $wallet->heldAmount();
     $stats = is_array($statistics ?? null) ? $statistics : [];
     $cashback = $cashbackStats ?? [];
     $admin = $adminStats ?? [];
@@ -27,7 +29,7 @@
     // การ์ดตัวเลข 4 ใบ (ยอดคงเหลืออยู่ในฮีโร่แล้ว)
     $kpis = [
         ['รายรับทั้งหมด', 'Total income', $baht($wallet->total_income), 'images/nova/wallet/deposit.webp', 'รวมทุกช่องทาง'],
-        ['รายจ่ายทั้งหมด', 'Total spent', $baht($wallet->total_expense), 'images/nova/wallet/withdraw.webp', 'ถอน · โอน · ค่าธรรมเนียม'],
+        ['รายจ่ายทั้งหมด', 'Total spent', $baht(max(0, (float) $wallet->total_expense - $held)), 'images/nova/wallet/withdraw.webp', 'ถอน · โอน · ค่าธรรมเนียม'],
         ['Cashback ทั้งหมด', 'Cashback', $baht($cashback['total'] ?? 0), 'images/nova/deco/gift.webp', number_format((int) ($cashback['count'] ?? 0)).' ครั้ง'],
         ['ธุรกรรมทั้งหมด', 'Transactions', number_format((int) ($stats['transactions_count'] ?? 0)), 'images/nova/deco/scroll.webp', 'รายการ ตั้งแต่เปิดกระเป๋า'],
     ];
@@ -58,6 +60,9 @@
                     <span class="nvm-pill nvm-pill--bad"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>กระเป๋าถูกล็อก</span>
                 @else
                     <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>พร้อมใช้งาน</span>
+                @endif
+                @if($held > 0)
+                    <span class="nvm-pill nvm-pill--glass" title="ไม่รวมในยอดที่ใช้ได้ ตัดหรือคืนให้เองเมื่อเรื่องนั้นจบ"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ล็อกไว้ {{ $baht($held) }}</span>
                 @endif
                 @if(($cashback['this_month'] ?? 0) > 0)
                     <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>Cashback เดือนนี้ {{ $baht($cashback['this_month']) }}</span>

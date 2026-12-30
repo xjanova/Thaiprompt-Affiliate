@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Services\Escrow\EscrowService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -455,6 +457,13 @@ class ServiceBooking extends Model
     public function isAccepted(): bool
     {
         return in_array($this->status, self::ACCEPTED_STATUSES, true);
+    }
+
+    /** ค่างานที่จ่ายผ่านแพลตฟอร์ม ก้อนที่ยังพักหรือจ่ายคนรับงานแล้ว (คืนเต็มจำนวนไปแล้ว = null) */
+    public function jobPayment(): HasOne
+    {
+        return $this->hasOne(EscrowPayment::class, 'reference_id')
+            ->where('kind', EscrowService::SERVICE_JOB)->whereNotNull('open_key');
     }
 
     /** หมวดของงาน (รุ่นใหม่เก็บเอง · รุ่นเดิมตามบริการ) */

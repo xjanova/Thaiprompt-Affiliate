@@ -8,6 +8,7 @@ use App\Models\FreshMarketSeller;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\RiderJob;
+use App\Models\ServiceBooking;
 use App\Models\VendorStore;
 use App\Support\TransactionGuard;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +33,8 @@ class OrderZoneService
     private const NO_SHOP_ZONE = 'ไม่รู้เขตของร้านตอนสั่งซื้อ (ร้านยังไม่ได้ตั้งอำเภอ/จุดรับของ ชื่ออำเภอใช้ไม่ได้ หรือหมุดอยู่นอกแผนที่)';
 
     private const NO_PICKUP = 'ไม่รู้เขตของจุดที่ไรเดอร์ไปรับของ';
+
+    private const NO_JOB_SPOT = 'งานนี้ไม่มีหมุดสถานที่ทำงาน (เช่น งานออนไลน์) หรือหมุดอยู่นอกแผนที่';
 
     /** ช่องที่บอกตำแหน่งร้านค้า */
     private const STORE_LOCATION = ['pickup_latitude', 'pickup_longitude', 'store_city', 'store_state'];
@@ -122,6 +125,24 @@ class OrderZoneService
             $errand->created_at,
             $keymenIds,
             self::NO_PICKUP
+        );
+    }
+
+    /**
+     * เขตและผู้ดูแลของค่างานบริการที่จ่ายผ่านระบบ = อำเภอของจุดที่ไปทำงาน
+     *
+     * @param  array<int, int>  $keymenIds
+     * @return array{amp_code: ?string, label: ?string, user_id: ?int, problem: ?string}
+     */
+    public function forServiceBooking(?ServiceBooking $booking, array $keymenIds): array
+    {
+        $spot = $booking?->customerSpot();
+
+        return $this->resolve(
+            $this->locator->locate(self::coordinate($spot?->latitude), self::coordinate($spot?->longitude)),
+            $booking?->created_at,
+            $keymenIds,
+            self::NO_JOB_SPOT
         );
     }
 

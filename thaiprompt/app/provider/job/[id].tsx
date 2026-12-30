@@ -14,6 +14,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen, SectionHeader, resultHaptic } from '@/components/ui';
 import { CategoryBadge, FormField, InfoRow, NoticeBar, StarRow } from '@/components/services/ServiceKit';
+import { JobPaymentCard } from '@/components/services/JobPaymentCard';
 import { AgreementCard, DestinationRow, TradeChecklist, TradeJobSummary } from '@/components/services/TradeJobKit';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 import { useCountdown } from '@/components/services/ProviderJobCard';
@@ -26,6 +27,7 @@ import {
   proposeProviderAgreement,
   rejectProviderJob,
   respondProviderAgreement,
+  returnJobPayment,
   withdrawProviderJob,
   type ProviderJob,
   type ProviderJobStep,
@@ -199,7 +201,7 @@ export default function ProviderJobDetailScreen() {
       ? {
           'start-journey': { title: job.job.steps[0], done: 'แจ้งลูกค้าแล้ว', confirm: undefined },
           'start-service': { title: job.job.steps[1], done: 'แจ้งลูกค้าแล้ว', confirm: undefined },
-          complete: { title: job.job.steps[2], done: 'ปิดงานแล้ว', confirm: 'ปิดงานเมื่อทำเสร็จและรับค่างานจากลูกค้าเรียบร้อยแล้ว' },
+          complete: { title: job.job.steps[2], done: 'ปิดงานแล้ว', confirm: job.job.payment?.state === 'held' ? 'ปิดงานเมื่อทำเสร็จแล้ว ลูกค้ายืนยันเมื่อไร ค่างานเข้ากระเป๋าคุณ' : 'ปิดงานเมื่อทำเสร็จและรับค่างานจากลูกค้าเรียบร้อยแล้ว' },
         }[step]
       : STEP_COPY[step];
     const go = () => run(() => advanceProviderJob(jobId, step), copy.title, copy.done);
@@ -258,7 +260,7 @@ export default function ProviderJobDetailScreen() {
           <View style={[styles.earnRow, { borderTopColor: colors.divider }]}>
             <View style={styles.flex}>
               <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{trade.agreed_price != null ? 'ค่างานที่ตกลงกัน' : 'ค่างานตกลงกับลูกค้า'}</Text>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>ลูกค้าจ่ายให้คุณโดยตรง ระบบไม่หักส่วนแบ่ง</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{trade.payment && trade.payment.state !== 'none' && trade.payment.state !== 'refunded' ? 'ลูกค้าจ่ายผ่านแพลตฟอร์ม ดูยอดหลังหัก GP ด้านล่าง' : 'ลูกค้าจ่ายให้คุณโดยตรงได้เต็มจำนวน หรือจ่ายผ่านแพลตฟอร์มโดยหัก GP'}</Text>
             </View>
             {trade.agreed_price != null && <PriceText amount={trade.agreed_price} size="xl" tone="gold" bold />}
           </View>
@@ -292,6 +294,9 @@ export default function ProviderJobDetailScreen() {
           respond={(ok, at) => respondProviderAgreement(job.id, ok, at)}
           onChanged={() => load('silent')}
         />
+      )}
+      {trade?.payment && (
+        <JobPaymentCard payment={trade.payment} other="ลูกค้า" viewer="provider" giveBack={() => returnJobPayment(job.id)} onChanged={() => load('silent')} />
       )}
       {trade && <TradeJobSummary job={trade} title="ลูกค้าแจ้งมาว่า" />}
       {trade && !closed && <TradeChecklist items={trade.checklist} title="ควรถามและเตรียม" />}

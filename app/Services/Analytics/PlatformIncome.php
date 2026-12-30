@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Admin\Fortune\FortuneBillsController;
 use App\Models\FortuneCommission;
 use App\Models\PlatformWallet;
 use App\Models\Wallet;
+use App\Models\WalletHold;
 use App\Services\GpSplitService;
 use App\Services\SellerPayoutService;
 use App\Support\Analytics\Period;
@@ -24,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  *  - คงเหลือ = รายได้ − ต้นทุน (ยังไม่หักค่าเซิร์ฟเวอร์ ค่าแรง ภาษี และต้นทุนสินค้าของร้านทางการ)
  *  - เงินที่ถือแทนคนอื่นอยู่ใน held() และไม่มีวันถูกนับเป็นรายได้
  *
- * เพิ่มรายได้ประเภทใหม่ (เช่น GP ค่างานช่าง): ลง sub_type ใน REVENUE ที่เดียว ทุกหน้าได้ตัวเลขใหม่พร้อมกัน
+ * เพิ่มรายได้ประเภทใหม่: ลง sub_type ใน REVENUE ที่เดียว ทุกหน้าได้ตัวเลขใหม่พร้อมกัน
  * เงินที่ยังพักไว้ระหว่างรองานจบต้องอยู่กระเป๋านอก OWN_WALLETS จนกว่าจะเป็นของแพลตฟอร์ม
  */
 class PlatformIncome
@@ -39,7 +40,7 @@ class PlatformIncome
         'fortune' => 'ดูดวง',
         'package' => 'แพ็กเกจร้านค้า',
         'official' => 'ร้านทางการ (ยังไม่หักต้นทุนสินค้า)',
-        'service' => 'ค่าเรียกบริการ',
+        'service' => 'ค่าเรียกและ GP งานบริการ',
         'hotel' => 'GP โรงแรม',
         'wallet_fee' => 'ค่าธรรมเนียมโอนและถอน',
         'gift' => 'ค่าธรรมเนียมของขวัญ',
@@ -61,7 +62,7 @@ class PlatformIncome
         'rider_delivery_fee' => 'delivery', 'errand_service_fee' => 'delivery',
         'vendor_subscription' => 'package', 'fresh_market_subscription' => 'package', 'sms_gateway_subscription' => 'package',
         'admin_shop_sale' => 'official', 'shop_official_refund' => 'official',
-        'service_call_fee' => 'service', 'service_call_fee_return' => 'service',
+        'service_call_fee' => 'service', 'service_call_fee_return' => 'service', 'service_job_gp' => 'service',
         'wallet_transfer_fee' => 'wallet_fee', 'withdrawal_fee' => 'wallet_fee',
         'gift_platform_fee' => 'gift',
     ];
@@ -203,6 +204,8 @@ class PlatformIncome
         $balances = PlatformWallet::query()->pluck('balance', 'slug');
         $rows = [
             'ในกระเป๋าสมาชิก ร้านค้า และไรเดอร์' => (float) Wallet::query()->where('balance', '>', 0)->sum('balance'),
+            // หักจากยอดกระเป๋าตั้งแต่ตอนล็อก (ค่าเรียกที่ยังไม่มีคนรับ และค่างานที่รอจบงาน) ยังไม่เป็นของใคร
+            'ล็อกไว้ระหว่างรองานบริการ' => (float) WalletHold::where('status', WalletHold::HELD)->sum('amount'),
             'พักรอจ่ายผู้ขาย' => (float) ($balances[SellerPayoutService::ESCROW_WALLET_SLUG] ?? 0),
             'กองทุนคอมมิชชันสายงาน' => (float) ($balances['mlm_pool'] ?? 0),
             'VAT รอนำส่ง' => (float) ($balances['vat'] ?? 0),

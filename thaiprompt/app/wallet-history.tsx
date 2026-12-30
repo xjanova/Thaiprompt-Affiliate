@@ -17,6 +17,7 @@ import { router } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
 import { getWalletTransactions } from '@/services/api';
 import { hasRestrictedText, walletReferenceLabel, walletTransactionTitle } from '@/utils/storePolicy';
+import { walletTxStatus } from '@/utils/walletMath';
 import { Card3D, Chip, EmptyState, Pill, PriceText, Screen, StatTile, type IconName } from '@/components/ui';
 import { FormSheet } from '@/components/shop';
 import { IconTile, type TileTone } from '@/components/wallet/WalletKit';
@@ -51,6 +52,9 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   processing: { label: 'กำลังดำเนินการ', tone: 'info' },
   failed: { label: 'ไม่สำเร็จ', tone: 'danger' },
   cancelled: { label: 'ยกเลิก', tone: 'neutral' },
+  // เงินที่ล็อกไว้ (walletTxStatus)
+  held: { label: 'ล็อกไว้', tone: 'warning' },
+  released: { label: 'คืนแล้ว', tone: 'neutral' },
 };
 
 /** ไอคอน + โทนกล่องของแต่ละประเภทรายการ (ตาม referenceType จาก server) */
@@ -132,7 +136,7 @@ const toTransaction = (tx: any): Transaction => {
     // นโยบาย Google Play: รายการจากระบบเครือข่ายแสดงเป็นคำกลางๆ
     title: walletTransactionTitle(tx?.title, tx?.referenceType, isIncome),
     description: description && !hasRestrictedText(description) ? description : undefined,
-    status: typeof tx?.status === 'string' && tx.status ? tx.status : 'completed',
+    status: walletTxStatus(tx?.status, tx?.holdState),
     date: typeof tx?.date === 'string' ? tx.date : '',
     dateRelative: typeof tx?.dateRelative === 'string' ? tx.dateRelative : '',
     referenceType: typeof tx?.referenceType === 'string' ? tx.referenceType : undefined,

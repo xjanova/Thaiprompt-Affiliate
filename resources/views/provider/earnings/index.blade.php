@@ -1,7 +1,7 @@
 {{--
     รายได้ (provider.earnings.index) — ?period=today|week|month|all
     ตัวแปร: provider, period, summary, allTime (null เมื่อดูทั้งหมดอยู่), completedBookings (paginator), walletBalance, pageTitle
-    เงินสองทาง: direct = เก็บจากลูกค้าเอง (ไม่ผ่านระบบ) · wallet = งานรุ่นเดิมที่เข้ากระเป๋า — แยกให้เห็นเสมอ
+    เงินสองทาง: direct = เก็บจากลูกค้าเอง (ไม่ผ่านระบบ) · wallet = จ่ายผ่านแพลตฟอร์มแล้วเข้ากระเป๋า · held = ยังพักไว้ — แยกให้เห็นเสมอ
 --}}
 @extends('layouts.provider-nova')
 
@@ -14,7 +14,7 @@
     $all = $allTime ?? $summary;
     $kpis = [
         ['เก็บจากลูกค้าเอง', 'Paid directly', '฿'.$ui::money($summary['direct']), 'deco/coins', $periods[$period].' · ไม่ผ่านระบบ'],
-        ['เข้ากระเป๋าเงิน', 'To wallet', '฿'.$ui::money($summary['wallet']), 'icons/wallet', 'งานที่ลูกค้าจ่ายผ่านระบบ'],
+        ['เข้ากระเป๋าเงิน', 'To wallet', '฿'.$ui::money($summary['wallet']), 'icons/wallet', $summary['held'] > 0 ? 'พักไว้อีก ฿'.$ui::money($summary['held']).' ก่อนหัก GP' : 'งานที่ลูกค้าจ่ายผ่านแพลตฟอร์ม หลังหัก GP'],
         ['ค่างานสะสมทั้งหมด', 'All time', '฿'.$ui::money($all['total']), 'deco/garland', number_format($all['jobs']).' งานตั้งแต่เริ่มรับงาน'],
     ];
 @endphp
