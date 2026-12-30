@@ -556,15 +556,20 @@ document.addEventListener('alpine:init', () => {
             const [video] = stream.getVideoTracks();
             const [audio] = stream.getAudioTracks();
             video.contentHint = clip ? 'motion' : 'detail';
+            // เปลี่ยนจอระหว่างแชร์: ส่งจอใหม่ให้ถึงก่อนแล้วค่อยถอนจอเก่า คนดูจึงไม่เห็นหน้าห้องเด้งกลับมาแวบหนึ่ง
+            const shared = () => [...me.trackPublications.values()].filter((p) => p.source === Track.Source.ScreenShare || p.source === Track.Source.ScreenShareAudio).map((p) => p.track);
+            const old = shared();
+            const drop = (tracks) => me.unpublishTracks(tracks.filter(Boolean));
             try {
-                await me.setScreenShareEnabled(false);
                 await Promise.all([
                     me.publishTrack(video, { source: Track.Source.ScreenShare, screenShareEncoding: (clip ? ScreenSharePresets.h720fps30 : ScreenSharePresets.h1080fps15).encoding }),
                     audio && me.publishTrack(audio, { source: Track.Source.ScreenShareAudio, audioPreset: AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true }),
                 ]);
+                await drop(old);
             } catch {
+                // จอเก่ายังแชร์ต่อได้ตามเดิม ถอนเฉพาะจอใหม่ที่ส่งไม่ครบ
+                await drop(shared().filter((t) => !old.includes(t))).catch(() => {});
                 stopStream(stream);
-                await me.setScreenShareEnabled(false).catch(() => {});
                 this.toast('แชร์หน้าจอไม่สำเร็จ ลองใหม่อีกครั้ง');
             }
             this.refresh();
