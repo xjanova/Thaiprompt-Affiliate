@@ -28,10 +28,10 @@ class MeetingController extends Controller
         private readonly LiveKitClient $relay,
     ) {}
 
-    /** ห้องของฉัน + ฟอร์มสร้างห้อง (แอดมิน CEO คีย์แมน) */
+    /** ห้องของฉัน + ฟอร์มสร้างห้อง (ผู้ดูแลระบบสูงสุด CEO ผู้จัดการเขต) */
     public function index(Request $request): View
     {
-        abort_unless($this->access->canHost($request->user()), 403, 'เปิดห้องประชุมได้เฉพาะแอดมิน CEO และคีย์แมน');
+        abort_unless($this->access->canHost($request->user()), 403, 'เปิดห้องประชุมได้เฉพาะผู้ดูแลระบบสูงสุด CEO และผู้จัดการเขตที่อนุมัติแล้ว');
 
         $mine = MeetingRoom::where('host_id', $request->user()->id);
 

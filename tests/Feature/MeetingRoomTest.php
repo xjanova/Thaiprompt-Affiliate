@@ -7,6 +7,7 @@ use App\Models\MeetingParticipant;
 use App\Models\MeetingRoom;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\ZoneClaim;
 use App\Services\MenuService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -36,7 +37,7 @@ class MeetingRoomTest extends TestCase
             'meeting.livekit.secret' => str_repeat('s', 40),
         ]);
         Http::fake(['relay.example:8443/*' => Http::response(['participants' => []])]);
-        $this->host = User::factory()->create(['role' => 'admin']);
+        $this->host = User::factory()->create(['role' => 'super_admin']);
         $this->member = User::factory()->create(['role' => 'user']);
     }
 
@@ -55,20 +56,27 @@ class MeetingRoomTest extends TestCase
         return json_decode(base64_decode(strtr(explode('.', $token)[1], '-_', '+/')), true)['video'];
     }
 
-    public function test_only_admin_ceo_and_keymen_see_the_menu_and_create_rooms(): void
+    public function test_only_super_admin_ceo_and_approved_zone_managers_see_the_menu_and_create_rooms(): void
     {
-        $keyman = User::factory()->create(['role' => 'user']);
+        $manager = User::factory()->create(['role' => 'user']);
         $ceo = User::factory()->create(['role' => 'user']);
-        Setting::set('gp_split.keymen_user_ids', json_encode([$keyman->id]), 'json');
+        $admin = User::factory()->create(['role' => 'admin']);
+        // จองเขตไว้แล้วแต่บริษัทยังไม่อนุมัติ = ยังไม่ใช่ผู้จัดการเขต
+        $waiting = User::factory()->create(['role' => 'user']);
+        ZoneClaim::create(['user_id' => $waiting->id, 'amp_code' => '1001', 'pro_code' => '10']);
+        Setting::set('zone_map.manager_user_ids', json_encode([$manager->id]), 'json');
         Setting::set('gp_split.ceo_user_id', $ceo->id);
+        $menu = fn (User $user) => json_encode(app(MenuService::class)->getMenuForRole(str_contains($user->role, 'admin') ? 'admin' : 'user', $user));
 
-        foreach ([$this->host, $keyman, $ceo] as $user) {
+        foreach ([$this->host, $manager, $ceo] as $user) {
             $this->actingAs($user)->get('/meeting')->assertOk()->assertSee('สร้างห้องใหม่');
-            $this->assertStringContainsString('meeting', json_encode(app(MenuService::class)->getMenuForRole($user->role === 'admin' ? 'admin' : 'user', $user)));
+            $this->assertStringContainsString('meeting.index', $menu($user));
         }
-        $this->actingAs($this->member)->get('/meeting')->assertForbidden();
-        $this->actingAs($this->member)->post('/meeting', ['title' => 'x', 'theme' => 'royal'])->assertForbidden();
-        $this->assertStringNotContainsString('meeting.index', json_encode(app(MenuService::class)->getMenuForRole('user', $this->member)));
+        foreach ([$this->member, $admin, $waiting] as $user) {
+            $this->actingAs($user)->get('/meeting')->assertForbidden();
+            $this->actingAs($user)->post('/meeting', ['title' => 'x', 'theme' => 'royal'])->assertForbidden();
+            $this->assertStringNotContainsString('meeting.index', $menu($user));
+        }
         $this->assertSame(0, MeetingRoom::count());
     }
 

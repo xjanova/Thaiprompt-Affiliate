@@ -234,7 +234,7 @@ class MenuService
                 return \App\Models\VendorStore::userHasBotPackage($user);
 
             case 'canHostMeetings':
-                // เปิดห้องประชุมได้: แอดมิน · CEO · คีย์แมน
+                // เปิดห้องประชุมได้: ผู้ดูแลระบบสูงสุด · CEO · ผู้จัดการเขตที่อนุมัติแล้ว
                 return app(\App\Services\Meeting\MeetingAccess::class)->canHost($user);
 
             case 'directPaymentOffered':
