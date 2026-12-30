@@ -38,9 +38,9 @@
     ]));
     [$headline, $detail] = match ($status) {
         'studying' => ['ยังไม่ผ่าน: กำลังเรียนและสอบ', 'เรียนจบและสอบผ่านครบทุกหลักสูตรแล้ว คุณจะได้สิทธิ์จองเขต'],
-        'booking' => ['ยังไม่ผ่าน: สอบครบแล้ว จองเขตได้เลย', 'จองเขตแรกแล้วระบบเริ่มจับเวลาทำผลงาน '.number_format($trialDays).' วันทันที'],
+        'booking' => ['ยังไม่ผ่าน: สอบครบแล้ว จองเขตได้เลย', 'จองเขตแรกแล้วเริ่มทำผลงานได้ทันที ต้องครบ '.$periodText],
         'trial' => ['ยังไม่ผ่าน: กำลังทำผลงาน', 'เหลือเวลา '.$daysLeft.' วัน ครบกำหนด '.$endsText],
-        'expired' => ['ไม่ผ่านรอบนี้: หมดเวลาแล้ว', 'ครบกำหนดเมื่อ '.$endsText.' บิลที่สั่งทันเวลาแต่ยังไม่แบ่งปันผล จะนับให้เมื่อแบ่งแล้ว'],
+        'expired' => ['ไม่ผ่านรอบนี้: หมดเวลาแล้ว', 'ครบกำหนดเมื่อ '.$endsText.' ระบบปล่อยเขตคืนให้คนอื่นจองได้ ผลเรียนและผลสอบของคุณยังอยู่'],
         'passed' => ['ผ่านครบทุกข้อแล้ว', $approved ? 'คุณเป็นผู้จัดการเขตที่ได้รับอนุมัติแล้ว' : 'รอทีมงานพิจารณาอนุมัติเป็นผู้จัดการเขต'],
         default => ['', ''],
     };
@@ -77,7 +77,7 @@
                     <button type="button" x-show="!sure" @click="sure = true" class="{{ $gold }} w-full sm:w-auto">เริ่มทำผลงานรอบใหม่</button>
                     <form x-show="sure" x-cloak method="POST" action="{{ route('user.zone-map.qualification.restart') }}" @submit="busy = true">
                         @csrf
-                        <p class="mb-3 text-base font-semibold text-amber-200">เริ่มรอบใหม่แล้วบิลของรอบก่อน {{ number_format($check['bills']) }} บิลจะไม่นับ ผลเรียนและผลสอบยังอยู่</p>
+                        <p class="mb-3 text-base font-semibold text-amber-200">เริ่มรอบใหม่แล้วต้องจองเขตใหม่และเริ่มนับบิลใหม่ ผลเรียนและผลสอบยังอยู่</p>
                         <div class="flex flex-col gap-2 sm:flex-row">
                             <button type="submit" :disabled="busy" class="{{ $gold }}">ยืนยันเริ่มรอบใหม่</button>
                             <button type="button" @click="sure = false" class="inline-flex min-h-[48px] items-center justify-center rounded-2xl px-5 font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/10">ยังก่อน</button>
@@ -90,6 +90,13 @@
         @endif
     </section>
 
+    @if ($enabled && ! $keepsZones && ! $check['passed'] && $deadlineText)
+        <section class="rounded-3xl bg-amber-50 p-5 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+            <h2 class="text-lg font-bold"><i class="fa-solid fa-clock" aria-hidden="true"></i> ต้องผ่านครบทุกข้อก่อนวันที่ {{ $deadlineText }}</h2>
+            <p class="mt-1 text-base leading-relaxed">{{ $claimCount > 0 ? 'คุณถือเขตอยู่ '.number_format($claimCount).' อำเภอ ถ้าไม่ทัน ระบบจะปล่อยเขตและหมุดออฟฟิศของคุณคืนเอง' : 'ถ้าไม่ทัน เขตที่จองไว้จะถูกปล่อยคืนเอง' }}</p>
+        </section>
+    @endif
+
     @if ($enabled && ! $applied)
         <section class="{{ $card }} p-5">
             <h2 class="text-lg font-bold text-slate-900 dark:text-white">ขั้นตอน</h2>
@@ -100,7 +107,8 @@
                 @endif
                 <li>สอบผ่านครบแล้วได้สิทธิ์จองเขต</li>
                 @if ($minBills > 0)
-                    <li>จองเขตแรกแล้วเริ่มจับเวลา ทำบิลในเขตให้ครบ {{ number_format($minBills) }} บิล ภายใน {{ number_format($trialDays) }} วัน</li>
+                    <li>จองเขตแรกแล้วเริ่มจับเวลา ทำบิลในเขตให้ครบ {{ number_format($minBills) }} บิล {{ $periodText }}</li>
+                    <li>ไม่ครบตามเวลา ระบบปล่อยเขตคืนให้คนอื่นจองได้</li>
                 @endif
                 <li>ครบทุกข้อแล้วทีมงานพิจารณาอนุมัติ</li>
             </ol>
@@ -164,8 +172,9 @@
                 <h2 class="text-lg font-bold text-slate-900 dark:text-white">บิลแบบไหนที่นับ</h2>
                 <ul class="mt-2 list-disc space-y-1 pl-5 text-base leading-relaxed text-slate-700 dark:text-slate-200">
                     <li>บิลของร้านหรืองานในอำเภอที่คุณจองอยู่</li>
-                    <li>สั่งหลังจากคุณจองอำเภอนั้น และสั่งภายในเวลาทำผลงาน</li>
-                    <li>เสร็จสิ้นจนระบบแบ่งปันผลแล้ว บิลที่คืนเงินไม่นับ</li>
+                    <li>สั่งหลังจากคุณจองอำเภอนั้น และแบ่งปันผลแล้วก่อนหมดเวลา</li>
+                    <li>บางบิลต้องรอพ้นช่วงคืนสินค้าก่อนจึงแบ่งปันผล ทำบิลล่วงหน้าไว้จะปลอดภัยกว่า</li>
+                    <li>บิลที่คืนเงินไม่นับ</li>
                     <li>ถ้าปล่อยอำเภอ บิลของอำเภอนั้นจะไม่นับ</li>
                 </ul>
                 @if ($claimCount > 0 && $status === 'studying')

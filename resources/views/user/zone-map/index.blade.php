@@ -107,6 +107,8 @@
                 <span>✅</span> คุณสมบัติของฉัน
                 @if ($candidate['started_at'] && ! $candidate['passed'])
                     <span class="text-amber-300">{{ $candidate['bills'] }}/{{ $candidate['min_bills'] }} บิล · {{ $candidate['ends_at']->isPast() ? 'หมดเวลา' : 'เหลือ '.max(1, (int) ceil(now()->diffInDays($candidate['ends_at']))).' วัน' }}</span>
+                @elseif (! $candidate['passed'] && $zoneDeadline)
+                    <span class="text-amber-300">ต้องผ่านก่อนวันที่ {{ $zoneDeadline }} ไม่ทันระบบปล่อยเขตคืน</span>
                 @endif
             </a>
             @endif

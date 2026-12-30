@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\ZoneClaim;
+use App\Models\ZoneManagerAppointment;
 use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
 use App\Services\GpSplitService;
@@ -73,6 +74,7 @@ class ZoneMapController extends Controller
             // เกจผู้สมัครผู้จัดการเขต (null = อนุมัติแล้ว หรือไม่ได้ใช้เกณฑ์)
             'candidate' => $isKeyman && ZoneManagerQualification::enabled() && ! $this->zones->isApproved($request->user())
                 ? app(ZoneManagerQualification::class)->for((int) $request->user()->id) : null,
+            'zoneDeadline' => ($d = ZoneManagerQualification::upcomingDeadline()) ? ZoneManagerAppointment::thaiDate($d) : null,
             // ผู้ใช้ทั่วไปที่เข้ามาจอง (ช่วงเปิดให้ทุกคน): เห็นชื่อเฉพาะผู้จัดการเขตใกล้ตัว
             'isVisitor' => $nearby->isVisitor($request->user()),
             // ซูเปอร์แอดมินเห็นปุ่มจอง/ยกเลิกแทนสมาชิก (server ตรวจซ้ำใน ZoneMapAdminController)
@@ -99,7 +101,10 @@ class ZoneMapController extends Controller
             'approved' => $this->zones->isKeyman($user),
             'canBook' => $this->zones->canClaim($user),
             'canOpenMap' => $this->zones->canManage($user),
-            'trialDays' => ZoneManagerQualification::trialDays(),
+            'periodText' => ZoneManagerQualification::periodText(),
+            // อนุมัติแล้ว (ผู้จัดการเขตหรือคีย์แมน GP) ไม่ถูกปล่อยเขต
+            'keepsZones' => $this->zones->isApproved($user),
+            'deadlineText' => ($d = ZoneManagerQualification::upcomingDeadline()) ? ZoneManagerAppointment::thaiDate($d) : null,
             'claimCount' => ZoneClaim::query()->where('user_id', $user->id)->count(),
         ]);
     }

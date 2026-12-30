@@ -1,7 +1,7 @@
 {{--
     เกณฑ์คุณสมบัติผู้จัดการเขต (เจ้าของสั่ง 2026-12-30) — ฟอร์มแยกจากฟอร์มตั้งค่า GP (HTML ซ้อนฟอร์มไม่ได้)
 
-    ตัวแปร: $zoneRules {enabled, min_bills, trial_days, course_ids, courses, candidates}
+    ตัวแปร: $zoneRules {enabled, min_bills, trial_days, deadline, course_ids, courses, candidates}
 --}}
 <form class="tr-card p-5 scroll-mt-24" id="zone-rules" method="POST" action="{{ route('admin.pricing.gp-split.zone-rules') }}"
       x-data="{ on: {{ $zoneRules['enabled'] ? 'true' : 'false' }} }">
@@ -18,15 +18,21 @@
         ใช้เกณฑ์นี้
     </label>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2 max-w-[560px]">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2 max-w-[820px]">
         <label class="block text-xs font-bold">บิลขั้นต่ำ (0 = ไม่ต้องมี)
             <input class="tr-input w-full min-h-[44px] mt-1" type="number" name="min_bills" min="0" max="100000" step="1" inputmode="numeric" required value="{{ $zoneRules['min_bills'] }}">
         </label>
-        <label class="block text-xs font-bold">ต้องทำให้ครบภายใน (วัน)
+        <label class="block text-xs font-bold">ต้องผ่านก่อนวันที่ (เว้นว่าง = ไม่กำหนด)
+            <input class="tr-input w-full min-h-[44px] mt-1" type="date" name="deadline" value="{{ $zoneRules['deadline'] }}">
+        </label>
+        <label class="block text-xs font-bold">ถ้าไม่มีวันกำหนด ให้เวลา (วัน)
             <input class="tr-input w-full min-h-[44px] mt-1" type="number" name="trial_days" min="1" max="3650" step="1" inputmode="numeric" required value="{{ $zoneRules['trial_days'] }}">
         </label>
     </div>
-    <p class="text-xs text-tr-muted mt-1">นับจากวันที่จองเขตแรกหลังสอบผ่าน · เปลี่ยนจำนวนวันมีผลกับคนที่เริ่มจับเวลาหลังจากนี้</p>
+    <p class="text-xs text-tr-muted mt-1 max-w-[820px] leading-relaxed">
+        เมื่อถึงวันกำหนด ระบบปล่อยเขตและหมุดออฟฟิศคืนเองจากทุกคนที่ถือเขตแต่ยังไม่ผ่านและยังไม่ได้รับอนุมัติ รวมคนที่จองไว้ก่อนมีเกณฑ์นี้ · เลื่อนวันกำหนดมีผลกับคนที่จับเวลาอยู่ด้วย ·
+        พ้นวันกำหนดแล้ว คนที่เริ่มใหม่ได้เวลาตามจำนวนวัน นับจากวันที่จองเขตแรกหลังสอบผ่าน · หลังวันกำหนด ถ้าเอาใครออกจากรายชื่อผู้จัดการเขต เขตของคนนั้นที่จองก่อนวันกำหนดจะถูกปล่อยด้วย
+    </p>
 
     <fieldset class="mt-4">
         <legend class="text-xs font-bold">หลักสูตรที่ต้องเรียนจบและสอบผ่าน</legend>
