@@ -40,6 +40,12 @@
 .nvm-cg-shot__frame { position: relative; display: block; width: 100%; border-radius: 22px; overflow: hidden; background: #0b1226; box-shadow: var(--nvm-shadow-lg), 0 0 0 6px #0b1226, 0 0 0 7px var(--nvm-line-2); }
 .nvm-cg-shot__frame img { display: block; width: 100%; height: auto; }
 
+/* ภาพจากจอคอมพิวเตอร์ (แนวนอน): ภาพเต็มความกว้างด้านบน คำอธิบายด้านล่าง */
+.nvm-cg-step--wide { grid-template-columns: minmax(0, 1fr); }
+.nvm-cg-step--wide .nvm-cg-shot { position: static; }
+.nvm-cg-step--wide .nvm-cg-shot__frame { max-width: 760px; border-radius: 14px; }
+.nvm-cg-step--wide .nvm-cg-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+
 /* กรอบชี้ปุ่มบนภาพ + หมายเลข */
 .nvm-cg-mark { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); border-radius: 8px; box-shadow: 0 0 0 2.5px #e0362c, 0 0 0 5px rgba(224, 54, 44, .22); pointer-events: none; transition: box-shadow .2s, background .2s; }
 .nvm-cg-mark b { position: absolute; left: -11px; top: -11px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font-size: 12.5px; font-weight: 800; line-height: 1; color: #fff; background: #e0362c; box-shadow: 0 2px 6px rgba(0, 0, 0, .35), 0 0 0 2px #fff; }
@@ -107,6 +113,10 @@
     .nvm-cg-about { padding: 16px 14px; }
     .nvm-cg-shot { position: static; }
     .nvm-cg-shot__frame { width: min(100%, 320px); }
+    .nvm-cg-step--wide .nvm-cg-shot__frame { width: 100%; box-shadow: var(--nvm-shadow-lg), 0 0 0 3px #0b1226; }
+    .nvm-cg-step--wide .nvm-cg-mark { border-radius: 4px; }
+    .nvm-cg-step--wide .nvm-cg-mark:not(.is-on) { box-shadow: 0 0 0 1.5px #e0362c; }
+    .nvm-cg-step--wide .nvm-cg-mark b { left: -7px; top: -7px; min-width: 15px; height: 15px; padding: 0 3px; font-size: 9.5px; box-shadow: 0 0 0 1px #fff; }
     .nvm-cg-chapter, .nvm-cg-step { scroll-margin-top: 70px; }
     .nvm-cg-chapter__end .nvm-btn { flex: 1 1 auto; }
 }

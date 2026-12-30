@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Feature\Classroom\Concerns\BuildsClassroomFixtures;
 use Tests\TestCase;
 
@@ -70,6 +71,27 @@ class ClassroomGuideTest extends TestCase
         }
     }
 
+    /** 🎥 คู่มือห้องประชุม: มีทั้งภาพจอคอม (เต็มความกว้าง) และภาพมือถือ อยู่ในหน้าห้องเรียนบนเว็บ แต่ไม่ส่งเข้าแอป */
+    public function test_meeting_rooms_guide_shows_wide_and_phone_screens_on_the_web_only(): void
+    {
+        $member = $this->member();
+        $this->actingAs($member)->get(route('user.classroom.index'))
+            ->assertOk()
+            ->assertSee(route('user.classroom.guide', 'meeting-rooms'), false);
+
+        $html = $this->actingAs($member)->get(route('user.classroom.guide', 'meeting-rooms'))->assertOk()->getContent();
+        $steps = substr_count($html, 'class="nvm-card nvm-cg-step ');
+        $wide = substr_count($html, 'nvm-cg-step--wide');
+        $this->assertGreaterThan(0, $wide);
+        $this->assertGreaterThan($wide, $steps);
+
+        // คู่มือเดิมถ่ายจากมือถือล้วน ต้องหน้าตาเหมือนเดิม
+        $this->actingAs($member)->get(route('user.classroom.guide', self::SLUG))->assertOk()->assertDontSee('nvm-cg-step--wide', false);
+
+        Sanctum::actingAs($member);
+        $this->getJson('/api/v1/classroom/guides/meeting-rooms')->assertNotFound();
+    }
+
     public function test_unknown_or_invalid_guide_slug_is_404(): void
     {
         $member = $this->member();
@@ -124,10 +146,13 @@ class ClassroomGuideTest extends TestCase
             ->assertJsonPath('code', 'GUIDE_NOT_FOUND');
     }
 
-    public function test_every_step_has_a_real_screen_every_mark_and_a_live_route(): void
+    /** คู่มือแบบเล่าเป็นขั้นตอน (ภาพจากมือถือหรือจอคอมพิวเตอร์) ทุกเล่ม */
+    #[TestWith(['seller-shop'])]
+    #[TestWith(['meeting-rooms'])]
+    public function test_every_step_has_a_real_screen_every_mark_and_a_live_route(string $slug): void
     {
-        $raw = json_decode((string) file_get_contents(resource_path('classroom-guides/'.self::SLUG.'.json')), true);
-        $guide = app(ClassroomGuideCatalog::class)->find(self::SLUG);
+        $raw = json_decode((string) file_get_contents(resource_path("classroom-guides/{$slug}.json")), true);
+        $guide = app(ClassroomGuideCatalog::class)->find($slug);
 
         $ids = [];
         foreach ($raw['chapters'] as $chapter) {
@@ -142,7 +167,7 @@ class ClassroomGuideTest extends TestCase
 
         foreach ($guide['chapters'] as $chapter) {
             foreach ($chapter['steps'] as $step) {
-                $this->assertNotNull($step['image_url'], "ขั้น {$step['id']} ไม่มีภาพ — รัน capture.cjs");
+                $this->assertNotNull($step['image_url'], "ขั้น {$step['id']} ไม่มีภาพ — รัน capture.cjs (ห้องประชุม: capture-meeting.cjs)");
                 $this->assertGreaterThan(0, $step['image_width']);
                 $this->assertNotEmpty($step['marks'], "ขั้น {$step['id']} ไม่มีจุดชี้");
                 foreach ($step['marks'] as $mark) {
