@@ -45,7 +45,7 @@
                 </div>
             </div>
             <p class="mt-3 px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-900 text-sm text-gray-700 dark:text-gray-300 break-all select-all">{{ $room->inviteUrl() }}</p>
-            <div class="mt-3 flex flex-wrap gap-2">
+            <div class="mt-3 flex flex-wrap gap-2" @if ($loop->first) data-tour="network.meeting-rooms.room" @endif>
                 <a href="{{ route('meeting.show', $room) }}" class="{{ $gold }} flex-1 sm:flex-none">เข้าห้อง</a>
                 <button type="button" class="{{ $ghost }} flex-1 sm:flex-none" @click="copy({{ Js::from($room->code) }}, {{ Js::from('ห้องประชุม '.$room->title."\n".($room->starts_at ? $room->starts_at->locale('th')->translatedFormat('j M').' '.$room->starts_at->format('H:i')." น.\n" : '').$room->inviteUrl()) }})"><span x-text="copied === {{ Js::from($room->code) }} ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์เชิญ'">คัดลอกลิงก์เชิญ</span></button>
                 <a href="https://line.me/R/msg/text/?{{ rawurlencode('ห้องประชุม '.$room->title."\n".$room->inviteUrl()) }}" target="_blank" rel="noopener" class="{{ $ghost }} flex-1 sm:flex-none">ส่งใน LINE</a>
@@ -57,7 +57,7 @@
     <form method="POST" action="{{ route('meeting.store') }}" class="{{ $card }} p-5 space-y-5" x-data="{ sending: false }" @submit="sending = true">
         @csrf
         <h2 class="text-lg font-bold text-gray-900 dark:text-white">สร้างห้องใหม่</h2>
-        <div class="grid gap-4 md:grid-cols-[2fr_1fr]">
+        <div class="grid gap-4 md:grid-cols-[2fr_1fr]" data-tour="network.meeting-rooms.name">
             <label class="block"><span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ชื่อห้อง</span>
                 <input type="text" name="title" maxlength="120" required value="{{ old('title') }}" placeholder="เช่น ประชุมทีมประจำสัปดาห์" class="{{ $input }}">
                 @error('title')<span class="text-sm text-red-600 dark:text-red-300">{{ $message }}</span>@enderror
@@ -68,7 +68,7 @@
             </label>
         </div>
 
-        <fieldset>
+        <fieldset data-tour="network.meeting-rooms.theme">
             <legend class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">ธีมห้อง เปลี่ยนได้ตลอดระหว่างประชุม</legend>
             <div class="grid grid-cols-3 gap-3">
                 @foreach (\App\Models\MeetingRoom::THEMES as $key => $label)
@@ -80,12 +80,12 @@
             </div>
         </fieldset>
 
-        <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2" data-tour="network.meeting-rooms.rules">
             @foreach (['mute_on_join' => ['ปิดไมค์ทุกคนตอนเข้าห้อง', true], 'allow_unmute' => ['สมาชิกเปิดไมค์เองได้', true], 'allow_share' => ['สมาชิกแชร์หน้าจอได้', false], 'waiting_room' => ['ต้องรออนุมัติก่อนเข้าห้อง', false]] as $key => [$label, $default])
                 <label class="flex items-center gap-3 text-gray-800 dark:text-gray-100"><input type="checkbox" name="{{ $key }}" value="1" @checked(old('_token') ? old($key) : $default) class="w-5 h-5 rounded text-amber-500 focus:ring-amber-500">{{ $label }}</label>
             @endforeach
         </div>
-        <button class="{{ $gold }} w-full sm:w-auto" :disabled="sending"><span x-text="sending ? 'กำลังสร้าง…' : 'สร้างห้อง'">สร้างห้อง</span></button>
+        <button class="{{ $gold }} w-full sm:w-auto" data-tour="network.meeting-rooms.create" :disabled="sending"><span x-text="sending ? 'กำลังสร้าง…' : 'สร้างห้อง'">สร้างห้อง</span></button>
     </form>
 
     @if ($ended->isNotEmpty())
