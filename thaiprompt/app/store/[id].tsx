@@ -36,6 +36,7 @@ import {
 } from '@/services/api/shopApi';
 import { todayHoursLabel } from '@/utils/storeHours';
 import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, RoyalHeader, Screen, SectionHeader } from '@/components/ui';
+import { ShopCallButton } from '@/components/order-chat/ShopCallButton';
 import {
   CartButton,
   MetaItem,
@@ -439,6 +440,7 @@ export default function StoreDetailScreen() {
             </View>
             </TourTarget>
           )}
+          {!!storefront && !storefront.is_owner && <ShopCallButton type="store" shopId={Number(storeId) || 0} style={styles.callBtn} />}
           {!!followError && (
             <Text accessibilityRole="alert" style={[typography.caption, styles.followError, { color: colors.danger }]}>
               {followError}
@@ -599,6 +601,7 @@ const styles = StyleSheet.create({
   flexOne: {
     flex: 1,
   },
+  callBtn: { marginTop: spacing.sm },
   actions: {
     flexDirection: 'row',
     gap: spacing.sm,

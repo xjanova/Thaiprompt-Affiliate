@@ -707,6 +707,7 @@ export default function TaladsodSellerScreen() {
                 { icon: 'sliders-horizontal', title: 'ตั้งค่าร้าน', caption: 'รูปร้าน เวลาเปิด-ปิด เบอร์โทร ที่อยู่', path: '/merchant/taladsod/profile', tone: 'navy' },
                 { icon: 'users-three', title: 'ไรเดอร์ของร้าน', caption: 'ไรเดอร์คนโปรด และไรเดอร์ที่แบน', path: '/merchant/riders', tone: 'navy' },
                 // ไรเดอร์รอบ 2 — โบนัสไรเดอร์ / ส่งฟรี / คำแนะนำ
+                { icon: 'phone', title: 'สายจากลูกค้า', caption: 'ลูกค้าที่โทรสอบถามร้าน และสายที่ไม่ได้รับ', path: '/merchant/calls', tone: 'info' },
                 { icon: 'moped', title: 'ค่าตอบแทนไรเดอร์', caption: 'โบนัสไรเดอร์ ส่งฟรี และคำแนะนำจาก AI', path: '/merchant/rider-pay?kind=fresh', tone: 'gold' },
               ] as const).map((item, index) => (
                 <Pressable

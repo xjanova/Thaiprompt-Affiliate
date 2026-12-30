@@ -147,6 +147,8 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         // 📦 (2026-12-27) ยืนยันเรื่องของคืนหลังไรเดอร์ส่งไม่สำเร็จ
         Route::post('/seller/orders/{orderId}/rider-return', [\App\Http\Controllers\Seller\RiderReturnController::class, 'freshMarket'])
             ->whereNumber('orderId')->middleware('throttle:20,1')->name('seller.orders.rider-return');
+        // 📞 (2026-12-30) รายการสายที่ลูกค้าโทรสอบถามร้าน
+        Route::get('/seller/calls', [\App\Http\Controllers\OrderChat\ShopCallController::class, 'freshMarketPage'])->name('seller.calls');
         Route::get('/seller/riders', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketIndex'])->name('seller.riders');
         Route::post('/seller/riders/{riderId}/favorite', [\App\Http\Controllers\Seller\StoreRiderController::class, 'favorite'])
             ->whereNumber('riderId')->middleware('throttle:30,1')->name('seller.riders.favorite');

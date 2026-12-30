@@ -322,7 +322,7 @@ class StorefrontService
 
         $phone = preg_replace('/[^0-9+]/', '', (string) ($store->store_phone ?? ''));
         if ($phone !== '' && strlen($phone) >= 9) {
-            return ['href' => 'tel:'.$phone, 'label' => 'โทรหาร้าน', 'icon' => 'fas fa-phone'];
+            return ['href' => 'tel:'.$phone, 'label' => 'โทรเบอร์ร้าน', 'icon' => 'fas fa-phone'];
         }
 
         return null;

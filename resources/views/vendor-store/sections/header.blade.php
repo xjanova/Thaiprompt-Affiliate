@@ -112,6 +112,10 @@
                     <span x-text="following ? 'ติดตามแล้ว' : 'ติดตาม'">ติดตาม</span>
                 </button>
                 @endunless
+                {{-- 📞 โทรสอบถามผ่านระบบ (ไม่ใช้เบอร์โทร) — หน้าตัวอย่างของผู้ขายไม่ต้องมี --}}
+                @if(! $vhPreview && $store instanceof \App\Models\VendorStore)
+                    <x-shop.call-button :shop="$store" btn="sf5-btn sf5-btn-line" />
+                @endif
                 @if($contact ?? null)
                     <a class="sf5-btn sf5-btn-line" href="{{ $vhPreview ? '#' : $contact['href'] }}" @if(! $vhPreview && str_starts_with($contact['href'], 'http')) target="_blank" rel="noopener nofollow" @endif>
                         <i class="{{ $contact['icon'] }}"></i> {{ $contact['label'] }}

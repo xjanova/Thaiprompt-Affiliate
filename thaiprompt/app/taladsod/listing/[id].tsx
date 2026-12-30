@@ -48,6 +48,7 @@ import {
   resultHaptic,
   tapHaptic,
 } from '@/components/ui';
+import { ShopCallButton } from '@/components/order-chat/ShopCallButton';
 import { Field, QuantityStepper, stripHtml } from '@/components/shop';
 import {
   OptionPicker,
@@ -482,6 +483,9 @@ export default function TaladsodListingScreen() {
                   </View>
                 </Pressable>
               )}
+              {seller && !isOwner && (
+                <ShopCallButton type="fresh-market" shopId={seller.id} refreshKey={!shopClosed} style={styles.callBtn} />
+              )}
             </Card3D>
 
             {/* ---------- ตัวเลือก ---------- */}
@@ -710,6 +714,7 @@ const styles = StyleSheet.create({
   gapTopSm: {
     marginTop: spacing.sm,
   },
+  callBtn: { marginTop: spacing.md },
   shopRow: {
     flexDirection: 'row',
     alignItems: 'center',

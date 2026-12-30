@@ -54,6 +54,18 @@ describe('planForegroundNotification', () => {
     expect(plan.action === 'present' && plan.dialogToo).toBe(true);
   });
 
+  it('ลูกค้าโทรเข้าร้าน → เด้งพร้อมเสียงกริ่ง · รับที่เครื่องอื่นแล้ว → เอาออกจากถาดเงียบๆ', () => {
+    const data = { type: 'order_call', event: 'ringing', order_type: 'inquiry', call_id: 42 };
+    const ringing = planForegroundNotification(push(data, 'incoming_call', { sound: 'incoming_call.wav' }), 'android');
+    expect(ringing.action === 'present' && [ringing.alert.channelId, ringing.alert.sound, ringing.dialogToo]).toEqual([
+      'incoming_call', 'incoming_call.wav', false,
+    ]);
+
+    const settled = push({ ...data, event: 'settled' }, 'call_done');
+    (settled.request!.trigger as { remoteMessage: { data: Record<string, unknown> } }).remoteMessage.data.tag = 'shop-call-42';
+    expect(planForegroundNotification(settled, 'android')).toEqual({ action: 'clear', identifiers: ['shop-call-42', 'np-shop-call-42'] });
+  });
+
   it('แจ้งเตือนที่แอปแสดงเอง / เสียงทดสอบ → ไม่จัดการซ้ำ', () => {
     const local: IncomingNotification = {
       request: { identifier: 'x', content: { title: 'ก', data: { ...ORDER, [LOCAL_ALERT_MARK]: 1 } }, trigger: { channelId: 'al_seller_new_order' } },

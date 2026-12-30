@@ -36,6 +36,18 @@ class OrderChatException extends RuntimeException
     /** ออเดอร์จบแล้ว (ส่งถึง/ยกเลิก) — โทรได้เฉพาะตอนออเดอร์เปิดอยู่ */
     public const CALL_ORDER_CLOSED = 'CALL_ORDER_CLOSED';
 
+    /** รับสายจากอีกเครื่องไปแล้ว (เครื่องแรกที่กดรับได้สาย) */
+    public const CALL_TAKEN = 'CALL_TAKEN';
+
+    /** สายสอบถามร้าน: ร้านปิดอยู่ */
+    public const SHOP_CLOSED = 'SHOP_CLOSED';
+
+    /** สายสอบถามร้าน: ร้านไม่มีแอปหรือหน้าเว็บที่รับสายได้ตอนนี้ */
+    public const SHOP_UNREACHABLE = 'SHOP_UNREACHABLE';
+
+    /** สายสอบถามร้าน: ร้านนี้ไม่มีบริการโทรสอบถาม (ร้านของตัวเอง / ร้านลิงก์ / ไม่เปิดเผย) */
+    public const SHOP_CALL_NOT_AVAILABLE = 'SHOP_CALL_NOT_AVAILABLE';
+
     public const CALL_NOT_FOUND = 'CALL_NOT_FOUND';
 
     public const CALL_INVALID_STATE = 'CALL_INVALID_STATE';

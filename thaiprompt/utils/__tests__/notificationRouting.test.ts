@@ -493,3 +493,17 @@ describe('inboxNotificationData — กล่องแจ้งเตือน�
     expect(routeForNotification(inboxNotificationData({ type: 'general' }))).toBe('/notifications');
   });
 });
+
+describe('routeForNotification — ลูกค้าโทรสอบถามร้าน', () => {
+  it('สายกำลังเรียก → จอรับสาย', () => {
+    expect(routeForNotification({ type: 'order_call', event: 'ringing', order_type: 'inquiry', order_id: 3, call_id: 42 })).toBe(
+      '/shop-call/incoming?call=42'
+    );
+  });
+
+  it('ไม่ได้รับ / รับจากเครื่องอื่นแล้ว / ไม่มีเลขสาย → รายการสาย', () => {
+    expect(routeForNotification({ type: 'order_call_missed', order_type: 'inquiry', order_id: 3, call_id: 42 })).toBe('/merchant/calls');
+    expect(routeForNotification({ type: 'order_call', event: 'settled', order_type: 'inquiry', call_id: 42 })).toBe('/merchant/calls');
+    expect(routeForNotification({ type: 'order_call', event: 'ringing', order_type: 'inquiry' })).toBe('/merchant/calls');
+  });
+});

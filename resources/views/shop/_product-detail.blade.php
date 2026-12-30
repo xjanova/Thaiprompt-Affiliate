@@ -384,6 +384,7 @@
                         </span>
                         <span class="tp-btn tp-btn-sm">ดูร้าน</span>
                     </a>
+                    <x-shop.call-button :shop="$pdStore" style="display:flex; max-width:none; align-items:stretch;" />
                 @elseif($product->seller_id && $product->isOfficialShopProduct())
                     <a href="{{ route('official-shop.index') }}" style="display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:18px; text-decoration:none; background:var(--surf); box-shadow:var(--raise);" data-tour="order.product.shop">
                         <span class="tp-tile" style="width:48px; height:48px; border-radius:14px; font-size:20px;"><i class="fas fa-crown"></i></span>

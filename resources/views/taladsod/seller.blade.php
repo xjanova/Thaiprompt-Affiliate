@@ -101,6 +101,7 @@
                                 <span class="ts-num" style="font-size:12px; opacity:.85;" x-text="follow.count">{{ $followersCount }}</span>
                             </button>
                         @endunless
+                        <x-shop.call-button :shop="$seller" btn="ts-btn3d ts-tone-ok" />
                         <button type="button" class="ts-btn3d soft" x-on:click="share()" aria-label="แชร์ร้านนี้"><i class="fas fa-share-nodes" aria-hidden="true"></i></button>
                     </div>
                 </div>

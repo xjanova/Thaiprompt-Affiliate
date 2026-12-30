@@ -1,4 +1,29 @@
 {
+ "seller-calls": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-products-orders/seller-calls-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.calls#ready",
+      "x": 2.31,
+      "y": 21.45,
+      "w": 95.38,
+      "h": 29.38
+     },
+     {
+      "id": "shop.calls#list",
+      "x": 2.31,
+      "y": 52.01,
+      "w": 95.38,
+      "h": 38.74
+     }
+    ]
+   }
+  ]
+ },
  "seller-messages-index": {
   "panels": [
    {

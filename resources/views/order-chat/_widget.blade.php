@@ -54,37 +54,8 @@
 
     <template x-teleport="body">
         <div>
-            {{-- ===== สายเรียกเข้า (แม้ยังไม่เปิดแผงแชท) ===== --}}
-            <div x-show="call && callPhase === 'incoming'" x-cloak class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/60 p-4">
-                <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-gray-900 p-6 text-center shadow-2xl">
-                    <div class="text-5xl mb-2 animate-pulse">📞</div>
-                    <div class="text-sm text-gray-500 dark:text-gray-400">สายเรียกเข้าผ่านระบบ · {{ $chatNoun }} <span x-text="call && call.order ? call.order.number : ''"></span></div>
-                    <div class="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100" x-text="call ? call.peer.name : ''"></div>
-                    <div class="text-sm text-emerald-600 dark:text-emerald-400" x-text="call ? call.peer.role_label : ''"></div>
-                    <p x-show="!rtcOk" class="mt-3 text-sm text-amber-600 dark:text-amber-400">เบราว์เซอร์นี้รับสายไม่ได้ เปิดในแอปหรือ Chrome/Safari รุ่นใหม่</p>
-                    <div class="mt-6 grid grid-cols-2 gap-3">
-                        <button type="button" @click="declineCall()" class="px-4 py-3 rounded-2xl bg-red-500 hover:bg-red-600 text-white font-semibold">ปฏิเสธ</button>
-                        <button type="button" @click="acceptCall()" :disabled="!rtcOk || callBusy" class="px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold">รับสาย</button>
-                    </div>
-                </div>
-            </div>
-
-            {{-- ===== หน้าจอระหว่างโทร ===== --}}
-            <div x-show="call && ['outgoing','connecting','active','ended'].includes(callPhase)" x-cloak class="fixed inset-0 z-[120] flex items-center justify-center bg-gradient-to-b from-emerald-900 to-gray-950 p-6">
-                <div class="w-full max-w-sm text-center text-white">
-                    <div class="text-sm text-emerald-200">โทรผ่านระบบ · {{ $chatNoun }} <span x-text="call && call.order ? call.order.number : ''"></span></div>
-                    <div class="mt-6 mx-auto w-24 h-24 rounded-full bg-white/10 flex items-center justify-center text-5xl" :class="callPhase === 'outgoing' ? 'animate-pulse' : ''">📞</div>
-                    <div class="mt-4 text-2xl font-bold" x-text="call ? call.peer.name : ''"></div>
-                    <div class="text-emerald-200" x-text="call ? call.peer.role_label : ''"></div>
-                    <div class="mt-3 text-lg" x-text="callStatusText()"></div>
-                    <div class="mt-10 flex items-center justify-center gap-6" x-show="callPhase !== 'ended'">
-                        <button type="button" @click="toggleMute()" class="w-16 h-16 rounded-full flex items-center justify-center text-2xl transition" :class="muted ? 'bg-white text-gray-900' : 'bg-white/15 text-white'" :aria-label="muted ? 'เปิดไมค์' : 'ปิดไมค์'">
-                            <span x-text="muted ? '🔇' : '🎙️'"></span>
-                        </button>
-                        <button type="button" @click="hangup()" class="w-20 h-20 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center text-3xl shadow-lg" aria-label="วางสาย">✖</button>
-                    </div>
-                </div>
-            </div>
+            {{-- ===== จอสายเข้า + จอระหว่างโทร (แม้ยังไม่เปิดแผงแชท) ===== --}}
+            @include('order-chat._call-screens', ['callNoun' => $chatNoun])
 
             {{-- ===== แผงแชท ===== --}}
             <div x-show="open" x-cloak class="fixed inset-0 z-[110] flex justify-end">
@@ -254,41 +225,13 @@
 
 @once
 @include('order-chat._rtc-script')
+@include('order-chat._call-script')
 <script>
 /**
  * 💬📞 คอมโพเนนต์ Alpine ของแชท/โทรออเดอร์ (หน้าเว็บ) — ดูคำอธิบายบนหัวไฟล์ order-chat/_widget.blade.php
  */
 window.orderChatWidget = function (cfg) {
-    var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
-
-    /** เรียก API → { ok, status, data, code, message } (ไม่ throw) */
-    function api(method, url, body) {
-        var headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf };
-        var opts = { method: method, headers: headers, credentials: 'same-origin' };
-        if (body instanceof FormData) {
-            opts.body = body;
-        } else if (body !== undefined) {
-            headers['Content-Type'] = 'application/json';
-            opts.body = JSON.stringify(body);
-        }
-        return fetch(url, opts).then(function (res) {
-            if (res.status === 304) {
-                return { ok: true, status: 304, data: null, etag: res.headers.get('ETag') };
-            }
-            return res.json().catch(function () { return {}; }).then(function (json) {
-                return {
-                    ok: res.ok && json.success !== false,
-                    status: res.status,
-                    data: json.data,
-                    code: json.code || null,
-                    message: json.message || (res.status === 419 ? 'หน้าเว็บหมดอายุ รีเฟรชหน้าแล้วลองใหม่นะ' : 'เกิดข้อผิดพลาด ลองใหม่อีกครั้งนะ'),
-                    etag: res.headers.get('ETag'),
-                };
-            });
-        }).catch(function () {
-            return { ok: false, status: 0, data: null, code: 'NETWORK', message: 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่นะ' };
-        });
-    }
+    var api = window.orderCallApi;
 
     function uuid() {
         if (window.crypto && crypto.randomUUID) {
@@ -297,7 +240,12 @@ window.orderChatWidget = function (cfg) {
         return 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
     }
 
-    return {
+    // การโทรทั้งหมด (โทรออก รับสาย วางสาย) อยู่ใน order-chat/_call-script.blade.php ใช้ร่วมกับปุ่มโทรหาร้าน
+    return Object.assign(window.orderCallMixin({
+        callsBase: cfg.callsBase,
+        iceUrl: function () { return cfg.base + '/ice-servers'; },
+        onCallClosed: function () { if (this.open) { this.pollRoom(); } },
+    }), {
         unread: cfg.unread || 0,
         writable: cfg.writable,
         open: false,
@@ -319,19 +267,6 @@ window.orderChatWidget = function (cfg) {
         recording: false,
         recSeconds: 0,
         recorder: null,
-        // โทร
-        rtcOk: !!(window.OrderChatPeer && window.OrderChatPeer.supported()),
-        call: null,
-        callPhase: 'idle',
-        callBusy: false,
-        muted: false,
-        peer: null,
-        candidateAfter: 0,
-        outbox: [],
-        outboxTimer: null,
-        callTimer: null,
-        clock: 0,
-        tick: null,
         // รายงาน
         report: null,
         reportDetail: '',
@@ -351,11 +286,7 @@ window.orderChatWidget = function (cfg) {
                     self.open ? self.pollRoom() : self.pollBadge();
                 }
             });
-            window.addEventListener('pagehide', function () {
-                if (self.call && self.callPhase !== 'ended') {
-                    navigator.sendBeacon && navigator.sendBeacon(cfg.callsBase + '/' + self.call.id + '/hangup', new Blob([JSON.stringify({ _token: csrf })], { type: 'application/json' }));
-                }
-            });
+            this.watchPageLeave();
             if (cfg.autoOpen) {
                 this.openPanel();
             } else {
@@ -767,253 +698,11 @@ window.orderChatWidget = function (cfg) {
             return this.room.participants.map(function (p) { return p.role_label + (p.is_me ? ' (คุณ)' : ': ' + p.name); }).join(' · ');
         },
 
-        /** สายจากเซิร์ฟเวอร์ (poll/badge) — สายเรียกเข้าหาฉัน = เปิดจอรับสาย */
-        handleActiveCall: function (c) {
-            if (!c || this.call) {
-                return;
-            }
-            if (c.status === 'ringing' && !c.is_caller) {
-                this.call = c;
-                this.callPhase = 'incoming';
-                this.startCallPoll();
-            }
-        },
-
-        ice: function () {
-            return api('GET', cfg.base + '/ice-servers').then(function (r) {
-                return r.ok && r.data ? r.data.ice_servers : [];
-            });
-        },
-
-        makePeer: function (iceServers) {
-            var self = this;
-            this.peer = new window.OrderChatPeer(iceServers, {
-                onCandidate: function (c) { self.queueCandidate(c); },
-                onState: function (state) {
-                    if (state === 'connected' && self.call && self.callPhase !== 'ended') {
-                        self.callPhase = 'active';
-                        if (!self.clock) {
-                            self.clock = Date.now();
-                        }
-                    }
-                    if (state === 'failed' && self.call && self.callPhase !== 'ended') {
-                        self.endCall('failed');
-                    }
-                },
-            });
-        },
-
         startCall: function (p) {
-            var self = this;
-            if (!this.rtcOk || this.call || this.callBusy || !p.can_call) {
+            if (!p.can_call) {
                 return;
             }
-            this.callBusy = true;
-            this.error = '';
-            this.ice().then(function (servers) {
-                self.makePeer(servers);
-                return self.peer.openMic();
-            }).then(function () {
-                return self.peer.createOffer();
-            }).then(function (sdp) {
-                return api('POST', cfg.base + '/calls', { callee_user_id: p.user_id, offer_sdp: sdp });
-            }).then(function (r) {
-                self.callBusy = false;
-                if (!r.ok) {
-                    self.cleanupCall();
-                    self.error = r.message;
-                    return;
-                }
-                self.call = r.data;
-                self.callPhase = 'outgoing';
-                self.flushCandidates();
-                self.startCallPoll();
-            }).catch(function () {
-                self.callBusy = false;
-                self.cleanupCall();
-                self.error = 'เปิดไมโครโฟนไม่ได้ อนุญาตสิทธิ์ไมโครโฟนในเบราว์เซอร์แล้วลองใหม่นะ';
-            });
-        },
-
-        acceptCall: function () {
-            var self = this;
-            if (!this.call || this.callBusy || !this.call.offer_sdp) {
-                return;
-            }
-            this.callBusy = true;
-            var callId = this.call.id;
-            this.ice().then(function (servers) {
-                self.makePeer(servers);
-                return self.peer.openMic();
-            }).then(function () {
-                return self.peer.acceptOffer(self.call.offer_sdp);
-            }).then(function (answer) {
-                return api('POST', cfg.callsBase + '/' + callId + '/accept', { answer_sdp: answer });
-            }).then(function (r) {
-                self.callBusy = false;
-                if (!r.ok) {
-                    self.error = r.message;
-                    self.cleanupCall();
-                    return;
-                }
-                self.call = r.data;
-                self.callPhase = 'connecting';
-                self.flushCandidates();
-            }).catch(function () {
-                self.callBusy = false;
-                self.error = 'เปิดไมโครโฟนไม่ได้ อนุญาตสิทธิ์ไมโครโฟนในเบราว์เซอร์แล้วลองใหม่นะ';
-                api('POST', cfg.callsBase + '/' + callId + '/hangup', { reason: 'failed' });
-                self.cleanupCall();
-            });
-        },
-
-        declineCall: function () {
-            if (this.call) {
-                api('POST', cfg.callsBase + '/' + this.call.id + '/decline');
-            }
-            this.cleanupCall();
-        },
-
-        hangup: function () {
-            this.endCall('hangup');
-        },
-
-        endCall: function (reason) {
-            var self = this;
-            if (!this.call) {
-                return;
-            }
-            var id = this.call.id;
-            this.callPhase = 'ended';
-            api('POST', cfg.callsBase + '/' + id + '/hangup', { reason: reason === 'failed' ? 'failed' : 'hangup' });
-            if (this.peer) {
-                this.peer.close();
-                this.peer = null;
-            }
-            setTimeout(function () { self.cleanupCall(); if (self.open) { self.pollRoom(); } }, 1500);
-        },
-
-        toggleMute: function () {
-            this.muted = !this.muted;
-            if (this.peer) {
-                this.peer.setMuted(this.muted);
-            }
-        },
-
-        queueCandidate: function (c) {
-            var self = this;
-            this.outbox.push(c);
-            if (this.call && !this.outboxTimer) {
-                this.outboxTimer = setTimeout(function () { self.flushCandidates(); }, 250);
-            }
-        },
-
-        flushCandidates: function () {
-            var self = this;
-            clearTimeout(this.outboxTimer);
-            this.outboxTimer = null;
-            if (!this.call || !this.outbox.length) {
-                return;
-            }
-            var batch = this.outbox.splice(0, 20);
-            api('POST', cfg.callsBase + '/' + this.call.id + '/candidates', { candidates: batch }).then(function () {
-                if (self.outbox.length) {
-                    self.flushCandidates();
-                }
-            });
-        },
-
-        startCallPoll: function () {
-            var self = this;
-            clearInterval(this.callTimer);
-            var ms = (this.call && this.call.poll_ms) || 1500;
-            this.callTimer = setInterval(function () { self.pollCall(); }, ms);
-            clearInterval(this.tick);
-            this.tick = setInterval(function () { self.__t = Date.now(); }, 1000);
-        },
-
-        pollCall: function () {
-            var self = this;
-            if (!this.call || this.callPhase === 'ended') {
-                return;
-            }
-            var id = this.call.id;
-            api('GET', cfg.callsBase + '/' + id + '?candidate_after=' + this.candidateAfter).then(function (r) {
-                if (!self.call || self.call.id !== id) {
-                    return;
-                }
-                if (!r.ok) {
-                    if (r.status === 404 || r.status === 409) {
-                        self.cleanupCall();
-                    }
-                    return;
-                }
-                var c = r.data;
-                var offer = self.call.offer_sdp;
-                self.call = Object.assign({}, c, { offer_sdp: c.offer_sdp || offer });
-                if (['ended', 'declined', 'missed', 'cancelled', 'failed'].indexOf(c.status) !== -1) {
-                    self.callPhase = 'ended';
-                    if (self.peer) {
-                        self.peer.close();
-                        self.peer = null;
-                    }
-                    setTimeout(function () { self.cleanupCall(); if (self.open) { self.pollRoom(); } }, 2000);
-                    return;
-                }
-                if (self.peer && c.answer_sdp && self.call.is_caller) {
-                    self.peer.setAnswer(c.answer_sdp).then(function () {
-                        if (self.callPhase === 'outgoing') {
-                            self.callPhase = 'connecting';
-                        }
-                    }).catch(function () { self.endCall('failed'); });
-                }
-                if (c.candidates && c.candidates.length) {
-                    self.candidateAfter = c.candidates[c.candidates.length - 1].id;
-                    if (self.peer) {
-                        self.peer.addRemoteCandidates(c.candidates.map(function (x) { return x.candidate; }));
-                    }
-                }
-            });
-        },
-
-        cleanupCall: function () {
-            clearInterval(this.callTimer);
-            clearInterval(this.tick);
-            clearTimeout(this.outboxTimer);
-            this.callTimer = null;
-            this.tick = null;
-            this.outboxTimer = null;
-            this.outbox = [];
-            if (this.peer) {
-                this.peer.close();
-                this.peer = null;
-            }
-            this.call = null;
-            this.callPhase = 'idle';
-            this.candidateAfter = 0;
-            this.muted = false;
-            this.clock = 0;
-        },
-
-        callStatusText: function () {
-            void this.__t;
-            if (!this.call) {
-                return '';
-            }
-            if (this.callPhase === 'outgoing') {
-                return 'กำลังเรียกสาย…';
-            }
-            if (this.callPhase === 'connecting') {
-                return 'กำลังเชื่อมต่อ…';
-            }
-            if (this.callPhase === 'ended') {
-                return this.call.status_text || 'วางสายแล้ว';
-            }
-            if (this.callPhase === 'active' && this.clock) {
-                var s = Math.floor((Date.now() - this.clock) / 1000);
-                return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-            }
-            return '';
+            this.placeCall(cfg.base + '/calls', { callee_user_id: p.user_id });
         },
 
         // =====================================================
@@ -1040,8 +729,7 @@ window.orderChatWidget = function (cfg) {
             return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
         },
 
-        __t: 0,
-    };
+    });
 };
 </script>
 @endonce

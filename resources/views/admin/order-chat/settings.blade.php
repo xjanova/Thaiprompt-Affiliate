@@ -9,7 +9,7 @@
 @section('content')
 <x-royal.page-header title="แชท & โทรระหว่างออเดอร์" icon="fa-comments" sub="ผู้ซื้อ · ร้าน · ไรเดอร์ คุยกันในห้องของออเดอร์ ส่งรูป ข้อความเสียง ปักหมุด และโทรผ่านแอป/เว็บได้ฟรี (ไม่ใช้เบอร์โทร)" />
 
-<div class="space-y-4 md:space-y-5" x-data="{ enabled: @js((bool) old('enabled', $values['enabled'])), calls: @js((bool) old('calls_enabled', $values['calls_enabled'])) }">
+<div class="space-y-4 md:space-y-5" x-data="{ enabled: @js((bool) old('enabled', $values['enabled'])), calls: @js((bool) old('calls_enabled', $values['calls_enabled'])), shopCalls: @js((bool) old('shop_calls_enabled', $values['shop_calls_enabled'])) }">
     {{-- สถิติ 7 วัน --}}
     <x-royal.stats :items="[
         ['label' => 'ห้องแชททั้งหมด', 'value' => number_format((int) $stats['conversations']), 'icon' => 'fa-comments'],
@@ -35,6 +35,11 @@
                         <input type="hidden" name="calls_enabled" :value="calls ? 1 : 0">
                         <input type="checkbox" class="tr-switch" x-model="calls">
                         <span><b class="block">เปิดโทรผ่านระบบ</b><span class="tr-hint">โทรเสียงผ่านเน็ต (WebRTC) ไม่บันทึกเสียง · ต้องเปิดแชทด้วย</span></span>
+                    </label>
+                    <label class="tr-option" :class="(!enabled || !calls) && 'opacity-50'">
+                        <input type="hidden" name="shop_calls_enabled" :value="shopCalls ? 1 : 0">
+                        <input type="checkbox" class="tr-switch" x-model="shopCalls">
+                        <span><b class="block">ลูกค้าโทรสอบถามร้านได้</b><span class="tr-hint">ปุ่ม “โทรหาร้าน” ที่หน้าร้านและหน้าสินค้า ใช้ได้ตอนร้านเปิดและมีคนรับสายได้ · ต้องเปิดโทรผ่านระบบด้วย</span></span>
                     </label>
                 </div>
             </x-royal.section>

@@ -58,6 +58,8 @@ class OrderChatAdminController extends Controller
         $validated = $request->validate([
             'enabled' => 'required|boolean',
             'calls_enabled' => 'required|boolean',
+            // ฟอร์มที่เปิดค้างไว้ก่อนมีสวิตช์นี้ไม่ส่งค่ามา = คงค่าเดิม
+            'shop_calls_enabled' => 'sometimes|boolean',
             'media_retention_days' => 'required|integer|min:1|max:365',
             'max_call_minutes' => 'required|integer|min:1|max:120',
             'read_only_after_hours' => 'required|integer|min:1|max:168',

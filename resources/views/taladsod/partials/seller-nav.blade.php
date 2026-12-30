@@ -1,6 +1,6 @@
 {{--
  | แถบเมนูร้านตลาดไทยพร้อม (หน้าผู้ขาย — ธีมโนวา layouts.user-nova)
- | ใช้: @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'dashboard|orders|cases|listings|earnings|riders|profile'])
+ | ใช้: @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'dashboard|orders|cases|calls|listings|earnings|riders|profile'])
  | ป้ายออเดอร์รอรับอัปเดตสดเมื่อมีอีเวนต์ ts-pending-count {count} (หน้าแดชบอร์ด/ออเดอร์ poll แล้วส่งมา)
  --}}
 @php
@@ -20,6 +20,8 @@
         ['key' => 'dashboard', 'label' => 'หน้าร้านวันนี้', 'icon' => 'store', 'href' => route('taladsod.seller.dashboard')],
         ['key' => 'orders', 'label' => 'ออเดอร์', 'icon' => 'bag', 'href' => route('taladsod.seller.orders'), 'badge' => true],
         ['key' => 'cases', 'label' => 'ออเดอร์ที่ต้องชี้แจง', 'icon' => 'info', 'href' => route('taladsod.seller.order-cases'), 'count' => $snCases],
+        // 📞 (2026-12-30) ลูกค้าโทรสอบถามร้าน: สายที่ไม่ได้รับ + บล็อกคนโทรก่อกวน
+        ['key' => 'calls', 'label' => 'สายจากลูกค้า', 'icon' => 'bell', 'href' => route('taladsod.seller.calls')],
         ['key' => 'listings', 'label' => 'สินค้า/เมนู', 'icon' => 'basket', 'href' => route('taladsod.seller.listings')],
         ['key' => 'earnings', 'label' => 'รายได้', 'icon' => 'cash', 'href' => route('taladsod.seller.earnings')],
         // 🛵 (2026-12-20) ไรเดอร์คนโปรด/ที่แบนของร้าน (ใช้ตอนกดเรียกไรเดอร์)

@@ -330,6 +330,31 @@
    }
   ]
  },
+ "seller-calls": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/seller-calls-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.calls#ready",
+      "x": 2.31,
+      "y": 26.66,
+      "w": 95.38,
+      "h": 29.38
+     },
+     {
+      "id": "shop.calls#list",
+      "x": 2.31,
+      "y": 57.23,
+      "w": 95.38,
+      "h": 33.53
+     }
+    ]
+   }
+  ]
+ },
  "seller-dashboard": {
   "panels": [
    {

@@ -655,6 +655,20 @@ export default function MerchantScreen() {
                 </View>
                 <Icon name="caret-right" size={18} color={colors.textFaint} />
               </Pressable>
+              {/* 📞 ลูกค้าโทรสอบถามร้าน — รายการสายและสายที่ไม่ได้รับ */}
+              <Pressable
+                onPress={() => router.push('/merchant/calls' as never)}
+                accessibilityRole="button"
+                accessibilityLabel="สายจากลูกค้า ดูคนที่โทรสอบถามร้านและสายที่ไม่ได้รับ"
+                style={({ pressed }) => [styles.riderPayRow, { borderTopColor: colors.divider, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <IconTile icon="phone" tone="success" />
+                <View style={styles.flex}>
+                  <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>สายจากลูกค้า</Text>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>คนที่โทรสอบถามร้าน และสายที่ไม่ได้รับ</Text>
+                </View>
+                <Icon name="caret-right" size={18} color={colors.textFaint} />
+              </Pressable>
               {/* ไลฟ์สดขายของ — สร้างไลฟ์ ใส่สินค้าราคาไลฟ์ ปักหมุด และเริ่มออกอากาศจากแอปนี้ (หน้าเว็บ /seller/live ส่งผู้ขายมาที่นี่) */}
               <Pressable
                 onPress={() => router.push('/merchant/live' as never)}

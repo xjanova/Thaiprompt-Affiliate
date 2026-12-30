@@ -160,6 +160,8 @@
         };
     };
 </script>
+{{-- 📞 (2026-12-30) สายที่ลูกค้าโทรสอบถามร้าน — วางตรงนี้จึงรับสายได้จากทุกหน้าของร้าน --}}
+<x-seller.shop-call />
 {{-- ยกพ้นแถบล่างมือถือ (--nvm-tabbar-space) และแถบปุ่มบันทึกที่ตรึงชิดล่างของบางหน้า --}}
 <div x-data="tpSellerOrderAlert(@js($soaCfg))" x-cloak data-seller-order-alert style="bottom:calc(84px + var(--nvm-tabbar-space, 0px));"
      class="pointer-events-none fixed left-3 z-40 flex max-w-sm flex-col items-start gap-2 text-gray-900 dark:text-gray-100">
