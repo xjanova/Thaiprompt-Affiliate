@@ -2,7 +2,7 @@
  * ฟอร์มเรียกบริการตามอาชีพ — ใช้ร่วมกันระหว่างหน้าหมวด (/services/category/{id}) และหน้าบริการที่มีราคาอ้างอิง (/services/book/{id})
  *
  * - คำถาม คำเรียกผู้ให้บริการ และรูปแบบสถานที่มาจาก server ทั้งหมด (utils/serviceTrades.ts แปลง/ตรวจ)
- * - จ่ายผ่านแอปเฉพาะค่าธรรมเนียมต่อบิล ค่างานตกลงและจ่ายกันเองหลังมีคนรับงาน
+ * - จ่ายผ่านแอปเฉพาะค่าธรรมเนียมต่อบิล ค่างานตกลงกันหลังมีคนรับงาน จ่ายกันเองหรือผ่านแพลตฟอร์มก็ได้
  * - ปักหมุด: ตำแหน่งตอนนี้ · แตะ/ลากหมุดบนแผนที่ · เลือกจากสมุดที่อยู่
  * - กันกดซ้ำ: submittingRef + Idempotency-Key เดิมต่อข้อมูลชุดเดิม
  */
@@ -516,7 +516,7 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
           <Text style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>ค่าธรรมเนียมต่อบิล</Text>
           <Text style={[typography.h2, { color: colors.goldDeep }]}>{formatBaht(form.fee)}</Text>
         </View>
-        <Text style={[typography.bodySm, { color: colors.text }]}>ค่างานคุยและจ่ายกับ{who}โดยตรง หลังรับงานแล้วโทรและแชตกันในแอปได้ฟรี</Text>
+        <Text style={[typography.bodySm, { color: colors.text }]}>ค่างานตกลงกับ{who}หลังรับงาน โทรและแชตกันในแอปได้ฟรี แล้วเลือกจ่ายกันเอง หรือจ่ายผ่านแพลตฟอร์มที่พักเงินไว้จนงานเรียบร้อย</Text>
         <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>
           กดเรียกแล้วล็อก {formatBaht(form.fee)} ไว้ในกระเป๋าก่อน ตัดเมื่อมีคนรับงานเท่านั้น ไม่มีคนรับหรือ{who}ยกเลิก คืนให้เต็มจำนวน ถ้าคุณยกเลิกหลังมีคนรับงานแล้ว ไม่คืนค่าธรรมเนียม
         </Text>

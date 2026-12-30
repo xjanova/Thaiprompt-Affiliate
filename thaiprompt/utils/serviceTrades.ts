@@ -264,6 +264,62 @@ export interface JobAgreement {
   can_respond: boolean;
 }
 
+export type JobPaymentState = 'none' | 'held' | 'disputed' | 'released' | 'refunded';
+
+/** ค่างานที่จ่ายผ่านแพลตฟอร์ม — server คำนวณยอดและสิทธิ์ให้ครบ */
+export interface JobPayment {
+  state: JobPaymentState;
+  amount: number;
+  gp_percent: number;
+  gp_amount: number;
+  provider_amount: number;
+  refunded_amount: number;
+  release_hours: number;
+  release_due_at: string | null;
+  can_pay: boolean;
+  wallet_available: number | null;
+  can_confirm: boolean;
+  can_report: boolean;
+  can_return: boolean;
+}
+
+/** เรื่องที่ลูกค้าแจ้งได้ (คีย์ตรงกับ JobPayments::REPORT_TYPES ของ server) */
+export const JOB_REPORT_TYPES = [
+  { key: 'service_quality', label: 'งานไม่เรียบร้อย' },
+  { key: 'no_show', label: 'ไม่มาทำงาน' },
+  { key: 'overcharge', label: 'เรียกเงินเพิ่ม' },
+  { key: 'property_damage', label: 'ของเสียหาย' },
+  { key: 'other', label: 'เรื่องอื่น' },
+] as const;
+
+export const normalizeJobPayment = (raw: any): JobPayment | null => {
+  if (!raw || typeof raw !== 'object' || !['none', 'held', 'disputed', 'released', 'refunded'].includes(raw.state)) return null;
+  return {
+    state: raw.state,
+    amount: numOrNull(raw.amount) ?? 0,
+    gp_percent: numOrNull(raw.gp_percent) ?? 0,
+    gp_amount: numOrNull(raw.gp_amount) ?? 0,
+    provider_amount: numOrNull(raw.provider_amount) ?? 0,
+    refunded_amount: numOrNull(raw.refunded_amount) ?? 0,
+    release_hours: numOrNull(raw.release_hours) ?? 24,
+    release_due_at: str(raw.release_due_at),
+    can_pay: !!raw.can_pay,
+    wallet_available: numOrNull(raw.wallet_available),
+    can_confirm: !!raw.can_confirm,
+    can_report: !!raw.can_report,
+    can_return: !!raw.can_return,
+  };
+};
+
+export const jobPaymentTitle = (state: JobPaymentState, viewer: 'customer' | 'provider'): string =>
+  ({
+    none: '',
+    held: viewer === 'customer' ? 'ระบบพักเงินไว้' : 'ลูกค้าจ่ายแล้ว ระบบพักเงินไว้',
+    disputed: viewer === 'customer' ? 'ทีมงานกำลังตรวจ เงินยังพักอยู่' : 'ลูกค้าแจ้งปัญหา เงินพักไว้รอทีมงานตัดสิน',
+    released: viewer === 'customer' ? 'จ่ายค่างานแล้ว' : 'เข้ากระเป๋าคุณแล้ว',
+    refunded: viewer === 'customer' ? 'คืนค่างานให้คุณแล้ว' : 'คืนลูกค้าแล้ว',
+  })[state];
+
 export interface TradeJob {
   /** ชื่ออาชีพ/บริการ */
   name: string;
@@ -288,6 +344,8 @@ export interface TradeJob {
   cancel_keeps_fee: boolean;
   agreement: JobAgreement | null;
   agreed_price: number | null;
+  /** null = ยังไม่มีราคา หรือ server รุ่นเก่า */
+  payment: JobPayment | null;
   can_propose: boolean;
   can_chat: boolean;
   can_withdraw: boolean;
@@ -334,6 +392,7 @@ export const normalizeTradeJob = (raw: any): TradeJob | null => {
           }
         : null,
     agreed_price: numOrNull(raw.agreed_price),
+    payment: normalizeJobPayment(raw.payment),
     can_propose: !!raw.can_propose,
     can_chat: !!raw.can_chat,
     can_withdraw: !!raw.can_withdraw,

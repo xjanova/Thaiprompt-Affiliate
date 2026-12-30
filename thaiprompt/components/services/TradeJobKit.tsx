@@ -170,7 +170,7 @@ export const AgreementCard: React.FC<AgreementProps> = ({ job, other, propose, r
             )}
           </>
         ) : (
-          !open && <Text style={[typography.bodySm, { color: colors.text }]}>โทรหรือแชตกับ{other}ให้ลงตัวก่อน แล้วส่งสรุปให้กดยืนยัน จะได้เข้าใจตรงกัน ค่างานจ่ายกันเอง</Text>
+          !open && <Text style={[typography.bodySm, { color: colors.text }]}>โทรหรือแชตกับ{other}ให้ลงตัวก่อน แล้วส่งสรุปให้กดยืนยัน จะได้เข้าใจตรงกัน ตกลงแล้วค่อยเลือกวิธีจ่าย</Text>
         )}
 
         {job.can_propose && !open && (

@@ -9,6 +9,8 @@ import {
   agreementTitle,
   buildCallBody,
   groupCategories,
+  jobPaymentTitle,
+  normalizeJobPayment,
   normalizeTradeForm,
   normalizeTradeJob,
   parsePriceInput,
@@ -162,5 +164,23 @@ describe('สรุปงานและข้อตกลง', () => {
 
   it('จัดกลุ่มหมวดตามลำดับ', () => {
     expect(groupCategories([{ group: 'รถ', id: 1 }, { group: 'บ้าน', id: 2 }, { group: 'รถ', id: 3 }]).map((g) => [g.title, g.items.length])).toEqual([['รถ', 2], ['บ้าน', 1]]);
+  });
+});
+
+describe('ค่างานที่จ่ายผ่านแพลตฟอร์ม', () => {
+  it('server รุ่นเก่าหรือยังไม่มีราคา = ไม่มีเรื่องเงินให้แสดง', () => {
+    expect(normalizeJobPayment(undefined)).toBeNull();
+    expect(normalizeJobPayment({ state: 'อะไรไม่รู้' })).toBeNull();
+    expect(normalizeTradeJob({ headline: 'ยางแตก' })?.payment).toBeNull();
+  });
+
+  it('อ่านยอดและสิทธิ์ตามที่ server บอก ไม่เดาเอง', () => {
+    const p = normalizeJobPayment({ state: 'none', amount: 1000, gp_percent: 10, gp_amount: 100, provider_amount: 900, can_pay: true, wallet_available: 0 });
+    expect(p).toMatchObject({ amount: 1000, provider_amount: 900, can_pay: true, wallet_available: 0, can_confirm: false, release_hours: 24 });
+  });
+
+  it('สถานะเดียวกันพูดคนละมุม', () => {
+    expect(jobPaymentTitle('released', 'customer')).toBe('จ่ายค่างานแล้ว');
+    expect(jobPaymentTitle('released', 'provider')).toBe('เข้ากระเป๋าคุณแล้ว');
   });
 });

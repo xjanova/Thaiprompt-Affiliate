@@ -143,7 +143,7 @@ export default function ServicesHomeScreen() {
           <View style={styles.flex}>
             <Text style={[typography.serif, { color: colors.onHeader }]}>เรียกคนช่วยได้ทุกเรื่อง</Text>
             <Text style={[typography.bodySm, { color: colors.onHeaderMuted }]}>
-              รถเสีย ช่างซ่อม แม่บ้าน หมอนวด ครูสอนพิเศษ จ่ายแค่ค่าธรรมเนียมต่อบิล ค่างานโทรคุยกันเองในแอป
+              รถเสีย ช่างซ่อม แม่บ้าน หมอนวด ครูสอนพิเศษ จ่ายแค่ค่าธรรมเนียมต่อบิล ค่างานตกลงกันในแอป จ่ายกันเองหรือผ่านแพลตฟอร์มก็ได้
             </Text>
           </View>
           <View style={[styles.bannerIcon, { backgroundColor: colors.headerGlass, borderColor: colors.headerGlassBorder }]}>
