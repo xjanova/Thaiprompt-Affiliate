@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $allow_share สมาชิกแชร์หน้าจอได้
  * @property bool $allow_chat สมาชิกพิมพ์แชทได้
  * @property bool $locked ปิดรับคนใหม่
+ * @property bool $multi_device ไอดีเดียวเข้าห้องพร้อมกันได้หลายเครื่อง
  */
 class MeetingRoom extends Model
 {
@@ -41,13 +42,17 @@ class MeetingRoom extends Model
 
     /** สวิตช์ที่หัวห้องปรับได้ */
     public const SWITCHES = [
-        'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked',
+        'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked', 'multi_device',
     ];
 
     protected $fillable = [
         'code', 'host_id', 'title', 'starts_at', 'status', 'theme',
-        'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked',
+        'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked', 'multi_device',
         'slides_path', 'slides_name', 'slides_page', 'slides_showing', 'started_at', 'ended_at',
+    ];
+
+    protected $attributes = [
+        'multi_device' => true,
     ];
 
     protected $casts = [
@@ -61,6 +66,7 @@ class MeetingRoom extends Model
         'allow_share' => 'boolean',
         'allow_chat' => 'boolean',
         'locked' => 'boolean',
+        'multi_device' => 'boolean',
         'slides_showing' => 'boolean',
         'slides_page' => 'integer',
     ];

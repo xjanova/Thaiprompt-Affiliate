@@ -58,9 +58,15 @@ class MeetingParticipant extends Model
         return in_array($this->role, ['host', 'cohost'], true);
     }
 
-    /** ชื่อประจำตัวบนรีเลย์ (ไม่เปิดเผยไอดีสมาชิก) */
-    public function identity(): string
+    /** ชื่อประจำตัวบนรีเลย์ (ไม่เปิดเผยไอดีสมาชิก) — คนเดียวเข้าหลายเครื่อง = คนละชื่อ เช่น p12-a1b2c3d4 */
+    public function identity(?string $device = null): string
     {
-        return 'p'.$this->id;
+        return 'p'.$this->id.($device ? '-'.$device : '');
+    }
+
+    /** ชื่อบนรีเลย์นี้เป็นของผู้เข้าประชุมคนไหน (เครื่องใดก็ได้) */
+    public static function idFromIdentity(string $identity): int
+    {
+        return preg_match('/^p(\d+)(-|$)/', $identity, $found) ? (int) $found[1] : 0;
     }
 }

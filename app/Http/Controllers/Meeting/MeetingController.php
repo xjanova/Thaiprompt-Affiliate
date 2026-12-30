@@ -58,7 +58,7 @@ class MeetingController extends Controller
             'title.max' => 'ชื่อห้องยาวเกิน 120 ตัวอักษร',
             'starts_at.date' => 'วันเวลานัดไม่ถูกต้อง',
         ]);
-        foreach (['waiting_room', 'mute_on_join', 'allow_unmute', 'allow_share'] as $key) {
+        foreach (['waiting_room', 'mute_on_join', 'allow_unmute', 'allow_share', 'multi_device'] as $key) {
             $data[$key] = $request->boolean($key);
         }
 
@@ -104,6 +104,11 @@ class MeetingController extends Controller
             return response()->json(['state' => 'error', 'message' => 'ระบบประชุมยังไม่พร้อมใช้งาน'], 503);
         }
 
+        // ถามสถานะอย่างเดียว ไม่ออกบัตร (หลุดออกมาเพราะหัวห้องเชิญออก หรือเพราะเปิดจากเครื่องอื่น)
+        if ($request->boolean('check')) {
+            return response()->json(['state' => $this->meetings->participantFor($room, $request->user())?->state ?? 'denied']);
+        }
+
         $participant = $request->boolean('poll')
             ? $this->meetings->participantFor($room, $request->user())
             : $this->meetings->ask($room, $request->user());
@@ -114,8 +119,13 @@ class MeetingController extends Controller
             return response()->json(['state' => $participant->state]);
         }
 
+        $device = $this->device($request);
+        if (! $this->meetings->makeSeat($room, $participant, $device)) {
+            return response()->json(['state' => 'error', 'message' => 'ไอดีนี้เข้าห้องครบ '.MeetingService::MAX_DEVICES.' เครื่องแล้ว ออกจากเครื่องอื่นก่อน'], 409);
+        }
+
         try {
-            $pass = $this->meetings->pass($room, $participant, $request->user());
+            $pass = $this->meetings->pass($room, $participant, $request->user(), $device);
         } catch (Throwable $e) {
             report($e);
 
@@ -168,7 +178,7 @@ class MeetingController extends Controller
     /** ปรับธีม สวิตช์ หรือหน้าสไลด์ */
     public function update(Request $request, MeetingRoom $room): JsonResponse
     {
-        $this->moderatorOf($request, $room);
+        $me = $this->moderatorOf($request, $room);
         $rules = [
             'title' => ['sometimes', 'required', 'string', 'max:120'],
             'theme' => ['sometimes', Rule::in(array_keys(MeetingRoom::THEMES))],
@@ -180,7 +190,7 @@ class MeetingController extends Controller
         }
         $changes = $request->validate($rules);
         if ($changes !== []) {
-            $this->meetings->updateRoom($room, $changes);
+            $this->meetings->updateRoom($room, $changes, $me->identity($this->device($request)));
         }
 
         return response()->json(['room' => $room->sharedState()]);
@@ -259,6 +269,14 @@ class MeetingController extends Controller
         }
 
         return $request->expectsJson() ? response()->json(['ok' => true]) : redirect()->route('meeting.index');
+    }
+
+    /** รหัสของเครื่องที่เรียกมา (หน้าเว็บสุ่มเก็บไว้ในเครื่อง) — รูปแบบผิด = ถือว่าไม่ได้ส่ง */
+    private function device(Request $request): ?string
+    {
+        $device = $request->input('device');
+
+        return is_string($device) && preg_match('/^[a-z0-9]{6,16}$/D', $device) ? $device : null;
     }
 
     private function moderatorOf(Request $request, MeetingRoom $room, bool $evenEnded = false): MeetingParticipant

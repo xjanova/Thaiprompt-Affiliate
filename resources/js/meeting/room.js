@@ -37,6 +37,20 @@ const stopStream = (stream) => stream?.getTracks().forEach((t) => t.stop());
 let frame = null;
 const part = (name) => frame?.querySelector(`[data-part="${name}"]`);
 const isMod = (role) => role === 'host' || role === 'cohost';
+// ชื่อบนรีเลย์ = p<เลขผู้เข้าประชุม>-<รหัสเครื่อง> → คนเดียวเข้าหลายเครื่องได้ แต่นับเป็นคนเดียวกัน
+const personOf = (identity) => parseInt(String(identity).slice(1), 10) || 0;
+const tileOf = (identity) => 'p' + personOf(identity);
+/** รหัสของเครื่องนี้ (จำไว้ในเบราว์เซอร์ เข้าใหม่จึงแทนที่ตัวเองเดิม ไม่ค้างเป็นคนซ้ำ) */
+const deviceId = (() => {
+    const make = () => [...crypto.getRandomValues(new Uint8Array(6))].map((n) => n.toString(16).padStart(2, '0')).join('');
+    try {
+        const saved = localStorage.getItem('mt-device');
+        if (/^[a-z0-9]{6,16}$/.test(saved || '')) return saved;
+        const made = make();
+        localStorage.setItem('mt-device', made);
+        return made;
+    } catch { return make(); }
+})();
 
 const parse = (raw) => { try { return JSON.parse(raw || '{}'); } catch { return {}; } };
 const mobile = () => window.matchMedia('(max-width: 860px)').matches;
@@ -76,6 +90,8 @@ document.addEventListener('alpine:init', () => {
         boot,
         reactions: REACTIONS,
         phase: boot.ended ? 'gone' : 'lobby',
+        intro: false,
+        introMuted: false,
         gone: { title: 'การประชุมนี้จบแล้ว', text: 'ขอลิงก์ห้องใหม่จากหัวห้องได้เลย', retry: false },
         state: boot.state,
         moderator: boot.moderator,
@@ -88,6 +104,7 @@ document.addEventListener('alpine:init', () => {
         picked: { audioinput: '', videoinput: '', audiooutput: '' },
 
         people: [],
+        extras: [],
         total: 0,
         speakers: [],
         sharer: null,
@@ -117,6 +134,10 @@ document.addEventListener('alpine:init', () => {
         testing: false,
         clipVolume: 1,
         lead: null,
+        // ไอดีเดียวกันหลายเครื่อง: เครื่องที่ตามมาเข้าแบบเงียบ กันเสียงหอนใส่กัน
+        others: 0,
+        quiet: false,
+        hearOwn: false,
         clock: '',
         menuFor: null,
 
@@ -132,18 +153,55 @@ document.addEventListener('alpine:init', () => {
             navigator.mediaDevices?.addEventListener?.('devicechange', () => this.listDevices());
             // เบราว์เซอร์กันเสียงไว้จนกว่าจะแตะจอ → แตะตรงไหนก็เปิดเสียงให้
             document.addEventListener('pointerdown', () => { if (this.needTap) this.tapAudio(); });
+            this.startIntro();
+        },
+
+        // ── คลิปโลโก้หน้าห้อง: เล่นครั้งเดียวต่อหนึ่งแท็บ ข้ามได้ และไม่ถ่วงคนที่เน็ตช้า ──
+        startIntro() {
+            const clip = part('intro')?.querySelector('video');
+            if (!clip) return;
+            this.intro = true;
+            const end = () => this.endIntro();
+            clip.addEventListener('ended', end, { once: true });
+            clip.addEventListener('error', end, { once: true });
+            const start = () => {
+                // โหลดไม่ทันใน 4 วินาที = ไม่ให้รอ เข้าหน้าเตรียมตัวเลย
+                this._intro = setTimeout(() => { if (clip.currentTime < .1) end(); }, 4000);
+                clip.muted = false;
+                clip.play().catch(() => {
+                    if (!this.intro) return;
+                    // เบราว์เซอร์ยังไม่ให้ออกเสียงเอง → เล่นแบบเงียบ แล้วมีปุ่มเปิดเสียง
+                    clip.muted = this.introMuted = true;
+                    clip.play().catch(end);
+                });
+            };
+            if (document.hidden) document.addEventListener('visibilitychange', start, { once: true });
+            else start();
+        },
+        introSound() {
+            const clip = part('intro')?.querySelector('video');
+            if (clip) clip.muted = this.introMuted = false;
+        },
+        endIntro() {
+            if (!this.intro) return;
+            this.intro = false;
+            clearTimeout(this._intro);
+            try { sessionStorage.setItem('mt-intro' + boot.base, '1'); } catch { /* โหมดส่วนตัวเก็บไม่ได้ ไม่เป็นไร */ }
+            setTimeout(() => part('intro')?.remove(), 700);
         },
 
         get theme() { return this.state.theme || 'royal'; },
         get focus() {
             if (this.sharer) return 'share';
             if (this.state.slides?.showing) return 'slides';
-            return this.pinned && this.people.some((p) => p.id === this.pinned) ? 'pin' : '';
+            return this.pinnedCard ? 'pin' : '';
         },
+        get cards() { return [...this.people, ...this.extras]; },
+        get pinnedCard() { return this.pinned ? this.cards.find((p) => p.id === this.pinned) : null; },
         /** กำลังดูจอแชร์หรือสไลด์ = หยุดแสงและการเคลื่อนไหวทั้งหมด ไม่ให้รบกวนภาพ */
         get calm() { return this.focus === 'share' || this.focus === 'slides'; },
         get tiles() {
-            const byId = new Map(this.people.map((p) => [p.id, p]));
+            const byId = new Map(this.cards.map((p) => [p.id, p]));
             let list = slots.map((id) => byId.get(id)).filter(Boolean);
             if (this.focus === 'pin') list = list.filter((p) => p.id !== this.pinned);
             if (this.theme === 'market' && this.focus && !this.small) {
@@ -152,7 +210,7 @@ document.addEventListener('alpine:init', () => {
             }
             return list;
         },
-        get hidden() { return Math.max(0, this.people.length - this.tiles.length - (this.focus === 'pin' ? 1 : 0)); },
+        get hidden() { return Math.max(0, this.cards.length - this.tiles.length - (this.focus === 'pin' ? 1 : 0)); },
         get cols() {
             const n = this.tiles.length + (this.hidden ? 1 : 0);
             if (this.small) return this.focus ? 3 : (n <= 2 ? 1 : 2);
@@ -180,10 +238,10 @@ document.addEventListener('alpine:init', () => {
             return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#7a4fb5"/><text x="48" y="62" font-size="44" font-family="sans-serif" fill="#fff" text-anchor="middle">${first}</text></svg>`);
         },
 
-        toast(text) {
+        toast(text, ms = 4200) {
             this.toastText = text;
             clearTimeout(this._toast);
-            this._toast = setTimeout(() => { this.toastText = ''; }, 4200);
+            this._toast = setTimeout(() => { this.toastText = ''; }, ms);
         },
 
         // ── ก่อนเข้าห้อง ──────────────────────────────
@@ -223,7 +281,7 @@ document.addEventListener('alpine:init', () => {
             if (this.busy) return;
             this.busy = true;
             this.lobbyError = '';
-            try { await this.handleJoin(await api('/join', {})); } catch (e) { this.lobbyError = e.message; this.phase = 'lobby'; }
+            try { await this.handleJoin(await api('/join', { device: deviceId })); } catch (e) { this.lobbyError = e.message; this.phase = 'lobby'; }
             this.busy = false;
         },
         async handleJoin(res) {
@@ -233,7 +291,7 @@ document.addEventListener('alpine:init', () => {
                 clearTimeout(this._wait);
                 this._wait = setTimeout(async () => {
                     if (this.phase !== 'waiting') return;
-                    try { await this.handleJoin(await api('/join', { poll: true })); } catch { this.handleJoin({ state: 'waiting' }); }
+                    try { await this.handleJoin(await api('/join', { poll: true, device: deviceId })); } catch { this.handleJoin({ state: 'waiting' }); }
                 }, 3500);
                 return;
             }
@@ -272,6 +330,10 @@ document.addEventListener('alpine:init', () => {
                 this.lobbyError = 'ต่อเข้าห้องไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่';
                 return;
             }
+            // สายหลุดแล้วต่อกลับเอง = ใช้ค่าเดิม · เข้าใหม่ตอนไอดีนี้อยู่ในห้องแล้วจากอีกเครื่อง = เข้าแบบเงียบ
+            const mine = personOf(next.localParticipant.identity);
+            const second = !this._retries && [...next.remoteParticipants.values()].some((p) => personOf(p.identity) === mine);
+            if (!this._retries) this.quiet = second;
             this.phase = 'room';
             this._retries = 0;
             this.applyState(parse(next.metadata));
@@ -281,7 +343,8 @@ document.addEventListener('alpine:init', () => {
             this.keepAwake();
             this.listDevices();
             this.startMeter();
-            if (this.wantMic && this.can.mic) await this.setMic(true);
+            if (second) this.toast('ไอดีนี้อยู่ในห้องแล้วจากอีกเครื่อง เครื่องนี้จึงปิดไมค์และเสียงไว้ก่อน กันเสียงหอน', 9000);
+            else if (this.wantMic && this.can.mic) await this.setMic(true);
             if (this.wantCam && this.can.cam) await this.setCam(true);
             if (this.moderator) this.pollWaiting();
             this.tick();
@@ -296,12 +359,13 @@ document.addEventListener('alpine:init', () => {
             r.on(RoomEvent.TrackSubscribed, (track) => {
                 if (track.kind === Track.Kind.Audio) part('audio').appendChild(track.attach());
                 if (track.source === Track.Source.ScreenShareAudio) track.setVolume(Number(this.clipVolume));
+                this.applySound();
                 this.refresh();
             });
             r.on(RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach((el) => { if (el.tagName === 'AUDIO') el.remove(); }); this.refresh(); });
             r.on(RoomEvent.ActiveSpeakersChanged, (list) => {
                 const now = Date.now();
-                list.forEach((p) => lastSpoke.set(p.identity, now));
+                list.forEach((p) => lastSpoke.set(tileOf(p.identity), now));
                 this.speakers = list.map((p) => p.identity);
                 this.refresh();
             });
@@ -327,10 +391,15 @@ document.addEventListener('alpine:init', () => {
             const R = DisconnectReason;
             const ends = {
                 [R.CLIENT_INITIATED]: { title: 'คุณออกจากห้องแล้ว', text: 'กลับเข้าห้องได้ตลอดที่ยังประชุมอยู่', retry: true },
-                [R.DUPLICATE_IDENTITY]: { title: 'บัญชีนี้เปิดห้องจากอีกเครื่องแล้ว', text: 'หนึ่งบัญชีอยู่ในห้องได้ทีละเครื่อง', retry: true },
+                [R.DUPLICATE_IDENTITY]: { title: 'ห้องนี้เปิดอยู่ในอีกแท็บแล้ว', text: 'เครื่องเดียวกันเปิดห้องได้ทีละแท็บ', retry: true },
                 [R.PARTICIPANT_REMOVED]: { title: 'หัวห้องเชิญคุณออกจากห้อง', text: 'ขอเข้าใหม่ได้ แต่ต้องรอหัวห้องอนุมัติ', retry: true },
                 [R.ROOM_DELETED]: { title: 'การประชุมจบแล้ว', text: 'ขอบคุณที่เข้าร่วมประชุม', retry: false },
             };
+            if (reason === R.PARTICIPANT_REMOVED) {
+                // ถูกเอาออกได้สองเหตุ: หัวห้องเชิญออก หรือห้องนี้ให้เข้าทีละเครื่องแล้วไอดีนี้ไปเปิดอีกเครื่อง
+                const still = await api('/join', { check: true }).then((r) => r.state === 'admitted').catch(() => false);
+                if (still) return this.leaveTo({ title: 'ไอดีนี้ใช้ห้องอยู่ที่อีกเครื่องแล้ว', text: 'หัวห้องตั้งให้หนึ่งไอดีเข้าได้ทีละเครื่อง', retry: true });
+            }
             if (ends[reason]) return this.leaveTo(ends[reason]);
             // สายหลุดเอง → ต่อใหม่ให้อัตโนมัติ 3 ครั้ง
             this.link = 'wait';
@@ -340,7 +409,7 @@ document.addEventListener('alpine:init', () => {
             this.wantCam = this.cam;
             await new Promise((ok) => setTimeout(ok, 1500 * this._retries));
             try {
-                await this.handleJoin(await api('/join', {}));
+                await this.handleJoin(await api('/join', { device: deviceId }));
                 if (this.phase === 'room') this.link = 'ok';
                 if (this.phase === 'lobby') this.onDrop(-1);
             } catch { this.onDrop(-1); }
@@ -361,10 +430,14 @@ document.addEventListener('alpine:init', () => {
             this.modal = '';
             this.panel = '';
             this.people = [];
+            this.extras = [];
+            this.others = 0;
+            this.quiet = false;
+            this._told = false;
             this.sharer = null;
             slots = [];
         },
-        back() { this.wantMic = this.moderator || (!this.state.mute_on_join && this.state.allow_unmute); this.phase = 'lobby'; this.lobbyError = ''; },
+        back() { this.wantMic = this.moderator || (!this.state.mute_on_join && this.state.allow_unmute); this._retries = 0; this.phase = 'lobby'; this.lobbyError = ''; },
         async leave() { this.modal = ''; await room?.disconnect(); },
         async endForAll() {
             this.modal = '';
@@ -424,37 +497,59 @@ document.addEventListener('alpine:init', () => {
             const all = [room.localParticipant, ...room.remoteParticipants.values()];
             const speaking = new Set(this.speakers);
             let sharer = null;
-            this.people = all.map((p) => {
+            const devices = all.map((p) => {
                 const meta = parse(p.metadata);
                 const camPub = p.getTrackPublication(Track.Source.Camera);
                 const sharePub = p.getTrackPublication(Track.Source.ScreenShare);
                 const me = p === room.localParticipant;
                 if (sharePub && (me || sharePub.isSubscribed)) sharer = { id: p.identity, name: p.name, me, sound: !!p.getTrackPublication(Track.Source.ScreenShareAudio) };
                 return {
-                    id: p.identity, pid: Number(p.identity.slice(1)), name: p.name || 'สมาชิก', avatar: meta.avatar || '', role: meta.role || 'member', me,
+                    id: tileOf(p.identity), src: p.identity, pid: personOf(p.identity), name: p.name || 'สมาชิก', avatar: meta.avatar || '', role: meta.role || 'member', me,
                     mic: p.isMicrophoneEnabled, cam: !!camPub?.track && !camPub.isMuted, speaking: speaking.has(p.identity) && p.isMicrophoneEnabled,
-                    hand: Number(p.attributes?.hand || 0), share: !!sharePub, camSid: camPub?.trackSid || '',
+                    hand: Number(p.attributes?.hand || 0), share: !!sharePub, camSid: camPub?.trackSid || '', devices: 1,
                 };
             });
+            // รวมทุกเครื่องของไอดีเดียวกันเป็นคนเดียว · กล้องตัวที่สองเป็นต้นไปได้ช่องของตัวเอง (เช่น มือถือส่องของให้ดู)
+            const people = new Map();
+            const extras = [];
+            devices.forEach((d) => {
+                const p = people.get(d.pid);
+                if (!p) { people.set(d.pid, { ...d }); return; }
+                p.devices += 1;
+                if (d.cam && p.cam) extras.push({ ...d, id: d.src, name: d.name + ' (อีกกล้อง)', hand: 0, extra: true });
+                else if (d.cam) Object.assign(p, { cam: true, src: d.src, camSid: d.camSid });
+                for (const key of ['mic', 'speaking', 'share']) p[key] = p[key] || d[key];
+                p.hand = Math.max(p.hand, d.hand);
+            });
+            this.people = [...people.values()];
+            this.extras = extras;
             this.sharer = sharer;
             tileMotion.calm = this.calm;
-            if (this.speakers.length) this.lead = this.speakers[0];
-            const mine = this.people[0];
+            if (this.speakers.length) this.lead = tileOf(this.speakers[0]);
+            const mine = devices[0];
             this.mic = mine.mic;
             this.cam = mine.cam;
-            this.hand = mine.hand > 0;
+            this.hand = this.people[0].hand > 0;
             this.sharing = mine.share;
+            this.others = this.people[0].devices - 1;
+            if (this.quiet && !this.others) { this.quiet = false; this.toast('เหลือเครื่องนี้เครื่องเดียวแล้ว เปิดเสียงให้แล้ว'); }
+            if (!this._told && !this.quiet && !this.hearOwn && devices.some((d) => d.pid === mine.pid && !d.me && d.mic)) {
+                this._told = true;
+                this.toast('อีกเครื่องของคุณเปิดไมค์อยู่ ถ้าอยู่คนละที่ กดตั้งค่าเพื่อเปิดฟังเสียงเครื่องนั้น', 7000);
+            }
+            this.applySound();
 
             // เลือกคนที่ขึ้นจอ: คงที่เท่าที่ทำได้ คนกำลังพูดแทรกเข้ามาแทนคนที่เงียบนานสุด
             const max = this.small ? (this.focus ? 5 : 6) : (this.focus ? 8 : 12);
             const rank = (p) => (p.role === 'host' ? 8 : 0) + (p.me ? 4 : 0) + (p.cam ? 2 : 0) + (p.hand ? 1 : 0);
-            const ids = new Set(this.people.map((p) => p.id));
-            const cap = this.people.length > max ? max - 1 : max;
+            const cards = this.cards;
+            const ids = new Set(cards.map((p) => p.id));
+            const cap = cards.length > max ? max - 1 : max;
             slots = slots.filter((id) => ids.has(id)).slice(0, cap);
-            const rest = this.people.filter((p) => !slots.includes(p.id)).sort((a, b) => rank(b) - rank(a));
+            const rest = cards.filter((p) => !slots.includes(p.id)).sort((a, b) => rank(b) - rank(a));
             while (slots.length < cap && rest.length) slots.push(rest.shift().id);
             rest.filter((p) => p.speaking).forEach((p) => {
-                const out = this.people.filter((q) => slots.includes(q.id) && !q.me && q.role !== 'host' && !q.speaking)
+                const out = cards.filter((q) => slots.includes(q.id) && !q.me && q.role !== 'host' && !q.speaking)
                     .sort((a, b) => (lastSpoke.get(a.id) || 0) - (lastSpoke.get(b.id) || 0))[0];
                 if (out) slots[slots.indexOf(out.id)] = p.id;
             });
@@ -463,6 +558,20 @@ document.addEventListener('alpine:init', () => {
                 // ปล่อยวิดีโอของช่องที่หายไปแล้ว ไม่ให้รีเลย์ส่งภาพทิ้งเปล่า
                 all.forEach((p) => p.videoTrackPublications.forEach((pub) => pub.track?.attachedElements.slice().forEach((el) => { if (!el.isConnected) pub.track.detach(el); })));
             });
+        },
+        /** เสียงที่เครื่องนี้เล่น: เครื่องเงียบ = ไม่เล่นอะไรเลย · ไมค์จากเครื่องอื่นของตัวเองไม่เล่น (วนเข้าไมค์แล้วหอน) นอกจากสั่งเปิดฟัง */
+        applySound() {
+            if (!room) return;
+            const mine = personOf(room.localParticipant.identity);
+            room.remoteParticipants.forEach((p) => p.audioTrackPublications.forEach((pub) => {
+                const off = this.quiet || (!this.hearOwn && pub.source === Track.Source.Microphone && personOf(p.identity) === mine);
+                pub.track?.attachedElements.forEach((el) => { if (el.muted !== off) el.muted = off; });
+            }));
+        },
+        toggleQuiet() {
+            this.quiet = !this.quiet;
+            this.applySound();
+            this.toast(this.quiet ? 'ปิดเสียงเครื่องนี้แล้ว' : 'เปิดเสียงเครื่องนี้แล้ว ถ้าอยู่ใกล้อีกเครื่อง ใส่หูฟังจะไม่หอน');
         },
         /** ต่อภาพเข้าช่องวิดีโอ (เรียกซ้ำได้) */
         bind(el, id, source) {
@@ -478,6 +587,9 @@ document.addEventListener('alpine:init', () => {
         async setMic(on) {
             if (!room) return;
             if (on && !this.can.mic) { this.toast('ตอนนี้เปิดไมค์เองไม่ได้ กดยกมือเพื่อขอพูด'); return; }
+            if (on && [...room.remoteParticipants.values()].some((p) => tileOf(p.identity) === tileOf(room.localParticipant.identity) && p.isMicrophoneEnabled)) {
+                this.toast('อีกเครื่องของคุณเปิดไมค์อยู่ เปิดพร้อมกันอาจมีเสียงก้อง', 6000);
+            }
             this._mine = true;
             try { await room.localParticipant.setMicrophoneEnabled(on); } catch (e) { this.toast(mediaError(e, 'ไมค์')); }
             this._mine = false;
@@ -556,15 +668,20 @@ document.addEventListener('alpine:init', () => {
             const [video] = stream.getVideoTracks();
             const [audio] = stream.getAudioTracks();
             video.contentHint = clip ? 'motion' : 'detail';
+            // เปลี่ยนจอระหว่างแชร์: ส่งจอใหม่ให้ถึงก่อนแล้วค่อยถอนจอเก่า คนดูจึงไม่เห็นหน้าห้องเด้งกลับมาแวบหนึ่ง
+            const shared = () => [...me.trackPublications.values()].filter((p) => p.source === Track.Source.ScreenShare || p.source === Track.Source.ScreenShareAudio).map((p) => p.track);
+            const old = shared();
+            const drop = (tracks) => me.unpublishTracks(tracks.filter(Boolean));
             try {
-                await me.setScreenShareEnabled(false);
                 await Promise.all([
                     me.publishTrack(video, { source: Track.Source.ScreenShare, screenShareEncoding: (clip ? ScreenSharePresets.h720fps30 : ScreenSharePresets.h1080fps15).encoding }),
                     audio && me.publishTrack(audio, { source: Track.Source.ScreenShareAudio, audioPreset: AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true }),
                 ]);
+                await drop(old);
             } catch {
+                // จอเก่ายังแชร์ต่อได้ตามเดิม ถอนเฉพาะจอใหม่ที่ส่งไม่ครบ
+                await drop(shared().filter((t) => !old.includes(t))).catch(() => {});
                 stopStream(stream);
-                await me.setScreenShareEnabled(false).catch(() => {});
                 this.toast('แชร์หน้าจอไม่สำเร็จ ลองใหม่อีกครั้ง');
             }
             this.refresh();
@@ -617,7 +734,7 @@ document.addEventListener('alpine:init', () => {
         onData(bytes, from) {
             if (!from || bytes.length > 8000) return;
             const d = parse(new TextDecoder().decode(bytes));
-            if (d.t === 'chat' && typeof d.text === 'string') this.addMessage(from, d.text.slice(0, 1000));
+            if (d.t === 'chat' && typeof d.text === 'string') this.addMessage(from, d.text.slice(0, 1000), tileOf(from.identity) === tileOf(room.localParticipant.identity));
             else if (d.t === 'react' && REACTIONS.includes(d.e)) this.fly(d.e, from.name || '');
             else if (d.t === 'page' && Number.isInteger(d.n) && isMod(parse(from.metadata).role)) { this.page = d.n; this.drawSlide(); }
         },
@@ -674,7 +791,7 @@ document.addEventListener('alpine:init', () => {
         async save(changes) {
             const before = { ...this.state };
             this.state = { ...this.state, ...changes };
-            try { const r = await api('/update', changes); this.applyState(r.room); } catch (e) { this.state = before; this.toast(e.message); }
+            try { const r = await api('/update', { ...changes, device: deviceId }); this.applyState(r.room); } catch (e) { this.state = before; this.toast(e.message); }
         },
         async showSlides(on) { await this.save({ slides_showing: on }); this.modal = ''; },
         async muteAll() {

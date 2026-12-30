@@ -150,6 +150,83 @@ class MeetingRoomTest extends TestCase
         $this->actingAs($this->member)->postJson("/meeting/{$room->code}/update", ['allow_unmute' => true])->assertForbidden();
     }
 
+    /** @param array<int, array<string, mixed>> $people คนที่รีเลย์บอกว่าอยู่ในห้องตอนนี้ */
+    private function online(array $people): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['*ListParticipants' => Http::response(['participants' => $people]), '*' => Http::response([])]);
+    }
+
+    /** @return array<int, string> ชื่อบนรีเลย์ที่ถูกเชิญออก */
+    private function kicked(): array
+    {
+        return Http::recorded(fn ($r) => str_ends_with($r->url(), 'RemoveParticipant'))->map(fn ($pair) => $pair[0]['identity'])->values()->all();
+    }
+
+    public function test_one_account_joins_from_several_devices_until_the_host_turns_it_off(): void
+    {
+        $room = $this->room(['multi_device' => 1]);
+        $join = fn (string $device) => $this->actingAs($this->member)->postJson("/meeting/{$room->code}/join", ['device' => $device]);
+        $first = $join('aaaaaaaa')->assertOk()->json('identity');
+        $me = MeetingParticipant::where('user_id', $this->member->id)->firstOrFail();
+        $host = MeetingParticipant::where('user_id', $this->host->id)->firstOrFail();
+        $this->assertSame("p{$me->id}-aaaaaaaa", $first);
+
+        // เปิดให้เข้าหลายเครื่อง: เครื่องที่สองได้ชื่อของตัวเอง เครื่องแรกไม่หลุด
+        $this->online([['identity' => $first, 'tracks' => []]]);
+        $this->assertSame("p{$me->id}-bbbbbbbb", $join('bbbbbbbb')->assertOk()->json('identity'));
+        $this->assertSame([], $this->kicked());
+        // รหัสเครื่องผิดรูปแบบ = ไม่เอามาต่อชื่อ
+        $this->assertSame("p{$me->id}", $join('../p1')->json('identity'));
+
+        // ปิดสวิตช์: เหลือเครื่องที่กดสั่ง และเครื่องที่กำลังใช้ไมค์อยู่
+        $mic = [['sid' => 'TR_1', 'source' => 'MICROPHONE', 'muted' => false]];
+        $this->online([
+            ['identity' => "p{$host->id}-hhhhhhh1", 'joined_at' => '10', 'tracks' => $mic],
+            ['identity' => "p{$host->id}-hhhhhhh2", 'joined_at' => '20', 'tracks' => []],
+            ['identity' => "p{$me->id}-aaaaaaaa", 'joined_at' => '10', 'tracks' => []],
+            ['identity' => "p{$me->id}-bbbbbbbb", 'joined_at' => '20', 'tracks' => $mic],
+        ]);
+        $this->actingAs($this->host)->postJson("/meeting/{$room->code}/update", ['multi_device' => false, 'device' => 'hhhhhhh2'])
+            ->assertOk()->assertJsonPath('room.multi_device', false);
+        $this->assertEqualsCanonicalizing(["p{$host->id}-hhhhhhh1", "p{$me->id}-aaaaaaaa"], $this->kicked());
+
+        // ปิดอยู่: เข้าจากเครื่องใหม่ เครื่องเก่าออก และถามสถานะเฉย ๆ ต้องไม่เตะใคร
+        $this->online([['identity' => "p{$me->id}-bbbbbbbb", 'tracks' => []]]);
+        $this->actingAs($this->member)->postJson("/meeting/{$room->code}/join", ['check' => true])->assertExactJson(['state' => 'admitted']);
+        $this->assertSame([], $this->kicked());
+        $join('cccccccc')->assertOk();
+        $this->assertSame(["p{$me->id}-bbbbbbbb"], $this->kicked());
+    }
+
+    public function test_host_commands_reach_every_device_and_devices_are_limited(): void
+    {
+        $room = $this->room(['multi_device' => 1]);
+        $this->actingAs($this->member)->postJson("/meeting/{$room->code}/join", ['device' => 'aaaaaaaa']);
+        $me = MeetingParticipant::where('user_id', $this->member->id)->firstOrFail();
+        $mic = fn (string $sid) => [['sid' => $sid, 'source' => 'MICROPHONE', 'muted' => false]];
+        // p{id}9 = อีกคนที่เลขขึ้นต้นเหมือนกัน ต้องไม่โดนไปด้วย
+        $this->online([
+            ['identity' => "p{$me->id}-aaaaaaaa", 'tracks' => $mic('TR_1')],
+            ['identity' => "p{$me->id}-bbbbbbbb", 'tracks' => $mic('TR_2')],
+            ['identity' => "p{$me->id}-cccccccc", 'tracks' => []],
+            ['identity' => "p{$me->id}-dddddddd", 'tracks' => []],
+            ['identity' => "p{$me->id}9-aaaaaaaa", 'tracks' => $mic('TR_9')],
+        ]);
+
+        $this->postJson("/meeting/{$room->code}/join", ['device' => 'eeeeeeee'])->assertStatus(409)->assertJson(['state' => 'error']);
+        $this->postJson("/meeting/{$room->code}/join", ['device' => 'aaaaaaaa'])->assertOk();
+
+        $this->actingAs($this->host)->postJson("/meeting/{$room->code}/person/{$me->id}", ['action' => 'mute'])->assertOk();
+        $muted = Http::recorded(fn ($r) => str_ends_with($r->url(), 'MutePublishedTrack'))->map(fn ($pair) => $pair[0]['track_sid'])->values()->all();
+        $this->assertEqualsCanonicalizing(['TR_1', 'TR_2'], $muted);
+
+        $this->postJson("/meeting/{$room->code}/person/{$me->id}", ['action' => 'remove'])->assertOk();
+        $this->assertCount(4, $this->kicked());
+        $this->assertNotContains("p{$me->id}9-aaaaaaaa", $this->kicked());
+        $this->actingAs($this->member)->postJson("/meeting/{$room->code}/join", ['check' => true])->assertJson(['state' => 'removed']);
+    }
+
     public function test_slides_are_private_to_the_room_and_deleted_when_it_ends(): void
     {
         Storage::fake('local');
