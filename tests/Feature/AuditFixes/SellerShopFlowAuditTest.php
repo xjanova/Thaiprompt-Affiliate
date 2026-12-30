@@ -172,10 +172,10 @@ class SellerShopFlowAuditTest extends TestCase
         $paid = ['store_id' => $store->id, 'status' => 'paid', 'payment_status' => 'paid', 'payment_method' => 'wallet', 'paid_at' => now()];
 
         $february = $this->makeOrder($buyer, [['product' => $product, 'qty' => 2]], $paid);
-        Order::whereKey($february->id)->update(['created_at' => '2026-02-10 10:00:00']);
+        Order::whereKey($february->id)->update(['created_at' => '2026-02-10 10:00:00', 'paid_at' => '2026-02-10 10:00:00']);
 
         $march = $this->makeOrder($buyer, [['product' => $product, 'qty' => 3]], $paid);
-        Order::whereKey($march->id)->update(['created_at' => '2026-03-15 10:00:00']);
+        Order::whereKey($march->id)->update(['created_at' => '2026-03-15 10:00:00', 'paid_at' => '2026-03-15 10:00:00']);
 
         $response = $this->actingAs($seller->fresh())->get(route('seller.dashboard'))->assertOk();
 
@@ -206,9 +206,9 @@ class SellerShopFlowAuditTest extends TestCase
         // วันนี้ 2 ชิ้น = 200 (ยังไม่มีเลขพัสดุ → นับเป็น "รอจัดส่ง") · 3 วันก่อน 1 ชิ้น = 100 · 40 วันก่อน (นอกกรอบ 30 วัน)
         $this->makeOrder($buyer, [['product' => $product, 'qty' => 2]], $paid);
         $old = $this->makeOrder($buyer, [['product' => $product, 'qty' => 1]], $paid + ['tracking_number' => 'TH123']);
-        Order::whereKey($old->id)->update(['created_at' => '2026-12-17 09:00:00']);
+        Order::whereKey($old->id)->update(['created_at' => '2026-12-17 09:00:00', 'paid_at' => '2026-12-17 09:00:00']);
         $outside = $this->makeOrder($buyer, [['product' => $product, 'qty' => 5]], $paid + ['tracking_number' => 'TH456']);
-        Order::whereKey($outside->id)->update(['created_at' => '2026-11-10 09:00:00']);
+        Order::whereKey($outside->id)->update(['created_at' => '2026-11-10 09:00:00', 'paid_at' => '2026-11-10 09:00:00']);
         // ยังไม่จ่าย (ไม่ใช่ COD) → ไม่นับรายได้ ไม่นับรอจัดส่ง
         $this->makeOrder($buyer, [['product' => $product, 'qty' => 9]], ['store_id' => $store->id]);
 
