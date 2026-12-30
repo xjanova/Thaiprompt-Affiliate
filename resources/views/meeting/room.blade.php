@@ -27,6 +27,27 @@
     <div class="mt-wave" data-part="wave" aria-hidden="true"></div>
     <div data-part="audio" class="hidden"></div>
 
+    {{-- ── คลิปโลโก้หน้าห้อง (เล่นก่อนหน้าเตรียมตัว) ── --}}
+    @unless ($boot['ended'])
+        <div class="mt-intro" data-part="intro" x-show="intro" x-transition:leave.opacity.duration.600ms role="dialog" aria-label="คลิปต้อนรับห้องประชุมไทยพร้อม">
+            <video playsinline preload="auto" disablepictureinpicture></video>
+            <div class="mt-intro-btns">
+                <button type="button" class="mt-act" x-show="introMuted" x-cloak @click="introSound()"><span class="w-4 h-4 inline-block">@include('meeting._icon', ['name' => 'sound'])</span><span>เปิดเสียง</span></button>
+                <button type="button" class="mt-act" @click="endIntro()">ข้าม</button>
+            </div>
+        </div>
+        <script>
+            // ตัดสินก่อนวาดหน้า: เคยดูแล้วในแท็บนี้ หรือตั้งเครื่องให้ลดการเคลื่อนไหว = ไม่เล่น
+            (() => {
+                const box = document.querySelector('[data-part=intro]');
+                let seen = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                try { seen = seen || !!sessionStorage.getItem('mt-intro' + window.__meeting.base); } catch { /* อ่านไม่ได้ = เล่นตามปกติ */ }
+                if (seen) box.remove();
+                else box.querySelector('video').src = matchMedia('(max-aspect-ratio: 1/1)').matches ? '/images/meeting/intro-tall.mp4' : '/images/meeting/intro.mp4';
+            })();
+        </script>
+    @endunless
+
     {{-- ── แถบบน ── --}}
     <header class="mt-top">
         <div class="mt-brand">
@@ -140,7 +161,7 @@
                         </div>
                     </template>
                     <template x-if="focus === 'pin'">
-                        <video autoplay playsinline muted x-effect="bind($el, pinned, 'camera', people)"></video>
+                        <video autoplay playsinline muted x-effect="bind($el, pinnedCard?.src, 'camera', people)"></video>
                     </template>
                     <template x-if="focus === 'slides'"><canvas data-part="slide" x-init="$nextTick(() => drawSlide())"></canvas></template>
                     <p x-show="focus === 'slides' && deckState === 'loading'" class="absolute">กำลังเปิดสไลด์…</p>
@@ -164,7 +185,7 @@
                 <div class="mt-grid" :style="gridStyle" x-init="watchGrid($el)">
                     <template x-for="p in tiles" :key="p.id">
                         <div class="mt-tile" :class="{ 'is-speaking': p.speaking, 'is-me': p.me }" @dblclick="p.cam && pin(p.id)">
-                            <video autoplay playsinline muted x-show="p.cam" x-effect="bind($el, p.id, 'camera', p.cam, p.camSid)"></video>
+                            <video autoplay playsinline muted x-show="p.cam" x-effect="bind($el, p.src, 'camera', p.cam, p.camSid)"></video>
                             <div class="mt-face" x-show="!p.cam"><img :src="p.avatar" alt="" referrerpolicy="no-referrer" loading="lazy" x-on:error="$el.src = letter(p.name)"></div>
                             <span class="mt-hand" x-show="p.hand">✋</span>
                             <div class="mt-name">
@@ -220,7 +241,7 @@
                                 <img :src="p.avatar" alt="" referrerpolicy="no-referrer" loading="lazy" x-on:error="$el.src = letter(p.name)">
                                 <div class="who">
                                     <div x-text="p.name + (p.me ? ' (คุณ)' : '')"></div>
-                                    <div class="mt-sub" x-text="(p.hand ? '✋ ยกมือขอพูด · ' : '') + ({ host: 'หัวห้อง', cohost: 'ผู้ช่วยหัวห้อง' }[p.role] || 'สมาชิก') + (p.mic ? ' · เปิดไมค์' : '')"></div>
+                                    <div class="mt-sub" x-text="(p.hand ? '✋ ยกมือขอพูด · ' : '') + ({ host: 'หัวห้อง', cohost: 'ผู้ช่วยหัวห้อง' }[p.role] || 'สมาชิก') + (p.devices > 1 ? ' · ' + p.devices + ' เครื่อง' : '') + (p.mic ? ' · เปิดไมค์' : '')"></div>
                                 </div>
                                 <button type="button" class="mt-act small primary" x-show="moderator && p.hand && !p.me" @click="person(p, 'allow_mic')">ให้พูด</button>
                                 <button type="button" class="mt-act small" x-show="moderator && p.mic && !p.me && p.role === 'member' && !p.hand" @click="person(p, 'mute')">ปิดไมค์</button>
@@ -251,6 +272,9 @@
                 <button type="button" class="mt-btn" :class="mic ? 'on' : 'off'" @click="setMic(!mic)" :aria-pressed="mic">
                     <span x-show="mic">@include('meeting._icon', ['name' => 'mic'])</span><span x-show="!mic">@include('meeting._icon', ['name' => 'mic-off'])</span><span x-text="mic ? 'ไมค์เปิด' : 'ไมค์ปิด'"></span>
                     <span class="mt-level in-btn" x-show="mic"><i data-level="mic"></i></span>
+                </button>
+                <button type="button" class="mt-btn" :class="quiet && 'off'" x-show="others" @click="toggleQuiet()" :aria-pressed="!quiet">
+                    <span x-show="!quiet">@include('meeting._icon', ['name' => 'sound'])</span><span x-show="quiet">@include('meeting._icon', ['name' => 'sound-off'])</span><span x-text="quiet ? 'เสียงปิด' : 'เสียงเปิด'"></span>
                 </button>
                 <button type="button" class="mt-btn" :class="cam ? 'on' : 'off'" @click="setCam(!cam)" :aria-pressed="cam">
                     <span x-show="cam">@include('meeting._icon', ['name' => 'cam'])</span><span x-show="!cam">@include('meeting._icon', ['name' => 'cam-off'])</span><span>กล้อง</span>
@@ -331,12 +355,15 @@
                         'allow_share' => ['สมาชิกแชร์หน้าจอได้', null],
                         'allow_chat' => ['สมาชิกพิมพ์แชทได้', null],
                         'waiting_room' => ['ต้องรออนุมัติก่อนเข้าห้อง', null],
+                        'multi_device' => ['ไอดีเดียวเข้าได้หลายเครื่อง', 'ปิดสวิตช์นี้ = เหลือคนละเครื่อง เครื่องอื่นออกจากห้องทันที'],
                         'locked' => ['ล็อกห้อง', 'คนที่ยังไม่เคยเข้าต้องรออนุมัติ'],
                     ] as $key => [$label, $hint])
                         <label class="mt-switch"><span>{{ $label }}@if ($hint)<br><small class="mt-sub">{{ $hint }}</small>@endif</span>
                             <input type="checkbox" :checked="state.{{ $key }}" @change="save({ {{ $key }}: $event.target.checked })"></label>
                     @endforeach
                 </div>
+                <label class="mt-switch" x-show="others"><span>ฟังเสียงไมค์จากอีกเครื่องของฉัน<br><small class="mt-sub">เปิดเมื่ออยู่คนละที่กัน ถ้าอยู่ใกล้กันเสียงจะหอน</small></span>
+                    <input type="checkbox" x-model="hearOwn" @change="applySound()"></label>
                 <p class="font-semibold mt-4 mb-2">อุปกรณ์ของคุณ</p>
                 @foreach (['audioinput' => 'ไมค์', 'videoinput' => 'กล้อง', 'audiooutput' => 'ลำโพง'] as $kind => $label)
                     <label class="block mb-2" x-show="devices.{{ $kind }}.length"><span class="mt-sub">{{ $label }}</span>

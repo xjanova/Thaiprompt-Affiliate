@@ -17,6 +17,9 @@ use Throwable;
  */
 class MeetingService
 {
+    /** หนึ่งไอดีเปิดห้องพร้อมกันได้มากสุดกี่เครื่อง (กันคนเดียวกินที่ทั้งห้อง) */
+    public const MAX_DEVICES = 4;
+
     public function __construct(private readonly LiveKitClient $relay) {}
 
     /** @param array<string, mixed> $data */
@@ -56,11 +59,32 @@ class MeetingService
     }
 
     /**
+     * เตรียมที่ให้เครื่องนี้ก่อนออกบัตร: ห้องที่ให้เข้าทีละเครื่อง = เครื่องเก่าของไอดีนี้ออกไป
+     *
+     * @return bool false = ไอดีนี้เข้าครบจำนวนเครื่องแล้ว
+     */
+    public function makeSeat(MeetingRoom $room, MeetingParticipant $participant, ?string $device): bool
+    {
+        // เข้าครั้งแรกของห้องนี้ ยังไม่มีเครื่องอื่นแน่นอน
+        if (! $participant->joined_at) {
+            return true;
+        }
+        $others = array_values(array_diff($this->devicesOf($room, $participant), [$participant->identity($device)]));
+        if (! $room->multi_device) {
+            $this->kick($room, $others);
+
+            return true;
+        }
+
+        return count($others) < self::MAX_DEVICES;
+    }
+
+    /**
      * บัตรเข้าห้องของผู้ที่ได้รับอนุญาตแล้ว
      *
      * @return array{url: string, token: string, identity: string}
      */
-    public function pass(MeetingRoom $room, MeetingParticipant $participant, User $user): array
+    public function pass(MeetingRoom $room, MeetingParticipant $participant, User $user, ?string $device = null): array
     {
         $this->ensureRelayRoom($room);
 
@@ -73,8 +97,8 @@ class MeetingService
 
         return [
             'url' => $this->relay->url(),
-            'identity' => $participant->identity(),
-            'token' => $this->relay->token($participant->identity(), $grant, [
+            'identity' => $participant->identity($device),
+            'token' => $this->relay->token($participant->identity($device), $grant, [
                 'name' => $this->displayName($user),
                 'metadata' => (string) json_encode([
                     'role' => $participant->role,
@@ -116,11 +140,15 @@ class MeetingService
      * ปรับธีม/สวิตช์ของห้อง แล้วให้ทุกคนในห้องได้ค่าใหม่ทันที
      *
      * @param  array<string, mixed>  $changes
+     * @param  string|null  $caller  ชื่อบนรีเลย์ของเครื่องที่กดสั่ง (เครื่องนี้ต้องไม่หลุดเมื่อปิดการเข้าหลายเครื่อง)
      */
-    public function updateRoom(MeetingRoom $room, array $changes): void
+    public function updateRoom(MeetingRoom $room, array $changes, ?string $caller = null): void
     {
         $room->update($changes);
         $this->publishState($room);
+        if (($changes['multi_device'] ?? null) !== null && ! $room->multi_device) {
+            $this->keepOneDevice($room, $caller);
+        }
 
         if (array_intersect(array_keys($changes), ['allow_unmute', 'allow_camera', 'allow_share', 'allow_chat']) !== []) {
             // เปลี่ยนกติกาทั้งห้อง = ยกเลิกสิทธิ์รายคนของเรื่องนั้น ไม่ให้ค้างจากรอบก่อน
@@ -146,17 +174,20 @@ class MeetingService
     /** ตั้งสิทธิ์ใหม่ให้คนที่อยู่ในห้องตามกติกาล่าสุด (ทั้งห้อง หรือคนเดียว) */
     public function refreshPermissions(MeetingRoom $room, ?MeetingParticipant $only = null): void
     {
-        $online = $only ? [$only->identity()] : array_column($this->online($room), 'identity');
-        $bodies = $room->participants()
+        $people = $room->participants()
             ->when($only, fn ($q) => $q->whereKey($only->id))
             ->where('state', MeetingParticipant::ADMITTED)
-            ->get()
-            ->filter(fn (MeetingParticipant $p) => in_array($p->identity(), $online, true))
-            ->map(fn (MeetingParticipant $p) => [
-                'room' => $room->relayName(),
-                'identity' => $p->identity(),
-                'permission' => $this->relayPermission($this->permissions($room, $p)),
-            ])->values()->all();
+            ->get()->keyBy('id');
+        $bodies = [];
+        foreach (array_column($this->online($room), 'identity') as $identity) {
+            if ($person = $people->get(MeetingParticipant::idFromIdentity($identity))) {
+                $bodies[] = [
+                    'room' => $room->relayName(),
+                    'identity' => $identity,
+                    'permission' => $this->relayPermission($this->permissions($room, $person)),
+                ];
+            }
+        }
 
         $this->quietly(fn () => $this->relay->callMany('UpdateParticipant', $room->relayName(), $bodies));
     }
@@ -164,11 +195,10 @@ class MeetingService
     /** ปิดไมค์ทุกคนตอนนี้ ยกเว้นหัวห้องและผู้ช่วย — คืนจำนวนไมค์ที่ปิด */
     public function muteAll(MeetingRoom $room): int
     {
-        $moderators = $room->participants()->whereIn('role', ['host', 'cohost'])->get()
-            ->map(fn (MeetingParticipant $p) => $p->identity())->all();
+        $moderators = $room->participants()->whereIn('role', ['host', 'cohost'])->pluck('id')->all();
         $bodies = [];
         foreach ($this->online($room) as $person) {
-            if (! in_array($person['identity'] ?? '', $moderators, true)) {
+            if (! in_array(MeetingParticipant::idFromIdentity($person['identity'] ?? ''), $moderators, true)) {
                 array_push($bodies, ...$this->muteBodies($room, $person));
             }
         }
@@ -176,11 +206,11 @@ class MeetingService
         return $bodies === [] ? 0 : $this->relay->callMany('MutePublishedTrack', $room->relayName(), $bodies);
     }
 
-    /** ปิดไมค์คนเดียว */
+    /** ปิดไมค์คนเดียว (ทุกเครื่องของคนนั้น) */
     public function mute(MeetingRoom $room, MeetingParticipant $target): void
     {
         foreach ($this->online($room) as $person) {
-            if (($person['identity'] ?? '') === $target->identity()) {
+            if (MeetingParticipant::idFromIdentity($person['identity'] ?? '') === $target->id) {
                 $this->relay->callMany('MutePublishedTrack', $room->relayName(), $this->muteBodies($room, $person));
             }
         }
@@ -199,21 +229,14 @@ class MeetingService
     /** ยกมือ/เอามือลง — เก็บเป็น attribute ของคนนั้น คนเข้าทีหลังจึงเห็นด้วย */
     public function hand(MeetingRoom $room, MeetingParticipant $participant, bool $up): void
     {
-        $this->quietly(fn () => $this->relay->call('UpdateParticipant', $room->relayName(), [
-            'room' => $room->relayName(),
-            'identity' => $participant->identity(),
-            'attributes' => ['hand' => $up ? (string) time() : ''],
-        ]));
+        $this->updateDevices($room, $participant, ['attributes' => ['hand' => $up ? (string) time() : '']]);
     }
 
-    /** เชิญออกจากห้อง */
+    /** เชิญออกจากห้อง (ทุกเครื่องของคนนั้น) */
     public function remove(MeetingRoom $room, MeetingParticipant $target): void
     {
         $target->update(['state' => MeetingParticipant::REMOVED, 'mic_allowed' => null, 'share_allowed' => null]);
-        $this->quietly(fn () => $this->relay->call('RemoveParticipant', $room->relayName(), [
-            'room' => $room->relayName(),
-            'identity' => $target->identity(),
-        ]));
+        $this->kick($room, $this->devicesOf($room, $target));
     }
 
     /** ตั้ง/ปลดผู้ช่วยหัวห้อง */
@@ -221,15 +244,13 @@ class MeetingService
     {
         $target->update(['role' => $on ? 'cohost' : 'member', 'mic_allowed' => null, 'share_allowed' => null]);
         $target->loadMissing('user');
-        $this->quietly(fn () => $this->relay->call('UpdateParticipant', $room->relayName(), [
-            'room' => $room->relayName(),
-            'identity' => $target->identity(),
+        $this->updateDevices($room, $target, [
             'metadata' => (string) json_encode([
                 'role' => $target->role,
                 'avatar' => $target->user?->profile_picture_url,
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'permission' => $this->relayPermission($this->permissions($room, $target)),
-        ]));
+        ]);
     }
 
     /** เก็บสไลด์ PDF ไว้ในที่ส่วนตัว แล้วเปิดให้ทั้งห้องเห็นหน้าแรก */
@@ -281,6 +302,64 @@ class MeetingService
         $real = trim(($user->thai_first_name ?? '').' '.($user->thai_last_name ?? ''));
 
         return mb_substr($real !== '' ? $real : (string) $user->name, 0, 60) ?: 'สมาชิก';
+    }
+
+    /**
+     * ชื่อบนรีเลย์ของทุกเครื่องที่คนนี้เปิดห้องอยู่ตอนนี้
+     *
+     * @return array<int, string>
+     */
+    private function devicesOf(MeetingRoom $room, MeetingParticipant $participant): array
+    {
+        return array_values(array_filter(
+            array_column($this->online($room), 'identity'),
+            fn (string $identity) => MeetingParticipant::idFromIdentity($identity) === $participant->id
+        ));
+    }
+
+    /**
+     * ปิดการเข้าหลายเครื่อง: เหลือคนละเครื่อง — เครื่องที่กดสั่ง หรือเครื่องที่ใช้ไมค์ กล้อง แชร์จออยู่มากสุด
+     */
+    private function keepOneDevice(MeetingRoom $room, ?string $caller): void
+    {
+        $extra = collect($this->online($room))
+            ->groupBy(fn (array $person) => MeetingParticipant::idFromIdentity($person['identity'] ?? ''))
+            ->forget(0)
+            ->flatMap(fn ($devices) => $devices->sortBy([
+                fn (array $a, array $b) => (int) (($b['identity'] ?? '') === $caller) <=> (int) (($a['identity'] ?? '') === $caller),
+                fn (array $a, array $b) => $this->liveTracks($b) <=> $this->liveTracks($a),
+                fn (array $a, array $b) => (int) ($a['joined_at'] ?? 0) <=> (int) ($b['joined_at'] ?? 0),
+            ])->slice(1)->pluck('identity'));
+
+        $this->kick($room, $extra->values()->all());
+    }
+
+    /** @param array<string, mixed> $person */
+    private function liveTracks(array $person): int
+    {
+        return count(array_filter($person['tracks'] ?? [], fn (array $track) => empty($track['muted'])));
+    }
+
+    /** @param array<int, string> $identities */
+    private function kick(MeetingRoom $room, array $identities): void
+    {
+        $this->quietly(fn () => $this->relay->callMany('RemoveParticipant', $room->relayName(), array_map(
+            fn (string $identity) => ['room' => $room->relayName(), 'identity' => $identity],
+            $identities
+        )));
+    }
+
+    /**
+     * ปรับข้อมูลบนรีเลย์ให้ทุกเครื่องของคนนี้
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    private function updateDevices(MeetingRoom $room, MeetingParticipant $participant, array $changes): void
+    {
+        $this->quietly(fn () => $this->relay->callMany('UpdateParticipant', $room->relayName(), array_map(
+            fn (string $identity) => ['room' => $room->relayName(), 'identity' => $identity] + $changes,
+            $this->devicesOf($room, $participant)
+        )));
     }
 
     private function ensureRelayRoom(MeetingRoom $room): void

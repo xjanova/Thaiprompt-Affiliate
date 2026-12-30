@@ -81,7 +81,7 @@
         </fieldset>
 
         <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2" data-tour="network.meeting-rooms.rules">
-            @foreach (['mute_on_join' => ['ปิดไมค์ทุกคนตอนเข้าห้อง', true], 'allow_unmute' => ['สมาชิกเปิดไมค์เองได้', true], 'allow_share' => ['สมาชิกแชร์หน้าจอได้', false], 'waiting_room' => ['ต้องรออนุมัติก่อนเข้าห้อง', false]] as $key => [$label, $default])
+            @foreach (['mute_on_join' => ['ปิดไมค์ทุกคนตอนเข้าห้อง', true], 'allow_unmute' => ['สมาชิกเปิดไมค์เองได้', true], 'allow_share' => ['สมาชิกแชร์หน้าจอได้', false], 'waiting_room' => ['ต้องรออนุมัติก่อนเข้าห้อง', false], 'multi_device' => ['ไอดีเดียวเข้าได้หลายเครื่อง', true]] as $key => [$label, $default])
                 <label class="flex items-center gap-3 text-gray-800 dark:text-gray-100"><input type="checkbox" name="{{ $key }}" value="1" @checked(old('_token') ? old($key) : $default) class="w-5 h-5 rounded text-amber-500 focus:ring-amber-500">{{ $label }}</label>
             @endforeach
         </div>
