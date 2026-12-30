@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { rememberCallPress, takeCallPress } from '../shopCallIntent';
 
-afterEach(() => jest.useRealTimers());
+afterEach(() => { jest.useRealTimers(); });
 
 describe('กดปุ่มโทรหาร้าน', () => {
   it('โทรให้เลยได้ครั้งเดียว เฉพาะร้านที่กด', () => {

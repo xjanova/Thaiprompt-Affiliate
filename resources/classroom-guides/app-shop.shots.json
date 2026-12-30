@@ -119,6 +119,31 @@
    }
   ]
  },
+ "m-calls": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-shop/m-calls-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.calls-app#list",
+      "x": 2.82,
+      "y": 16.71,
+      "w": 94.36,
+      "h": 10.9
+     },
+     {
+      "id": "shop.calls-app#block",
+      "x": 75.42,
+      "y": 19.31,
+      "w": 18.68,
+      "h": 5.69
+     }
+    ]
+   }
+  ]
+ },
  "m-cases": {
   "panels": [
    {
