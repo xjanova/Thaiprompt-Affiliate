@@ -123,6 +123,261 @@
    }
   ]
  },
+ "seller-analytics-ai-insights": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-ai-insights-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-ai#insights",
+      "x": 7.18,
+      "y": 23.57,
+      "w": 85.64,
+      "h": 75.48
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-ai-insights-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-ai#forecast",
+      "x": 7.18,
+      "y": 1.83,
+      "w": 85.64,
+      "h": 32.08
+     },
+     {
+      "id": "shop.analytics-ai#funnel",
+      "x": 7.18,
+      "y": 35.8,
+      "w": 85.64,
+      "h": 41.97
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-ai-insights-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-ai#anomalies",
+      "x": 7.18,
+      "y": 51.78,
+      "w": 85.64,
+      "h": 45.38
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-cohort": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-cohort-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-cohort#table",
+      "x": 7.18,
+      "y": 21.2,
+      "w": 85.64,
+      "h": 43.66
+     },
+     {
+      "id": "shop.analytics-cohort#howto",
+      "x": 7.18,
+      "y": 66.76,
+      "w": 85.64,
+      "h": 25.66
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics#export",
+      "x": 7.18,
+      "y": 13.0,
+      "w": 36.78,
+      "h": 5.21
+     },
+     {
+      "id": "shop.analytics#nav",
+      "x": 7.18,
+      "y": 20.11,
+      "w": 85.64,
+      "h": 6.06
+     },
+     {
+      "id": "shop.analytics#filter",
+      "x": 7.18,
+      "y": 28.07,
+      "w": 85.64,
+      "h": 10.72
+     },
+     {
+      "id": "shop.analytics#realtime",
+      "x": 7.18,
+      "y": 40.69,
+      "w": 85.64,
+      "h": 5.51
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics#summary",
+      "x": 7.18,
+      "y": 1.65,
+      "w": 85.64,
+      "h": 68.02
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics#charts",
+      "x": 7.18,
+      "y": 2.7,
+      "w": 85.64,
+      "h": 61.35
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-index-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics#daily",
+      "x": 7.18,
+      "y": 48.11,
+      "w": 85.64,
+      "h": 49.05
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-products": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-products-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-products#top",
+      "x": 7.18,
+      "y": 36.19,
+      "w": 85.64,
+      "h": 38.8
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-products-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-products#table",
+      "x": 7.18,
+      "y": 1.05,
+      "w": 85.64,
+      "h": 98.0
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-segmentation": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-segmentation-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-segments#groups",
+      "x": 7.18,
+      "y": 30.44,
+      "w": 85.64,
+      "h": 52.38
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-segmentation-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-segments#table",
+      "x": 7.18,
+      "y": 1.77,
+      "w": 85.64,
+      "h": 71.95
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-settings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-settings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-settings#tracking",
+      "x": 12.05,
+      "y": 22.35,
+      "w": 75.9,
+      "h": 31.46
+     },
+     {
+      "id": "shop.analytics-settings#save",
+      "x": 53.27,
+      "y": 55.94,
+      "w": 34.68,
+      "h": 4.98
+     },
+     {
+      "id": "shop.analytics-settings#cleanup",
+      "x": 7.18,
+      "y": 65.3,
+      "w": 85.64,
+      "h": 33.75
+     }
+    ]
+   }
+  ]
+ },
  "seller-coupons-create": {
   "panels": [
    {
