@@ -7,6 +7,7 @@ use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -17,8 +18,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 /**
  * UnifiedReportExport - ส่งออกรายงานรวมเป็น Excel
  *
- * รองรับการส่งออกรายงานหลายประเภท:
- * - Executive Summary
+ * รายงานผู้บริหารอยู่ที่ PlatformOverviewExport · ที่นี่คือรายงานรายระบบ:
  * - MLM Report
  * - E-commerce Report
  * - Finance Report
@@ -40,18 +40,12 @@ class UnifiedReportExport implements WithMultipleSheets
     protected array $data;
 
     /**
-     * @var string ช่วงเวลา
-     */
-    protected string $period;
-
-    /**
      * สร้าง Export instance
      *
      * @param  string  $type  ประเภทรายงาน
      * @param  array  $data  ข้อมูลรายงาน
-     * @param  string  $period  ช่วงเวลา
      */
-    public function __construct(string $type, array $data, string $period = 'month')
+    public function __construct(string $type, array $data)
     {
         $this->type = $type;
         // รายงานมีทั้ง Eloquent และ stdClass (จาก DB::table) ปนกัน — แปลงเป็น array ล้วนก่อน
@@ -61,7 +55,6 @@ class UnifiedReportExport implements WithMultipleSheets
             $value = self::safeCell($value);
         });
         $this->data = $data;
-        $this->period = $period;
     }
 
     /**
@@ -82,7 +75,6 @@ class UnifiedReportExport implements WithMultipleSheets
     public function sheets(): array
     {
         return match ($this->type) {
-            'executive' => $this->getExecutiveSheets(),
             'mlm' => $this->getMlmSheets(),
             'ecommerce' => $this->getEcommerceSheets(),
             'finance' => $this->getFinanceSheets(),
@@ -90,22 +82,8 @@ class UnifiedReportExport implements WithMultipleSheets
             'hotel' => $this->getHotelSheets(),
             'pos' => $this->getPosSheets(),
             'crypto' => $this->getCryptoSheets(),
-            default => $this->getExecutiveSheets(),
+            default => [new SummarySheet($this->data['summary'] ?? [])],
         };
-    }
-
-    /**
-     * Sheets สำหรับ Executive Summary
-     */
-    protected function getExecutiveSheets(): array
-    {
-        return [
-            new ExecutiveSummarySheet($this->data, $this->period),
-            new UsersSheet($this->data['users'] ?? []),
-            new RevenueSheet($this->data['revenue'] ?? []),
-            new MlmSummarySheet($this->data['mlm'] ?? []),
-            new EcommerceSummarySheet($this->data['ecommerce'] ?? []),
-        ];
     }
 
     /**
@@ -198,7 +176,7 @@ class UnifiedReportExport implements WithMultipleSheets
 /**
  * Base Sheet Class - คลาสพื้นฐานสำหรับทุก Sheet
  */
-abstract class BaseReportSheet implements FromCollection, ShouldAutoSize, WithHeadings, WithStyles, WithTitle
+abstract class BaseReportSheet implements FromCollection, ShouldAutoSize, WithHeadings, WithStrictNullComparison, WithStyles, WithTitle
 {
     protected array $data;
 
@@ -246,118 +224,23 @@ abstract class BaseReportSheet implements FromCollection, ShouldAutoSize, WithHe
 }
 
 /**
- * Executive Summary Sheet
+ * สรุปแบบรายการกับค่า (ระบบที่ยังไม่มีแผ่นงานเฉพาะของตัวเอง)
  */
-class ExecutiveSummarySheet extends BaseReportSheet
-{
-    protected string $period;
-
-    public function __construct(array $data, string $period)
-    {
-        parent::__construct($data, 'สรุปภาพรวม');
-        $this->period = $period;
-    }
-
-    public function headings(): array
-    {
-        return ['หมวดหมู่', 'รายการ', 'ค่า', 'หน่วย'];
-    }
-
-    public function collection(): Collection
-    {
-        $rows = collect();
-
-        // ข้อมูลช่วงเวลา
-        $rows->push(['ช่วงเวลา', 'เริ่มต้น', $this->data['period']['start'] ?? '-', '']);
-        $rows->push(['ช่วงเวลา', 'สิ้นสุด', $this->data['period']['end'] ?? '-', '']);
-        $rows->push(['', '', '', '']);
-
-        // ผู้ใช้
-        if (isset($this->data['users'])) {
-            $rows->push(['ผู้ใช้', 'จำนวนทั้งหมด', $this->data['users']['total'] ?? 0, 'คน']);
-            $rows->push(['ผู้ใช้', 'ผู้ใช้ใหม่', $this->data['users']['new'] ?? 0, 'คน']);
-            $rows->push(['ผู้ใช้', 'ผู้ใช้ Active', $this->data['users']['active'] ?? 0, 'คน']);
-            $rows->push(['ผู้ใช้', 'ยืนยันอีเมลแล้ว', $this->data['users']['verified'] ?? 0, 'คน']);
-        }
-
-        $rows->push(['', '', '', '']);
-
-        // รายได้
-        if (isset($this->data['revenue'])) {
-            $rows->push(['รายได้', 'รายได้รวม', number_format($this->data['revenue']['total'] ?? 0, 2), 'บาท']);
-            $rows->push(['รายได้', 'E-commerce', number_format($this->data['revenue']['ecommerce'] ?? 0, 2), 'บาท']);
-            $rows->push(['รายได้', 'โรงแรม', number_format($this->data['revenue']['hotel'] ?? 0, 2), 'บาท']);
-            $rows->push(['รายได้', 'POS', number_format($this->data['revenue']['pos'] ?? 0, 2), 'บาท']);
-            $rows->push(['รายได้', 'บริการ', number_format($this->data['revenue']['service'] ?? 0, 2), 'บาท']);
-        }
-
-        $rows->push(['', '', '', '']);
-
-        // MLM
-        if (isset($this->data['mlm'])) {
-            $rows->push(['สายงาน', 'สมาชิกทั้งหมด', $this->data['mlm']['total_affiliates'] ?? 0, 'คน']);
-            $rows->push(['สายงาน', 'สมาชิกใหม่', $this->data['mlm']['new_affiliates'] ?? 0, 'คน']);
-            $rows->push(['สายงาน', 'สมาชิก Active', $this->data['mlm']['active_affiliates'] ?? 0, 'คน']);
-            $rows->push(['สายงาน', 'คอมมิชชั่นรวม', number_format($this->data['mlm']['total_commissions'] ?? 0, 2), 'บาท']);
-            $rows->push(['สายงาน', 'คอมมิชชั่นจ่ายแล้ว', number_format($this->data['mlm']['paid_commissions'] ?? 0, 2), 'บาท']);
-            $rows->push(['สายงาน', 'คอมมิชชั่นรอจ่าย', number_format($this->data['mlm']['pending_commissions'] ?? 0, 2), 'บาท']);
-        }
-
-        return $rows;
-    }
-}
-
-/**
- * Users Sheet
- */
-class UsersSheet extends BaseReportSheet
+class SummarySheet extends BaseReportSheet
 {
     public function __construct(array $data)
     {
-        parent::__construct($data, 'ผู้ใช้');
+        parent::__construct($data, 'สรุป');
     }
 
     public function headings(): array
     {
-        return ['รายการ', 'จำนวน'];
+        return ['รายการ', 'ค่า'];
     }
 
     public function collection(): Collection
     {
-        return collect([
-            ['จำนวนผู้ใช้ทั้งหมด', $this->data['total'] ?? 0],
-            ['ผู้ใช้ใหม่ในช่วงนี้', $this->data['new'] ?? 0],
-            ['ผู้ใช้ที่ Active', $this->data['active'] ?? 0],
-            ['ยืนยันอีเมลแล้ว', $this->data['verified'] ?? 0],
-        ]);
-    }
-}
-
-/**
- * Revenue Sheet
- */
-class RevenueSheet extends BaseReportSheet
-{
-    public function __construct(array $data)
-    {
-        parent::__construct($data, 'รายได้');
-    }
-
-    public function headings(): array
-    {
-        return ['แหล่งรายได้', 'มูลค่า (บาท)'];
-    }
-
-    public function collection(): Collection
-    {
-        return collect([
-            ['E-commerce', number_format($this->data['ecommerce'] ?? 0, 2)],
-            ['โรงแรม', number_format($this->data['hotel'] ?? 0, 2)],
-            ['POS', number_format($this->data['pos'] ?? 0, 2)],
-            ['บริการ', number_format($this->data['service'] ?? 0, 2)],
-            ['', ''],
-            ['รวมทั้งหมด', number_format($this->data['total'] ?? 0, 2)],
-        ]);
+        return collect($this->data)->filter(fn ($value) => is_scalar($value))->map(fn ($value, $key) => [$key, $value])->values();
     }
 }
 
@@ -383,9 +266,9 @@ class MlmSummarySheet extends BaseReportSheet
             ['สมาชิกใหม่', $this->data['new_affiliates'] ?? 0],
             ['สมาชิก Active', $this->data['active_affiliates'] ?? 0],
             ['', ''],
-            ['คอมมิชชั่นรวม', number_format($this->data['total_commissions'] ?? 0, 2).' บาท'],
-            ['จ่ายแล้ว', number_format($this->data['paid_commissions'] ?? 0, 2).' บาท'],
-            ['รอจ่าย', number_format($this->data['pending_commissions'] ?? 0, 2).' บาท'],
+            ['คอมมิชชั่นรวม (บาท)', round((float) ($this->data['total_commissions'] ?? 0), 2)],
+            ['จ่ายแล้ว (บาท)', round((float) ($this->data['paid_commissions'] ?? 0), 2)],
+            ['รอจ่าย (บาท)', round((float) ($this->data['pending_commissions'] ?? 0), 2)],
         ]);
     }
 }
@@ -411,8 +294,9 @@ class EcommerceSummarySheet extends BaseReportSheet
             ['คำสั่งซื้อทั้งหมด', $this->data['total_orders'] ?? 0],
             ['คำสั่งซื้อสำเร็จ', $this->data['completed_orders'] ?? 0],
             ['', ''],
-            ['รายได้รวม', number_format($this->data['total_revenue'] ?? 0, 2).' บาท'],
-            ['มูลค่าเฉลี่ยต่อคำสั่งซื้อ', number_format($this->data['average_order_value'] ?? 0, 2).' บาท'],
+            ['ยอดขายหักเงินคืน (บาท)', round((float) ($this->data['total_revenue'] ?? 0), 2)],
+            ['คืนเงินลูกค้า (บาท)', round((float) ($this->data['refunded'] ?? 0), 2)],
+            ['มูลค่าเฉลี่ยต่อคำสั่งซื้อที่จ่ายแล้ว (บาท)', round((float) ($this->data['average_order_value'] ?? 0), 2)],
             ['', ''],
             ['สินค้าทั้งหมด', $this->data['total_products'] ?? 0],
         ]);
@@ -467,7 +351,7 @@ class TopEarnersSheet extends BaseReportSheet
                 $index + 1,
                 $item['user']['name'] ?? '-',
                 $item['user']['email'] ?? '-',
-                number_format($item['total_earned'] ?? 0, 2),
+                round((float) ($item['total_earned'] ?? 0), 2),
             ];
         });
     }
@@ -522,7 +406,7 @@ class CommissionByTypeSheet extends BaseReportSheet
             return [
                 $item['type'] ?? '-',
                 $item['count'] ?? 0,
-                number_format($item['total'] ?? 0, 2),
+                round((float) ($item['total'] ?? 0), 2),
             ];
         });
     }
@@ -550,7 +434,7 @@ class TopProductsSheet extends BaseReportSheet
                 $index + 1,
                 $item['name'] ?? '-',
                 $item['total_sold'] ?? 0,
-                number_format($item['total_revenue'] ?? 0, 2),
+                round((float) ($item['total_revenue'] ?? 0), 2),
             ];
         });
     }
@@ -576,7 +460,7 @@ class SalesByCategorySheet extends BaseReportSheet
         return collect($this->data)->map(function ($item) {
             return [
                 $item['name'] ?? '-',
-                number_format($item['total_revenue'] ?? 0, 2),
+                round((float) ($item['total_revenue'] ?? 0), 2),
             ];
         });
     }
@@ -626,12 +510,12 @@ class FinanceSummarySheet extends BaseReportSheet
     public function collection(): Collection
     {
         return collect([
-            ['ยอดคงเหลือรวม', number_format($this->data['total_balance'] ?? 0, 2).' บาท'],
-            ['ฝากรวม', number_format($this->data['total_deposits'] ?? 0, 2).' บาท'],
-            ['ถอนรวม', number_format($this->data['total_withdrawals'] ?? 0, 2).' บาท'],
+            ['ยอดคงเหลือรวม (บาท)', round((float) ($this->data['total_balance'] ?? 0), 2)],
+            ['ฝากรวม (บาท)', round((float) ($this->data['total_deposits'] ?? 0), 2)],
+            ['ถอนรวม (บาท)', round((float) ($this->data['total_withdrawals'] ?? 0), 2)],
             ['จำนวน Transaction', $this->data['total_transactions'] ?? 0],
             ['', ''],
-            ['Net Flow', number_format($this->data['net_flow'] ?? 0, 2).' บาท'],
+            ['Net Flow (บาท)', round((float) ($this->data['net_flow'] ?? 0), 2)],
         ]);
     }
 }
@@ -657,7 +541,7 @@ class TransactionTypesSheet extends BaseReportSheet
             return [
                 $item['type'] ?? '-',
                 $item['count'] ?? 0,
-                number_format($item['total'] ?? 0, 2),
+                round((float) ($item['total'] ?? 0), 2),
             ];
         });
     }
@@ -685,7 +569,7 @@ class TopWalletsSheet extends BaseReportSheet
                 $index + 1,
                 $item['user']['name'] ?? '-',
                 $item['user']['email'] ?? '-',
-                number_format($item['balance'] ?? 0, 2),
+                round((float) ($item['balance'] ?? 0), 2),
             ];
         });
     }
@@ -714,9 +598,9 @@ class DailyFlowSheet extends BaseReportSheet
 
             return [
                 $item['date'] ?? '-',
-                number_format($deposits, 2),
-                number_format($withdrawals, 2),
-                number_format($deposits - $withdrawals, 2),
+                round($deposits, 2),
+                round($withdrawals, 2),
+                round($deposits - $withdrawals, 2),
             ];
         });
     }
@@ -794,7 +678,7 @@ class HotelSummarySheet extends BaseReportSheet
         return collect([
             ['การจองทั้งหมด', $this->data['total_bookings'] ?? 0],
             ['การจองสำเร็จ', $this->data['completed_bookings'] ?? 0],
-            ['รายได้รวม', number_format($this->data['total_revenue'] ?? 0, 2).' บาท'],
+            ['รายได้รวม (บาท)', round((float) ($this->data['total_revenue'] ?? 0), 2)],
         ]);
     }
 }
@@ -820,7 +704,7 @@ class RevenueByHotelSheet extends BaseReportSheet
             return [
                 $index + 1,
                 $item['hotel']['name'] ?? '-',
-                number_format($item['total_revenue'] ?? 0, 2),
+                round((float) ($item['total_revenue'] ?? 0), 2),
             ];
         });
     }
@@ -871,8 +755,8 @@ class PosSummarySheet extends BaseReportSheet
     {
         return collect([
             ['Transaction ทั้งหมด', $this->data['total_transactions'] ?? 0],
-            ['รายได้รวม', number_format($this->data['total_revenue'] ?? 0, 2).' บาท'],
-            ['เฉลี่ยต่อ Transaction', number_format($this->data['average_transaction'] ?? 0, 2).' บาท'],
+            ['รายได้รวม (บาท)', round((float) ($this->data['total_revenue'] ?? 0), 2)],
+            ['เฉลี่ยต่อ Transaction (บาท)', round((float) ($this->data['average_transaction'] ?? 0), 2)],
         ]);
     }
 }
@@ -898,7 +782,7 @@ class PeakHoursSheet extends BaseReportSheet
             return [
                 sprintf('%02d:00', $item['hour'] ?? 0),
                 $item['transactions'] ?? 0,
-                number_format($item['revenue'] ?? 0, 2),
+                round((float) ($item['revenue'] ?? 0), 2),
             ];
         });
     }
@@ -925,7 +809,7 @@ class PaymentMethodsSheet extends BaseReportSheet
             return [
                 $item['payment_method'] ?? '-',
                 $item['count'] ?? 0,
-                number_format($item['total'] ?? 0, 2),
+                round((float) ($item['total'] ?? 0), 2),
             ];
         });
     }
@@ -950,7 +834,7 @@ class CryptoSummarySheet extends BaseReportSheet
     {
         return collect([
             ['Transaction ทั้งหมด', $this->data['total_transactions'] ?? 0],
-            ['Volume รวม', number_format($this->data['total_volume'] ?? 0, 8)],
+            ['Volume รวม', round((float) ($this->data['total_volume'] ?? 0), 8)],
         ]);
     }
 }
@@ -976,7 +860,7 @@ class CryptoTransactionTypesSheet extends BaseReportSheet
             return [
                 $item['type'] ?? '-',
                 $item['count'] ?? 0,
-                number_format($item['total'] ?? 0, 8),
+                round((float) ($item['total'] ?? 0), 8),
             ];
         });
     }

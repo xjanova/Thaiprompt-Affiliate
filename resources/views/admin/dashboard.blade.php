@@ -8,10 +8,10 @@
     $thMonth = now()->locale('th')->translatedFormat('F');
     $thYear  = now()->year + 543;
 
-    // ส่วนต่างเทียบเดือนก่อน เช่น "เพิ่มขึ้น 12.5% จากเดือนก่อน"
-    $deltaNote = fn ($pct) => (float) $pct === 0.0
+    // ส่วนต่างของเดือนนี้เทียบเดือนก่อนถึงวันเดียวกัน (null = เดือนก่อนไม่มียอดให้เทียบ)
+    $deltaNote = fn ($what, $pct) => $pct === null || (float) $pct === 0.0
         ? null
-        : ($pct > 0 ? 'เพิ่มขึ้น ' : 'ลดลง ').number_format(abs($pct), 1).'% จากเดือนก่อน';
+        : 'เดือนนี้'.$what.($pct > 0 ? 'มากขึ้น ' : 'น้อยลง ').number_format(abs($pct), 1).'% เทียบเดือนก่อนถึงวันเดียวกัน';
 
     // คิวงานที่รอแอดมิน (ลำดับ = ลำดับแท็บ)
     $queues = [
@@ -91,10 +91,24 @@
 
 <div class="space-y-4 md:space-y-5">
 
+    @if($todayMetrics)
+        <section aria-labelledby="today-title">
+            <div class="flex items-center justify-between gap-3 mb-2">
+                <h2 id="today-title" class="font-semibold text-tr-ink">วันนี้ของไทยพร้อม <span class="tr-hint" style="font-weight:400;">เทียบเมื่อวานเวลาเดียวกัน</span></h2>
+                <a href="{{ route('admin.unified-reports.executive') }}" class="tr-link inline-flex items-center gap-2 min-h-[44px] whitespace-nowrap">ดูภาพรวม <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+            </div>
+            <div class="an-kpis is-four">
+                @foreach(['sales', 'income', 'orders', 'members'] as $key)
+                    <x-analytics.kpi :metric="$todayMetrics[$key]" />
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     <x-royal.stats :items="[
-        ['label' => 'ผู้ใช้', 'value' => number_format($stats['total_users']), 'icon' => 'fa-users', 'note' => $deltaNote($userGrowth), 'href' => route('admin.users.index')],
+        ['label' => 'ผู้ใช้', 'value' => number_format($stats['total_users']), 'icon' => 'fa-users', 'note' => $deltaNote('สมัคร', $userGrowth), 'href' => route('admin.users.index')],
         ['label' => 'สมาชิกสายงาน', 'value' => number_format($stats['total_affiliates']), 'icon' => 'fa-sitemap', 'note' => 'ผ่านคุณสมบัติ '.number_format($stats['active_affiliates']).' คน', 'href' => route('admin.mlm.members.index')],
-        ['label' => 'จ่ายคอมมิชชันแล้ว', 'value' => '฿'.number_format($stats['paid_commissions'], 2), 'icon' => 'fa-coins', 'note' => $deltaNote($revenueGrowth), 'href' => route('admin.mlm.commissions.index', ['status' => 'paid'])],
+        ['label' => 'จ่ายคอมมิชชันแล้ว', 'value' => '฿'.number_format($stats['paid_commissions'], 2), 'icon' => 'fa-coins', 'note' => $deltaNote('จ่าย', $revenueGrowth), 'href' => route('admin.mlm.commissions.index', ['status' => 'paid'])],
         ['label' => 'คอมมิชชันรอจ่าย', 'value' => number_format($stats['pending_commissions']), 'unit' => 'รายการ', 'icon' => 'fa-clock', 'note' => 'อนุมัติแล้ว '.number_format($stats['approved_commissions']).' รายการ', 'href' => route('admin.mlm.commissions.index', ['status' => 'pending'])],
     ]" />
 

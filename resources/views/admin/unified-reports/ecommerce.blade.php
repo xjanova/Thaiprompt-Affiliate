@@ -17,9 +17,9 @@
 <div class="space-y-4 md:space-y-5">
     <x-royal.stats :items="[
         ['label' => 'คำสั่งซื้อทั้งหมด', 'value' => number_format($s['total_orders'] ?? 0), 'icon' => 'fa-bag-shopping'],
-        ['label' => 'คำสั่งซื้อสำเร็จ', 'value' => number_format($s['completed_orders'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success'],
-        ['label' => 'รายได้รวม', 'value' => '฿'.number_format($s['total_revenue'] ?? 0, 2), 'icon' => 'fa-baht-sign'],
-        ['label' => 'มูลค่าเฉลี่ย/คำสั่งซื้อ', 'value' => '฿'.number_format($s['average_order_value'] ?? 0, 2), 'icon' => 'fa-calculator', 'tone' => 'info'],
+        ['label' => 'จ่ายเงินแล้ว', 'value' => number_format($s['paid_orders'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success', 'note' => 'นับตามวันที่จ่าย'],
+        ['label' => 'ยอดขาย', 'value' => '฿'.number_format($s['total_revenue'] ?? 0, 2), 'icon' => 'fa-baht-sign', 'note' => ($s['refunded'] ?? 0) > 0 ? 'หักเงินคืน ฿'.number_format($s['refunded'], 2).' แล้ว' : 'เฉพาะที่จ่ายแล้ว'],
+        ['label' => 'เฉลี่ยต่อออเดอร์ที่จ่าย', 'value' => '฿'.number_format($s['average_order_value'] ?? 0, 2), 'icon' => 'fa-calculator', 'tone' => 'info'],
     ]" />
 
     <div class="tr-report">
@@ -52,14 +52,14 @@
         <x-royal.card title="สินค้าขายดี" icon="fa-ranking-star" flush>
             <div class="tr-table-wrap">
                 <table class="tr-table">
-                    <thead><tr><th>#</th><th>สินค้า</th><th class="num">ขายได้</th><th class="num">รายได้</th></tr></thead>
+                    <thead><tr><th>#</th><th>สินค้า</th><th class="num">ขายได้</th><th class="num">ยอดขาย</th></tr></thead>
                     <tbody>
                         @forelse($products as $i => $product)
                             <tr>
                                 <td data-label="#">{{ $i + 1 }}</td>
                                 <td data-label="สินค้า">{{ data_get($product, 'name') ?? '—' }}</td>
                                 <td data-label="ขายได้" class="num">{{ number_format(data_get($product, 'total_sold', 0)) }}</td>
-                                <td data-label="รายได้" class="num">฿{{ number_format(data_get($product, 'total_revenue', 0), 2) }}</td>
+                                <td data-label="ยอดขาย" class="num">฿{{ number_format(data_get($product, 'total_revenue', 0), 2) }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="4" class="full"><x-royal.empty /></td></tr>

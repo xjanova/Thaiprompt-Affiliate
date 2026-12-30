@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\PlatformOverviewExport;
 use App\Exports\UnifiedReportExport;
 use App\Http\Controllers\Controller;
+use App\Services\Analytics\PlatformOverview;
 use App\Services\UnifiedReportService;
+use App\Support\Analytics\Period;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -52,35 +55,20 @@ class UnifiedReportController extends Controller
     }
 
     /**
-     * รายงานภาพรวมผู้บริหาร (Executive Summary)
+     * ภาพรวมแพลตฟอร์ม (Executive Summary)
      *
      * @return \Illuminate\View\View|\Illuminate\Http\JsonResponse
      */
-    public function executive(Request $request)
+    public function executive(Request $request, PlatformOverview $overview)
     {
-        $period = $request->input('period', 'month');
-        $startDate = $request->input('start_date');
-        $endDate = $request->input('end_date');
-
-        $summary = $this->reportService->getExecutiveSummary($period, $startDate, $endDate);
-        $trends = $this->reportService->getTrends($period);
+        $period = Period::fromRequest($request);
+        $data = $overview->get($period);
 
         if ($request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'summary' => $summary,
-                    'trends' => $trends,
-                ],
-            ]);
+            return response()->json(['success' => true, 'data' => $data]);
         }
 
-        return view('admin.unified-reports.executive', [
-            'summary' => $summary,
-            'trends' => $trends,
-            'period' => $period,
-            'pageTitle' => 'รายงานภาพรวมผู้บริหาร',
-        ]);
+        return view('admin.unified-reports.executive', ['overview' => $data, 'period' => $period, 'pageTitle' => 'ภาพรวมแพลตฟอร์ม']);
     }
 
     /**
@@ -90,7 +78,7 @@ class UnifiedReportController extends Controller
      */
     public function mlm(Request $request)
     {
-        $period = $request->input('period', 'month');
+        $period = Period::fromRequest($request);
         $report = $this->reportService->getMlmReport($period);
 
         if ($request->wantsJson()) {
@@ -114,7 +102,7 @@ class UnifiedReportController extends Controller
      */
     public function ecommerce(Request $request)
     {
-        $period = $request->input('period', 'month');
+        $period = Period::fromRequest($request);
         $report = $this->reportService->getEcommerceReport($period);
 
         if ($request->wantsJson()) {
@@ -138,7 +126,7 @@ class UnifiedReportController extends Controller
      */
     public function finance(Request $request)
     {
-        $period = $request->input('period', 'month');
+        $period = Period::fromRequest($request);
         $report = $this->reportService->getFinanceReport($period);
 
         if ($request->wantsJson()) {
@@ -162,7 +150,7 @@ class UnifiedReportController extends Controller
      */
     public function aiBot(Request $request)
     {
-        $period = $request->input('period', 'month');
+        $period = Period::fromRequest($request);
         $report = $this->reportService->getAiBotReport($period);
 
         if ($request->wantsJson()) {
@@ -186,7 +174,7 @@ class UnifiedReportController extends Controller
      */
     public function hotel(Request $request)
     {
-        $period = $request->input('period', 'month');
+        $period = Period::fromRequest($request);
         $report = $this->reportService->getHotelReport($period);
 
         if ($request->wantsJson()) {
@@ -210,7 +198,7 @@ class UnifiedReportController extends Controller
      */
     public function pos(Request $request)
     {
-        $period = $request->input('period', 'month');
+        $period = Period::fromRequest($request);
         $report = $this->reportService->getPosReport($period);
 
         if ($request->wantsJson()) {
@@ -234,7 +222,7 @@ class UnifiedReportController extends Controller
      */
     public function crypto(Request $request)
     {
-        $period = $request->input('period', 'month');
+        $period = Period::fromRequest($request);
         $report = $this->reportService->getCryptoReport($period);
 
         if ($request->wantsJson()) {
@@ -258,7 +246,7 @@ class UnifiedReportController extends Controller
      */
     public function hrm(Request $request)
     {
-        $period = $request->input('period', 'month');
+        $period = Period::fromRequest($request);
         $report = $this->reportService->getHrmReport($period);
 
         if ($request->wantsJson()) {
@@ -282,7 +270,7 @@ class UnifiedReportController extends Controller
      */
     public function learning(Request $request)
     {
-        $period = $request->input('period', 'month');
+        $period = Period::fromRequest($request);
         $report = $this->reportService->getLearningReport($period);
 
         if ($request->wantsJson()) {
@@ -306,10 +294,9 @@ class UnifiedReportController extends Controller
      */
     public function trends(Request $request)
     {
-        $period = $request->input('period', 'month');
-        $groupBy = $request->input('group_by', 'day');
+        $period = Period::fromRequest($request);
 
-        $trends = $this->reportService->getTrends($period, $groupBy);
+        $trends = $this->reportService->getTrends($period);
 
         return response()->json([
             'success' => true,
@@ -318,20 +305,11 @@ class UnifiedReportController extends Controller
     }
 
     /**
-     * ส่งออกรายงานเป็น Excel
-     *
-     * @param  string  $type  ประเภทรายงาน
-     * @return \Symfony\Component\HttpFoundation\BinaryFileResponse
+     * ข้อมูลของรายงานหนึ่งประเภท ใช้ร่วมกันทั้ง Excel และ CSV (ตัวเลขในไฟล์ตรงกับหน้าจอ)
      */
-    public function export(Request $request, string $type = 'executive')
+    private function reportData(string $type, Period $period): array
     {
-        $period = $request->input('period', 'month');
-        $startDate = $request->input('start_date');
-        $endDate = $request->input('end_date');
-
-        // ดึงข้อมูลตามประเภทรายงาน
         $data = match ($type) {
-            'executive' => $this->reportService->getExecutiveSummary($period, $startDate, $endDate),
             'mlm' => $this->reportService->getMlmReport($period),
             'ecommerce' => $this->reportService->getEcommerceReport($period),
             'finance' => $this->reportService->getFinanceReport($period),
@@ -341,114 +319,60 @@ class UnifiedReportController extends Controller
             'crypto' => $this->reportService->getCryptoReport($period),
             'hrm' => $this->reportService->getHrmReport($period),
             'learning' => $this->reportService->getLearningReport($period),
-            default => $this->reportService->getExecutiveSummary($period, $startDate, $endDate),
-        };
-
-        $filename = "report-{$type}-".now()->format('Y-m-d-His').'.xlsx';
-
-        return Excel::download(new UnifiedReportExport($type, $data, $period), $filename);
-    }
-
-    /**
-     * ส่งออกรายงานเป็น CSV (fallback)
-     *
-     * @param  string  $type  ประเภทรายงาน
-     * @return \Illuminate\Http\Response
-     */
-    public function exportCsv(Request $request, string $type = 'executive')
-    {
-        $period = $request->input('period', 'month');
-        $startDate = $request->input('start_date');
-        $endDate = $request->input('end_date');
-
-        // ดึงข้อมูลตามประเภทรายงาน
-        $data = match ($type) {
-            'executive' => $this->reportService->getExecutiveSummary($period, $startDate, $endDate),
-            'mlm' => $this->reportService->getMlmReport($period),
-            'ecommerce' => $this->reportService->getEcommerceReport($period),
-            'finance' => $this->reportService->getFinanceReport($period),
-            default => $this->reportService->getExecutiveSummary($period, $startDate, $endDate),
+            default => abort(404),
         };
 
         // แปลง stdClass/Eloquent เป็น array ล้วน (fputcsv รับ object ไม่ได้)
-        $data = json_decode(json_encode($data), true) ?: [];
+        return json_decode(json_encode($data), true) ?: [];
+    }
 
-        $filename = "report-{$type}-".now()->format('Y-m-d').'.csv';
+    /**
+     * ส่งออกรายงานเป็น Excel
+     *
+     * @param  string  $type  ประเภทรายงาน
+     * @return \Symfony\Component\HttpFoundation\BinaryFileResponse
+     */
+    public function export(Request $request, PlatformOverview $overview, string $type = 'executive')
+    {
+        $period = Period::fromRequest($request);
+        $export = $type === 'executive'
+            ? new PlatformOverviewExport($overview->get($period), $period)
+            : new UnifiedReportExport($type, $this->reportData($type, $period));
 
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ];
+        return Excel::download($export, "report-{$type}-".$this->fileDates($period).'.xlsx');
+    }
 
-        $callback = function () use ($data, $type) {
+    /**
+     * ส่งออกรายงานเป็น CSV
+     *
+     * @param  string  $type  ประเภทรายงาน
+     * @return \Symfony\Component\HttpFoundation\StreamedResponse
+     */
+    public function exportCsv(Request $request, PlatformOverview $overview, string $type = 'executive')
+    {
+        $period = Period::fromRequest($request);
+        $rows = $type === 'executive' ? (new PlatformOverviewExport($overview->get($period), $period))->rows() : null;
+        $data = $rows === null ? $this->reportData($type, $period) : [];
+
+        return response()->streamDownload(function () use ($rows, $data) {
             $file = fopen('php://output', 'w');
-
-            // UTF-8 BOM สำหรับ Excel
-            fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
-
-            // Header ตามประเภทรายงาน
-            $this->writeCsvHeaders($file, $type);
-
-            // ข้อมูล
-            $this->writeCsvData($file, $data, $type);
-
+            // UTF-8 BOM ให้ Excel อ่านภาษาไทยถูก
+            fwrite($file, "\xEF\xBB\xBF");
+            if ($rows !== null) {
+                foreach ($rows as $row) {
+                    fputcsv($file, array_map([UnifiedReportExport::class, 'safeCell'], $row));
+                }
+            } else {
+                fputcsv($file, ['รายการ', 'ค่า']);
+                $this->flattenArrayToCsv($file, $data);
+            }
             fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        }, "report-{$type}-".$this->fileDates($period).'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    /**
-     * เขียน header ของ CSV ตามประเภทรายงาน
-     *
-     * @param  resource  $file
-     */
-    protected function writeCsvHeaders($file, string $type): void
+    private function fileDates(Period $period): string
     {
-        $headers = match ($type) {
-            'executive' => ['หมวด', 'รายการ', 'ค่า', 'หน่วย'],
-            'mlm' => ['รายการ', 'จำนวน', 'มูลค่า', 'หมายเหตุ'],
-            'ecommerce' => ['รายการ', 'จำนวน', 'มูลค่า', 'หมายเหตุ'],
-            'finance' => ['ประเภท', 'จำนวนรายการ', 'มูลค่า', 'หมายเหตุ'],
-            default => ['รายการ', 'ค่า'],
-        };
-
-        fputcsv($file, $headers);
-    }
-
-    /**
-     * เขียนข้อมูล CSV ตามประเภทรายงาน
-     *
-     * @param  resource  $file
-     */
-    protected function writeCsvData($file, array $data, string $type): void
-    {
-        if ($type === 'executive') {
-            // ข้อมูลผู้ใช้
-            if (isset($data['users'])) {
-                fputcsv($file, ['ผู้ใช้', 'จำนวนทั้งหมด', $data['users']['total'], 'คน']);
-                fputcsv($file, ['ผู้ใช้', 'ผู้ใช้ใหม่', $data['users']['new'], 'คน']);
-                fputcsv($file, ['ผู้ใช้', 'ผู้ใช้ active', $data['users']['active'], 'คน']);
-            }
-
-            // รายได้
-            if (isset($data['revenue'])) {
-                fputcsv($file, ['รายได้', 'รายได้รวม', $data['revenue']['total'], 'บาท']);
-                fputcsv($file, ['รายได้', 'E-commerce', $data['revenue']['ecommerce'], 'บาท']);
-                fputcsv($file, ['รายได้', 'โรงแรม', $data['revenue']['hotel'], 'บาท']);
-                fputcsv($file, ['รายได้', 'POS', $data['revenue']['pos'], 'บาท']);
-            }
-
-            // MLM
-            if (isset($data['mlm'])) {
-                fputcsv($file, ['สายงาน', 'สมาชิกทั้งหมด', $data['mlm']['total_affiliates'], 'คน']);
-                fputcsv($file, ['สายงาน', 'สมาชิกใหม่', $data['mlm']['new_affiliates'], 'คน']);
-                fputcsv($file, ['สายงาน', 'คอมมิชชั่นรวม', $data['mlm']['total_commissions'], 'บาท']);
-            }
-        } else {
-            // แปลงข้อมูลแบบ recursive
-            $this->flattenArrayToCsv($file, $data);
-        }
+        return $period->from->toDateString().'_'.$period->to->toDateString();
     }
 
     /**
@@ -483,7 +407,7 @@ class UnifiedReportController extends Controller
      */
     public function businessIntelligence(Request $request)
     {
-        $period = $request->input('period', 'month');
+        $period = Period::fromRequest($request);
         $summary = $this->reportService->getExecutiveSummary($period);
         $trends = $this->reportService->getTrends($period);
         $mlmReport = $this->reportService->getMlmReport($period);
@@ -509,8 +433,8 @@ class UnifiedReportController extends Controller
      */
     public function compare(Request $request)
     {
-        $period1 = $request->input('period1', 'month');
-        $period2 = $request->input('period2', 'year');
+        $period1 = Period::preset((string) $request->string('period1', 'month'));
+        $period2 = Period::preset((string) $request->string('period2', 'year'));
 
         $data1 = $this->reportService->getExecutiveSummary($period1);
         $data2 = $this->reportService->getExecutiveSummary($period2);
