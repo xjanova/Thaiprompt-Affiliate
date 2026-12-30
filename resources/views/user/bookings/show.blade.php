@@ -242,9 +242,9 @@
             @if($job)
             <dl class="nvm-kv">
                 <dt>ค่าธรรมเนียมเรียกบริการ</dt><dd class="nvm-num">฿{{ number_format($job['fee'], 2) }}@if($job['fee_state'])<br><small>{{ ['held' => 'ล็อกไว้ ยังไม่ตัด', 'taken' => 'ตัดแล้ว', 'returned' => 'คืนเข้ากระเป๋าแล้ว'][$job['fee_state']] }}</small>@endif</dd>
-                <dt>ค่างาน</dt><dd class="nvm-num">{{ $job['agreed_price'] !== null ? '฿'.number_format($job['agreed_price'], 2) : 'ตกลงกันเอง' }}</dd>
+                <dt>ค่างาน</dt><dd class="nvm-num">{{ $job['agreed_price'] !== null ? '฿'.number_format($job['agreed_price'], 2) : 'ตกลงกันเอง' }}@if($job['payment'] && $job['payment']['state'] !== 'none')<br><small>{{ ['held' => 'พักไว้ในระบบ', 'disputed' => 'พักไว้ รอทีมงานตัดสิน', 'released' => 'จ่ายแล้วผ่านแพลตฟอร์ม', 'refunded' => 'คืนเข้ากระเป๋าแล้ว'][$job['payment']['state']] }}</small>@endif</dd>
             </dl>
-            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ระบบเก็บเฉพาะค่าธรรมเนียม ค่างานจ่ายให้{{ $who }}โดยตรง</p>
+            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ค่าธรรมเนียมเป็นค่าเรียกอย่างเดียว ค่างานตกลงกันแล้วจะจ่ายให้{{ $who }}โดยตรง หรือจ่ายผ่านแพลตฟอร์มก็ได้</p>
             @else
             <dl class="nvm-kv">
                 <dt>ค่าบริการ</dt><dd class="nvm-num">฿{{ number_format((float) $bk->base_price, 2) }}</dd>
@@ -314,6 +314,7 @@
             <p class="nvm-desc nvm-gap-t">การยกเลิกย้อนกลับไม่ได้ ถ้าต้องการเปลี่ยนวันนัด ให้ยกเลิกแล้วจองใหม่</p>
             @if($job && $job['cancel_keeps_fee'])
                 <p class="nvm-note is-bad"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>{{ $who }}รับงานแล้ว ยกเลิกตอนนี้ไม่คืนค่าธรรมเนียม {{ number_format($job['fee'], 0) }} บาท ถ้า{{ $who }}ไม่มา ให้แจ้งฝ่ายช่วยเหลือแทน</p>
+                @if(in_array($job['payment']['state'] ?? null, ['held', 'disputed'], true))<p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ค่างานที่พักไว้ {{ \App\Services\ServiceTrades\JobPayments::baht($job['payment']['amount']) }} คืนเข้ากระเป๋าเต็มจำนวน</p>@endif
             @elseif($bk->payment_status === 'paid')
                 <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>{{ $job ? 'ยังไม่มีคนรับงาน ยกเลิกแล้วเงินที่ล็อกไว้กลับมาใช้ได้ทันที' : 'ชำระเงินแล้ว ระบบคืนเงินเข้ากระเป๋าเงินของคุณอัตโนมัติ' }}</p>
             @endif

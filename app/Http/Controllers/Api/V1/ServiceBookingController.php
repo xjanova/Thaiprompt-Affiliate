@@ -11,6 +11,7 @@ use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
 use App\Services\ServicePricingService;
 use App\Services\ServiceTrades\BookingIntakePresenter;
+use App\Services\ServiceTrades\JobPayments;
 use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -28,7 +29,8 @@ class ServiceBookingController extends Controller
         protected ServiceBookingService $bookingService,
         protected ServicePricingService $pricingService,
         protected TradeCatalog $trades,
-        protected BookingIntakePresenter $intakePresenter
+        protected BookingIntakePresenter $intakePresenter,
+        protected JobPayments $jobPayments
     ) {}
 
     /**
@@ -403,6 +405,62 @@ class ServiceBookingController extends Controller
             fn () => $this->bookingService->respondAgreement($booking, BookingIntakePresenter::CUSTOMER, (bool) $validated['accept'], $validated['proposed_at'] ?? null),
             $validated['accept'] ? 'ตกลงแล้ว' : 'บอกอีกฝ่ายแล้วว่าขอคุยเพิ่ม'
         );
+    }
+
+    /**
+     * จ่ายค่างานผ่านแพลตฟอร์ม (พักเงินไว้จนงานเรียบร้อย)
+     *
+     * POST /api/v1/bookings/{booking}/payment {amount}
+     */
+    public function payJob(Request $request, ServiceBooking $booking)
+    {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
+            return response()->json(['success' => false, 'message' => 'ไม่มีสิทธิ์เข้าถึง'], 403);
+        }
+        $amount = (float) $this->validateJobPayment($request)['amount'];
+
+        return $this->agreementResponse(function () use ($booking, $amount) {
+            $this->jobPayments->pay($booking, $amount);
+
+            return $booking->refresh();
+        }, 'จ่ายแล้ว ระบบพักเงินไว้จนคุณยืนยันว่างานเรียบร้อย');
+    }
+
+    /**
+     * ยืนยันว่างานเรียบร้อย → จ่ายคนรับงาน
+     *
+     * POST /api/v1/bookings/{booking}/payment/confirm
+     */
+    public function confirmJob(ServiceBooking $booking)
+    {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
+            return response()->json(['success' => false, 'message' => 'ไม่มีสิทธิ์เข้าถึง'], 403);
+        }
+
+        return $this->agreementResponse(function () use ($booking) {
+            $this->jobPayments->confirm($booking);
+
+            return $booking->refresh();
+        }, 'จ่ายค่างานแล้ว ขอบคุณที่ยืนยัน');
+    }
+
+    /**
+     * แจ้งปัญหาเรื่องค่างานที่พักไว้
+     *
+     * POST /api/v1/bookings/{booking}/payment/report {type, description}
+     */
+    public function reportJob(Request $request, ServiceBooking $booking)
+    {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
+            return response()->json(['success' => false, 'message' => 'ไม่มีสิทธิ์เข้าถึง'], 403);
+        }
+        $data = $this->validateJobReport($request);
+
+        return $this->agreementResponse(function () use ($booking, $data) {
+            $this->jobPayments->report($booking, $data['type'], $data['description']);
+
+            return $booking->refresh();
+        }, 'แจ้งทีมงานแล้ว เงินยังพักอยู่จนกว่าจะตัดสิน');
     }
 
     private function agreementResponse(callable $action, string $message)
@@ -1119,6 +1177,8 @@ class ServiceBookingController extends Controller
             'status' => 'pending',
             'priority' => in_array($validated['dispute_type'], ['fraud', 'harassment', 'safety_concern']) ? 'high' : 'medium',
         ]);
+        // ค่างานที่พักไว้ต้องไม่จ่ายออกระหว่างทีมงานตรวจ
+        $this->jobPayments->freezeFor($booking);
 
         return response()->json([
             'success' => true,

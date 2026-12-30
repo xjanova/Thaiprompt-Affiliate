@@ -34,7 +34,7 @@
 
     @if($job)
         @include('provider.bookings._intake', ['job' => $job])
-        <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg><span>ค่างานตกลงกับลูกค้าเองหลังรับงาน คุณได้เต็มจำนวน ระบบไม่หัก@if($job['reference_price']) · ลูกค้าเห็นราคาอ้างอิง {{ number_format((float) $job['reference_price'], 0) }} บาท @endif</span></p>
+        <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg><span>ค่างานตกลงกับลูกค้าเองหลังรับงาน เก็บตรงได้เต็มจำนวน @if($job['reference_price']) · ลูกค้าเห็นราคาอ้างอิง {{ number_format((float) $job['reference_price'], 0) }} บาท @endif</span></p>
     @else
         @foreach($booking->items as $item)
             <p class="nvm-pv-line"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span>{{ $item->name }}@if($item->quantity > 1) x{{ $item->quantity }}@endif</span></p>

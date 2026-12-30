@@ -1149,6 +1149,15 @@ Schedule::command('service-bookings:dispatch')
     ->name('service-bookings-dispatch')
     ->runInBackground();
 
+// 🤝 (2026-12-30) เงินที่พักไว้ระหว่างสมาชิก (ค่างานบริการที่จ่ายผ่านแพลตฟอร์ม): ครบเวลาแล้วไม่มีการแจ้งปัญหา → จ่ายผู้รับ
+//    ถ้าไม่ตั้งเวลาไว้ คนรับงานจะไม่ได้เงินจนกว่าลูกค้ากดยืนยันเอง
+Schedule::command('escrow:release-due')
+    ->everyTenMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('escrow-release-due')
+    ->runInBackground();
+
 // ════════════════════════════════════════════════════════════════
 // 🔔 (2026-09-25) แจ้งเตือนตั้งเวลา (notifications.is_scheduled) — CC-07
 // ════════════════════════════════════════════════════════════════

@@ -61,6 +61,36 @@ class WalletHoldService
         return $this->move($hold, WalletHold::HELD, WalletHold::CAPTURED, ['captured_at' => now()]);
     }
 
+    /**
+     * ตัดจริงแต่คืนบางส่วนให้เจ้าของเงิน (เช่น ทีมงานตัดสินให้คืนครึ่งหนึ่ง) → true เฉพาะครั้งที่ตัดจริง
+     * ผู้เรียกบันทึกเฉพาะส่วนที่เหลือ ($hold->amount - $refund) ว่าไปที่ไหน
+     *
+     * @throws \DomainException กระเป๋าถูกระงับ รับเงินคืนไม่ได้
+     */
+    public function captureWithRefund(WalletHold $hold, float $refund, string $description, string $refundReferenceType): bool
+    {
+        $refund = round($refund, 2);
+        if ($refund < 0 || $refund >= (float) $hold->amount) {
+            throw new \InvalidArgumentException('ยอดคืนบางส่วนต้องน้อยกว่ายอดที่ล็อก');
+        }
+
+        return DB::transaction(function () use ($hold, $refund, $description, $refundReferenceType) {
+            if (! $this->capture($hold)) {
+                return false;
+            }
+            if ($refund > 0) {
+                $wallet = Wallet::findOrFail($hold->wallet_id);
+                if (! $wallet->canReceiveRefund()) {
+                    throw new \DomainException('กระเป๋าเงินถูกระงับอยู่ กรุณาติดต่อเจ้าหน้าที่เพื่อปลดระงับก่อนคืนเงิน');
+                }
+                $this->wallets->deposit($wallet, $refund, $description, $refundReferenceType, (int) $hold->reference_id,
+                    ['hold_id' => $hold->id, 'hold_partial_refund' => true], 'refund', true);
+            }
+
+            return true;
+        }, TransactionGuard::ATTEMPTS);
+    }
+
     /** ตัดไปแล้วกลับมารอใหม่ → true เฉพาะครั้งที่เปลี่ยนจริง */
     public function reopen(WalletHold $hold): bool
     {

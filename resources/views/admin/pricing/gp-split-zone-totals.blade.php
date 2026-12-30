@@ -21,7 +21,7 @@
     </x-royal.page-header>
 
     <x-royal.stats :items="[
-        ['label' => 'กองคีย์แมนทั้งหมด', 'value' => '฿'.number_format($report['pool'], 2), 'icon' => 'fa-sack-dollar', 'note' => number_format($report['orders']).' ออเดอร์ · '.number_format($report['jobs']).' เที่ยว/งานหิ้ว'],
+        ['label' => 'กองคีย์แมนทั้งหมด', 'value' => '฿'.number_format($report['pool'], 2), 'icon' => 'fa-sack-dollar', 'note' => number_format($report['orders']).' ออเดอร์ · '.number_format($report['jobs']).' เที่ยว/งานหิ้ว/งานบริการ'],
         ['label' => 'ผู้ดูแลเขตได้', 'value' => '฿'.number_format($report['paid'], 2), 'icon' => 'fa-user-check', 'tone' => 'success'],
         ['label' => 'เข้ากระเป๋ากลาง', 'value' => '฿'.number_format($report['central'], 2), 'icon' => 'fa-inbox', 'tone' => 'warning', 'note' => 'เขตที่ไม่มีผู้ดูแลที่อนุมัติ'],
     ]" />
@@ -41,7 +41,7 @@
             <div class="tr-table-wrap">
                 <table class="tr-table">
                     <thead>
-                        <tr><th>อำเภอของร้าน</th><th>ผู้ได้เงิน</th><th class="num">ออเดอร์</th><th class="num">GP ที่นำมาแบ่ง</th><th class="num">เที่ยว/งานหิ้ว</th><th class="num">ค่าเที่ยว+ค่าหิ้วที่นำมาแบ่ง</th><th class="num">ส่วนคีย์แมน</th></tr>
+                        <tr><th>อำเภอของร้าน</th><th>ผู้ได้เงิน</th><th class="num">ออเดอร์</th><th class="num">GP ที่นำมาแบ่ง</th><th class="num">เที่ยว/งานหิ้ว/งานบริการ</th><th class="num">ค่าเที่ยว+ค่าหิ้ว+GP งานบริการที่นำมาแบ่ง</th><th class="num">ส่วนคีย์แมน</th></tr>
                     </thead>
                     <tbody>
                         @foreach($report['rows'] as $row)
@@ -57,8 +57,8 @@
                                 </td>
                                 <td data-label="ออเดอร์" class="num">{{ number_format($row['orders']) }}</td>
                                 <td data-label="GP ที่นำมาแบ่ง" class="num">฿{{ number_format($row['gp'], 2) }}</td>
-                                <td data-label="เที่ยว/งานหิ้ว" class="num">{{ number_format($row['jobs']) }}</td>
-                                <td data-label="ค่าเที่ยว+ค่าหิ้วที่นำมาแบ่ง" class="num">฿{{ number_format($row['job_pool'], 2) }}</td>
+                                <td data-label="เที่ยว/งานหิ้ว/งานบริการ" class="num">{{ number_format($row['jobs']) }}</td>
+                                <td data-label="ค่าเที่ยว+ค่าหิ้ว+GP งานบริการที่นำมาแบ่ง" class="num">฿{{ number_format($row['job_pool'], 2) }}</td>
                                 <td data-label="ส่วนคีย์แมน" class="num"><b>฿{{ number_format($row['amount'], 2) }}</b></td>
                             </tr>
                         @endforeach
@@ -68,8 +68,8 @@
                             <td data-label="" colspan="2">รวม</td>
                             <td data-label="ออเดอร์" class="num">{{ number_format($report['orders']) }}</td>
                             <td data-label="GP ที่นำมาแบ่ง" class="num">฿{{ number_format($report['gp'], 2) }}</td>
-                            <td data-label="เที่ยว/งานหิ้ว" class="num">{{ number_format($report['jobs']) }}</td>
-                            <td data-label="ค่าเที่ยว+ค่าหิ้วที่นำมาแบ่ง" class="num">฿{{ number_format($report['job_pool'], 2) }}</td>
+                            <td data-label="เที่ยว/งานหิ้ว/งานบริการ" class="num">{{ number_format($report['jobs']) }}</td>
+                            <td data-label="ค่าเที่ยว+ค่าหิ้ว+GP งานบริการที่นำมาแบ่ง" class="num">฿{{ number_format($report['job_pool'], 2) }}</td>
                             <td data-label="ส่วนคีย์แมน" class="num">฿{{ number_format($report['pool'], 2) }}</td>
                         </tr>
                     </tfoot>

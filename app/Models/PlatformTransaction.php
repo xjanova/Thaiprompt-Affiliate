@@ -211,6 +211,7 @@ class PlatformTransaction extends Model
             'order_fee' => 'ค่าธรรมเนียมจากออเดอร์',
             'service_fee' => 'ค่าธรรมเนียมจากบริการ',
             'service_call_fee' => 'ค่าธรรมเนียมเรียกบริการ',
+            'service_job_gp' => 'GP ค่างานบริการ',
             'service_call_fee_return' => 'คืนค่าธรรมเนียมเรียกบริการ',
             'service_call_fee_return_unfunded' => 'คืนค่าธรรมเนียมเรียกบริการ (ค้างจ่าย)',
             'vat_collection' => 'เก็บภาษี VAT',

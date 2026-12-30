@@ -51,6 +51,7 @@ class WalletTransaction extends Model
         'fresh_market_refund' => 'fresh_market_payment',
         'brand_errand_refund' => 'brand_errand_payment',
         'service_booking_refund' => 'service_booking',
+        'service_job_refund' => 'service_job_payment',
         'eve_product_refund' => 'eve_product_fee',
     ];
 
@@ -247,10 +248,17 @@ class WalletTransaction extends Model
             return $label;
         }
         if ($this->holdState() !== null) {
-            return $this->holdState() === WalletHold::CAPTURED ? 'ค่าธรรมเนียม' : 'ล็อกเงินไว้';
+            return match (true) {
+                $this->holdState() !== WalletHold::CAPTURED => 'ล็อกเงินไว้',
+                $this->reference_type === 'service_job_payment' => 'จ่ายค่างาน',
+                default => 'ค่าธรรมเนียม',
+            };
         }
         if (! empty($this->metadata['hold_release'])) {
             return 'ปลดล็อกเงิน';
+        }
+        if ($this->reference_type === 'service_job_income') {
+            return 'ค่างาน';
         }
 
         return match ($this->type) {

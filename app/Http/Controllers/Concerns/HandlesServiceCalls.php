@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Models\ServiceBooking;
 use App\Services\ImageUploadService;
+use App\Services\ServiceTrades\JobPayments;
 use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -84,6 +85,25 @@ trait HandlesServiceCalls
         if ($paths !== []) {
             Storage::disk('local')->delete($paths);
         }
+    }
+
+    /** @return array{amount: float} ราคาที่ลูกค้าเห็นตอนกดจ่าย */
+    protected function validateJobPayment(Request $request): array
+    {
+        return $request->validate(['amount' => 'required|numeric|min:0.01|max:9999999'], ['amount.required' => 'ไม่พบราคาที่จะจ่าย กรุณาเปิดหน้านี้ใหม่']);
+    }
+
+    /** @return array{type: string, description: string} */
+    protected function validateJobReport(Request $request): array
+    {
+        return $request->validate([
+            'type' => 'required|in:'.implode(',', array_keys(JobPayments::REPORT_TYPES)),
+            'description' => 'required|string|min:5|max:2000',
+        ], [
+            'type.required' => 'กรุณาเลือกเรื่องที่มีปัญหา',
+            'description.required' => 'กรุณาเล่าว่าเกิดอะไรขึ้น',
+            'description.min' => 'เล่าเพิ่มอีกนิด ทีมงานจะได้ช่วยถูก',
+        ]);
     }
 
     /**

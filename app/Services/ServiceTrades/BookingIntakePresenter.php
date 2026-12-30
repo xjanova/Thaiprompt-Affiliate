@@ -21,7 +21,7 @@ class BookingIntakePresenter
     /** ลิงก์รูปอายุ (นาที) */
     private const PHOTO_TTL_MINUTES = 60;
 
-    public function __construct(private readonly TradeCatalog $catalog) {}
+    public function __construct(private readonly TradeCatalog $catalog, private readonly JobPayments $payments) {}
 
     /**
      * @param  string  $viewer  customer | provider
@@ -86,6 +86,8 @@ class BookingIntakePresenter
             'cancel_keeps_fee' => $booking->keepsCallFeeWhenCancelledBy('customer'),
             'agreement' => $this->agreement($booking, $viewer),
             'agreed_price' => $booking->agreed_price !== null ? round((float) $booking->agreed_price, 2) : null,
+            // ค่างานที่จ่ายผ่านแพลตฟอร์ม (null = ยังไม่มีราคา หรือจ่ายกันเอง)
+            'payment' => $this->payments->present($booking, $viewer),
             'can_propose' => $booking->isCallFee() && $booking->isAccepted(),
             'can_chat' => $booking->isAccepted(),
             'can_withdraw' => $isProvider && $booking->isCallFee() && in_array($booking->status, ['provider_accepted', 'provider_on_way'], true),

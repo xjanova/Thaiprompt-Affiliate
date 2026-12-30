@@ -17,6 +17,7 @@ use App\Models\WalletHold;
 use App\Models\WalletTransaction;
 use App\Services\Moderation\PartyCatalog;
 use App\Services\Refunds\RefundLedger;
+use App\Services\ServiceTrades\JobPayments;
 use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
 use App\Services\Wallet\WalletHoldService;
@@ -54,7 +55,8 @@ class ServiceBookingService
         protected WalletHoldService $holds,
         protected RefundLedger $refundLedger,
         protected TradeCatalog $trades,
-        protected ProviderSkills $skills
+        protected ProviderSkills $skills,
+        protected JobPayments $jobPayments
     ) {}
 
     /**
@@ -857,6 +859,8 @@ class ServiceBookingService
             ]);
             // หาคนใหม่ต่อโดยไม่เก็บซ้ำ: ค่าธรรมเนียมที่ตัดไปกลับเป็นล็อก ไม่ได้คนก็คืนเต็ม
             $this->unsettleCallFee($locked, 'provider_withdrew');
+            // ค่างานที่พักไว้เป็นข้อตกลงกับคนเดิม → คืนลูกค้าเต็มจำนวน
+            $this->jobPayments->onStopped($locked, 'provider_withdrew');
             $locked->logAction('provider_withdrew', ['reason' => $reason, 'provider_id' => $providerId]);
 
             $locked->provider?->incrementRejected();
@@ -894,6 +898,7 @@ class ServiceBookingService
             if (! $locked->isCallFee() || ! $locked->isAccepted()) {
                 throw new \DomainException('ส่งสรุปได้ตอนที่มีคนรับงานแล้วและงานยังไม่จบ');
             }
+            $this->jobPayments->assertPriceOpen($locked, $price);
 
             $locked->update(['agreement' => [
                 'status' => 'proposed',
@@ -940,6 +945,7 @@ class ServiceBookingService
 
             if ($accept) {
                 if (($agreement['price'] ?? null) !== null) {
+                    $this->jobPayments->assertPriceOpen($locked, (float) $agreement['price']);
                     $changes['agreed_price'] = $agreement['price'];
                 }
                 if (! empty($agreement['scheduled_at'])) {
@@ -1078,13 +1084,14 @@ class ServiceBookingService
             // - คำนวณ MLM Commission
             // - จ่ายคอมมิชชั่นผู้แนะนำ
             $commissionResults = $this->processCommissions($booking);
+            $waitsForCustomer = $this->jobPayments->onCompleted($booking);
 
             // ปลดล็อค provider
             $this->freeProvider($booking->provider, (int) $booking->id);
 
             // ส่ง notification ให้ลูกค้า
             // 🔔 แจ้งลูกค้า + push (เดิมเรียก sendInAppNotification ที่เป็น protected + รับ ServiceProvider → Error ทุกครั้ง)
-            $this->notificationService->pushToCustomer($booking, 'service_completed');
+            $this->notificationService->pushToCustomer($booking, $waitsForCustomer ? 'job_confirm_due' : 'service_completed');
 
             // Log ผลลัพธ์
             Log::info('Service completed and commissions processed', [
@@ -1130,6 +1137,8 @@ class ServiceBookingService
             } elseif ($locked->payment_status === 'paid') {
                 $this->refundPayment($locked);
             }
+            // ค่างานที่พักไว้ยังไม่ถึงมือใคร → คืนเต็มจำนวนไม่ว่าใครยกเลิก (คนละก้อนกับค่าธรรมเนียม)
+            $this->jobPayments->onStopped($locked, 'cancelled_by_'.$cancelledBy);
 
             // ปลดล็อค provider
             if ($holdsProvider) {

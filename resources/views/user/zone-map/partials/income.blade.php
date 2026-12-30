@@ -28,7 +28,7 @@
     <div class="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4" data-tour="network.zone-map.income">
         <div class="rounded-xl bg-white/5 p-3 ring-1 ring-white/10"><div class="text-xs text-indigo-100/70">ออเดอร์ที่แบ่งแล้ว</div><div class="text-xl font-bold">{{ number_format($income['orders']) }}</div></div>
         <div class="rounded-xl bg-white/5 p-3 ring-1 ring-white/10"><div class="text-xs text-indigo-100/70">GP ที่นำมาแบ่ง</div><div class="text-xl font-bold">฿{{ number_format($income['gp'], 2) }}</div></div>
-        <div class="rounded-xl bg-white/5 p-3 ring-1 ring-white/10"><div class="text-xs text-indigo-100/70">เที่ยวส่งและงานหิ้ว</div><div class="text-xl font-bold">{{ number_format($income['jobs']) }}</div></div>
+        <div class="rounded-xl bg-white/5 p-3 ring-1 ring-white/10"><div class="text-xs text-indigo-100/70">เที่ยวส่ง งานหิ้ว และงานบริการ</div><div class="text-xl font-bold">{{ number_format($income['jobs']) }}</div></div>
         <div class="rounded-xl bg-amber-400/10 p-3 ring-1 ring-amber-300/40"><div class="text-xs text-amber-200">คุณได้</div><div class="text-xl font-bold text-amber-300">฿{{ number_format($income['paid'], 2) }}</div></div>
     </div>
 
@@ -36,7 +36,7 @@
         <ul class="mt-4 divide-y divide-white/10 text-sm">
             @foreach ($income['rows'] as $row)
                 <li class="flex items-center justify-between gap-3 py-2.5">
-                    <span class="min-w-0"><span class="font-semibold">{{ $row['label'] }}</span> <span class="block text-xs text-indigo-100/70">{{ number_format($row['orders']) }} ออเดอร์ · GP ฿{{ number_format($row['gp'], 2) }} · {{ number_format($row['jobs']) }} เที่ยว/งานหิ้ว</span></span>
+                    <span class="min-w-0"><span class="font-semibold">{{ $row['label'] }}</span> <span class="block text-xs text-indigo-100/70">{{ number_format($row['orders']) }} ออเดอร์ · GP ฿{{ number_format($row['gp'], 2) }} · {{ number_format($row['jobs']) }} เที่ยว/งานหิ้ว/งานบริการ</span></span>
                     <b class="shrink-0 text-amber-300">฿{{ number_format($row['amount'], 2) }}</b>
                 </li>
             @endforeach

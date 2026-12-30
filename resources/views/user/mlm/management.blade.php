@@ -149,7 +149,7 @@
                     <ul class="nvt-list">
                         @foreach(array_slice($summary['payouts']['latest'], 0, 8) as $row)
                             <li>
-                                <span>{{ in_array($row['source'], ['trip', 'errand'], true) ? '' : 'ออเดอร์' }}{{ $row['source_label'] }} #{{ $row['order_number'] ?? '—' }} <small>· ชั้น {{ $row['level'] }}</small><br><small>{{ $fmtDate($row['created_at']) }}</small></span>
+                                <span>{{ in_array($row['source'], ['trip', 'errand', 'service'], true) ? '' : 'ออเดอร์' }}{{ $row['source_label'] }} #{{ $row['order_number'] ?? '—' }} <small>· ชั้น {{ $row['level'] }}</small><br><small>{{ $fmtDate($row['created_at']) }}</small></span>
                                 <span class="amt">฿{{ number_format($row['amount'], 2) }}</span>
                             </li>
                         @endforeach
