@@ -43,18 +43,19 @@ class CryptoManagementController extends Controller
             'pending_withdrawals' => CryptoWithdrawalRequest::where('status', 'pending')->count(),
             'reviewing_withdrawals' => CryptoWithdrawalRequest::where('status', 'reviewing')->count(),
 
+            // ซื้อขายและโอนจบที่สถานะ completed ส่วนรายการบนเชนจบที่ confirmed · โอนระหว่างสมาชิกนับขาเดียว
             'total_volume_24h' => CryptoTransaction::where('created_at', '>=', now()->subHours(24))
-                ->where('status', 'confirmed')
+                ->whereIn('status', CryptoTransaction::DONE)->where('type', '!=', 'transfer_in')
                 ->sum('amount_thb'),
 
             'deposits_24h' => CryptoTransaction::where('type', 'deposit')
                 ->where('created_at', '>=', now()->subHours(24))
-                ->where('status', 'confirmed')
+                ->whereIn('status', CryptoTransaction::DONE)
                 ->count(),
 
             'withdrawals_24h' => CryptoTransaction::where('type', 'withdrawal')
                 ->where('created_at', '>=', now()->subHours(24))
-                ->where('status', 'confirmed')
+                ->whereIn('status', CryptoTransaction::DONE)
                 ->count(),
         ];
 
@@ -376,27 +377,16 @@ class CryptoManagementController extends Controller
      */
     protected function getDailyVolumeData(int $days): array
     {
+        // เงินเข้า = ฝากและซื้อเหรียญ · เงินออก = ถอนและขายเหรียญ (โอนระหว่างสมาชิกไม่ใช่เงินเข้าออก)
+        $rows = CryptoTransaction::whereIn('status', CryptoTransaction::DONE)->where('created_at', '>=', today()->subDays($days - 1))
+            ->selectRaw("DATE(created_at) as day, SUM(CASE WHEN type IN ('deposit', 'exchange_buy') THEN amount_thb ELSE 0 END) as money_in, SUM(CASE WHEN type IN ('withdrawal', 'exchange_sell') THEN amount_thb ELSE 0 END) as money_out")
+            ->groupBy('day')->toBase()->get()->keyBy('day');
         $data = [];
-
         for ($i = $days - 1; $i >= 0; $i--) {
-            $date = now()->subDays($i)->format('Y-m-d');
-
-            $deposits = CryptoTransaction::where('type', 'deposit')
-                ->where('status', 'confirmed')
-                ->whereDate('created_at', $date)
-                ->sum('amount_thb');
-
-            $withdrawals = CryptoTransaction::where('type', 'withdrawal')
-                ->where('status', 'confirmed')
-                ->whereDate('created_at', $date)
-                ->sum('amount_thb');
-
-            $data[] = [
-                'date' => $date,
-                'deposits' => $deposits,
-                'withdrawals' => $withdrawals,
-                'total' => $deposits + $withdrawals,
-            ];
+            $date = today()->subDays($i)->toDateString();
+            $in = (float) ($rows[$date]->money_in ?? 0);
+            $out = (float) ($rows[$date]->money_out ?? 0);
+            $data[] = ['date' => $date, 'deposits' => $in, 'withdrawals' => $out, 'total' => $in + $out];
         }
 
         return $data;

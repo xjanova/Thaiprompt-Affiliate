@@ -3,6 +3,7 @@
 namespace App\Services\Analytics;
 
 use App\Models\User;
+use App\Support\Analytics\Metric;
 use App\Support\Analytics\Period;
 use Illuminate\Support\Facades\Cache;
 
@@ -35,10 +36,7 @@ class PlatformOverview
         $incomeBefore = $this->income->totals($period, true);
         $members = fn ($from, $to) => User::whereBetween('created_at', [$from, $to]);
 
-        $metric = fn (string $label, float|int|null $value, float|int|null $previous, string $format, bool $upIsGood = true, ?string $note = null) => [
-            'label' => $label, 'value' => $value, 'previous' => $previous, 'format' => $format, 'up_is_good' => $upIsGood, 'note' => $note,
-            'change' => $value === null || $previous === null ? null : Period::change((float) $value, (float) $previous),
-        ];
+        $metric = Metric::make(...);
         $average = fn (array $sum) => $sum['orders'] > 0 ? round($sum['net'] / $sum['orders'], 2) : 0.0;
 
         $sources = [];

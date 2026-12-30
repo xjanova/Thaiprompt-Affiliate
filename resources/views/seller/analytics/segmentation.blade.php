@@ -1,80 +1,54 @@
 @extends('layouts.seller-v4')
 
-@section('title', 'กลุ่มลูกค้า (RFM)')
+@section('title', 'กลุ่มลูกค้า')
 
 @php
-    // กลุ่มลูกค้าตามคะแนน RFM (ซื้อล่าสุด · ความถี่ · ยอดเงิน)
-    $segmentMeta = [
-        'champions' => ['🏆', 'ลูกค้าตัวจริง', 'ซื้อบ่อย ซื้อเยอะ และเพิ่งซื้อ — ให้สิทธิพิเศษ/ของแถมเพื่อรักษาไว้', 'gold'],
-        'loyal' => ['💙', 'ลูกค้าประจำ', 'กลับมาซื้อสม่ำเสมอ — ชวนลองสินค้าใหม่หรือแพ็กคู่', 'info'],
-        'potential' => ['🌱', 'มีแววเป็นลูกค้าประจำ', 'เพิ่งเริ่มซื้อ — ส่งคูปองครั้งถัดไปให้กลับมาซื้ออีก', 'ok'],
-        'at_risk' => ['⚠️', 'กำลังจะห่างหาย', 'ไม่ได้ซื้อมาสักพัก — ส่งโปรเฉพาะกลุ่มชวนกลับมา', 'warn'],
-        'lost' => ['💔', 'หายไปแล้ว', 'นานมากแล้วที่ไม่ได้ซื้อ — ลองโปรแรง ๆ หรือสอบถามเหตุผล', 'muted'],
-    ];
-    $segments = $rfmSegments ?? [];
-    $totalCustomers = collect($segmentMeta)->keys()->sum(fn ($k) => count($segments[$k] ?? []));
-    $th = 'padding:11px 14px; text-align:left; font-size:10.5px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; white-space:nowrap;';
-    $td = 'padding:12px 14px; font-size:13px; color:var(--ink); white-space:nowrap;';
-    $row = 'border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);';
+    $all = (int) collect($segments)->sum('count');
+    $meta = \App\Services\Analytics\ShopAnalytics::SEGMENTS;
+    $first = collect($segments)->filter(fn ($s) => $s['count'] > 0)->keys()->first();
 @endphp
 
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;">
-
-    <x-seller-kit.header title="กลุ่มลูกค้า (RFM)" icon="👥" crumb="ร้านค้า · วิเคราะห์"
-                         subtitle="แบ่งลูกค้าที่ชำระเงินแล้วตาม ซื้อล่าสุดเมื่อไร · ซื้อบ่อยแค่ไหน · ใช้เงินเท่าไร เพื่อทำโปรให้ตรงกลุ่ม" />
+<div class="an-page">
+    <x-seller-kit.header title="กลุ่มลูกค้า" crumb="ร้านค้า · วิเคราะห์" subtitle="แบ่งคนที่เคยซื้อออนไลน์กับร้าน ตามว่าซื้อล่าสุดเมื่อไรและกี่ครั้ง เพื่อรู้ว่าควรดูแลใครก่อน">
+        <a href="{{ route('seller.coupons.create') }}" class="an-btn"><i class="fas fa-ticket" aria-hidden="true"></i>สร้างคูปอง</a>
+    </x-seller-kit.header>
 
     @include('seller.analytics.partials.nav')
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px;" data-tour="shop.an-seg.groups">
-        @foreach($segmentMeta as $key => [$sIcon, $sLabel, $sHint, $sTone])
-            <x-seller-kit.stat :label="$sLabel" :value="number_format(count($segments[$key] ?? [])).' คน'" :icon="$sIcon" :tone="$sTone"
-                               :hint="$totalCustomers > 0 ? number_format(count($segments[$key] ?? []) / $totalCustomers * 100, 0).'% ของลูกค้าทั้งหมด' : null" />
-        @endforeach
-    </div>
+    <section class="tp-card an-card" aria-labelledby="an-seg" data-tour="shop.an-seg.groups">
+        <div class="an-card-h"><h2 id="an-seg">ลูกค้าทั้งหมด {{ number_format($all) }} คน</h2></div>
+        <x-analytics.bars :items="collect($meta)->map(fn ($m, $key) => [
+            'label' => $m[0], 'value' => number_format($segments[$key]['count']).' คน', 'share' => $all > 0 ? $segments[$key]['count'] / $all * 100 : 0,
+            'left' => $m[1], 'right' => $all > 0 ? number_format($segments[$key]['count'] / $all * 100).'%' : '', 'href' => $segments[$key]['count'] > 0 ? '#seg-'.$key : null,
+        ])->values()->all()" />
+    </section>
 
-    @if($totalCustomers === 0)
-        <div class="tp-card">
-            <x-seller-kit.empty icon="👥" title="ยังไม่มีลูกค้าที่ชำระเงิน" text="เมื่อมีออเดอร์ที่ชำระเงินแล้ว ระบบจะจัดกลุ่มลูกค้าให้อัตโนมัติ" />
-        </div>
+    @if($all === 0)
+        <div class="tp-card an-card"><div class="an-empty"><i class="fas fa-users" aria-hidden="true"></i><strong>ยังไม่มีลูกค้าที่จ่ายเงินแล้ว</strong><p>เมื่อมีออเดอร์แรก ระบบจะจัดกลุ่มลูกค้าให้เอง</p></div></div>
     @endif
 
-    @foreach($segmentMeta as $key => [$sIcon, $sLabel, $sHint, $sTone])
-        @if(! empty($segments[$key]))
-            <div class="tp-card" style="padding:0; overflow:hidden;" @if($loop->first) data-tour="shop.an-seg.table" @endif>
-                <div style="padding:16px 18px;">
-                    <div class="tp-section-h">{{ $sIcon }} {{ $sLabel }} ({{ number_format(count($segments[$key])) }})</div>
-                    <div style="font-size:12px; color:var(--ink2); margin-top:3px;">💡 {{ $sHint }}</div>
-                </div>
-                <div style="overflow-x:auto;">
-                    <table style="width:100%; border-collapse:collapse; min-width:560px;">
-                        <thead>
-                            <tr style="background:color-mix(in srgb, var(--ink2) 8%, transparent);">
-                                <th style="{{ $th }}">ลูกค้า</th>
-                                <th style="{{ $th }} text-align:right;">ซื้อล่าสุด</th>
-                                <th style="{{ $th }} text-align:right;">จำนวนครั้ง</th>
-                                <th style="{{ $th }} text-align:right;">ยอดซื้อรวม</th>
-                                <th style="{{ $th }} text-align:center;">คะแนน RFM</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach(array_slice($segments[$key], 0, 10) as $customer)
-                                <tr style="{{ $row }}">
-                                    <td style="{{ $td }} font-weight:700;">{{ $customer['user_name'] ?? '—' }}</td>
-                                    <td style="{{ $td }} text-align:right;" class="tp-num">{{ number_format((int) abs($customer['recency'] ?? 0)) }} วันก่อน</td>
-                                    <td style="{{ $td }} text-align:right;" class="tp-num">{{ number_format((int) ($customer['frequency'] ?? 0)) }}</td>
-                                    <td style="{{ $td }} text-align:right; font-weight:800;" class="tp-num">฿{{ number_format((float) ($customer['monetary'] ?? 0), 2) }}</td>
-                                    <td style="{{ $td }} text-align:center;"><x-seller-kit.pill :tone="$sTone">{{ number_format((float) ($customer['rfm_score'] ?? 0), 1) }} / 5</x-seller-kit.pill></td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                @if(count($segments[$key]) > 10)
-                    <div style="padding:10px 18px; font-size:12px; color:var(--ink2); border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">และอีก {{ number_format(count($segments[$key]) - 10) }} คน</div>
-                @endif
-            </div>
-        @endif
+    @foreach($meta as $key => [$label, $rule, $todo])
+        @continue($segments[$key]['count'] === 0)
+        <section class="tp-card an-card" id="seg-{{ $key }}" aria-labelledby="an-seg-{{ $key }}" @if($key === $first) data-tour="shop.an-seg.table" @endif>
+            <div class="an-card-h"><h2 id="an-seg-{{ $key }}">{{ $label }} {{ number_format($segments[$key]['count']) }} คน</h2><p>{{ $todo }} กลุ่มนี้เคยซื้อรวม ฿{{ number_format($segments[$key]['spent']) }}</p></div>
+            <table class="an-table is-cards is-tri">
+                <thead><tr><th>ลูกค้า</th><th class="num">ซื้อล่าสุด</th><th class="num">ซื้อกี่ครั้ง</th><th class="num">ซื้อรวม</th></tr></thead>
+                <tbody>
+                    @foreach($segments[$key]['people'] as $person)
+                        <tr>
+                            <td>{{ $person['name'] }}</td>
+                            <td class="num" data-label="ซื้อล่าสุด">{{ $person['days'] === 0 ? 'วันนี้' : number_format($person['days']).' วันก่อน' }}</td>
+                            <td class="num" data-label="ซื้อกี่ครั้ง">{{ number_format($person['orders']) }}</td>
+                            <td class="num" data-label="ซื้อรวม">฿{{ number_format($person['spent']) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            @if($segments[$key]['count'] > count($segments[$key]['people']))
+                <p class="an-foot" style="padding-top:12px;">แสดงคนที่ซื้อมากที่สุด {{ count($segments[$key]['people']) }} คน</p>
+            @endif
+        </section>
     @endforeach
 </div>
 @endsection

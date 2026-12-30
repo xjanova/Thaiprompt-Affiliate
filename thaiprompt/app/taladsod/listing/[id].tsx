@@ -69,6 +69,7 @@ import {
   type FmListingDetail,
   type FmRelatedListing,
 } from '@/services/api/taladsodApi';
+import { ReportContentButton } from '@/components/moderation/ReportContentButton';
 import { useTheme, shadowStyle, palette, radii, spacing, typography } from '@/theme';
 
 const FALLBACK_FOOD = require('@/assets/images/taladsod/krapao-hero.webp');
@@ -582,6 +583,10 @@ export default function TaladsodListingScreen() {
                 </ScrollView>
               </>
             )}
+
+            {!isOwner && (
+              <ReportContentButton target={{ type: 'market_listing', id: listing.id, name: listing.title }} style={styles.reportBtn} />
+            )}
           </View>
         </ScrollView>
 
@@ -628,6 +633,10 @@ export default function TaladsodListingScreen() {
 }
 
 const styles = StyleSheet.create({
+  reportBtn: {
+    alignSelf: 'center',
+    marginTop: spacing.lg,
+  },
   flex: {
     flex: 1,
   },

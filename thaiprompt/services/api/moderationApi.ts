@@ -9,6 +9,8 @@
  *   POST   /moderation/blocks                       → { blocked: true }
  *   POST   /moderation/blocks/remove                → { removed, blocked: false }  (DELETE ที่ส่ง body ได้ไม่ทุก client)
  *   GET    /moderation/blocks                       → { blocks[] }
+ *   GET    /moderation/content-reports/reasons      → { reasons[] }
+ *   POST   /moderation/content-reports              → { blocked, owner_user_id } (201) · แจ้งซ้ำใน 7 วัน = สำเร็จเหมือนเดิม
  *
  * หลักการ
  *   - สิทธิ์ทั้งหมดตัดสินที่ server (ต้องอยู่ในธุรกรรมเดียวกันจึงรายงานได้) แอปแค่แสดงผล
@@ -248,4 +250,69 @@ export const getMyBlocks = async (myRole?: PartyRole): Promise<ApiResult<Blocked
     (Array.isArray(raw?.blocks) ? raw.blocks : [])
       .map(normalizeBlock)
       .filter((b: BlockedParty | null): b is BlockedParty => b !== null)
+  );
+
+// =====================================================
+// แจ้งเนื้อหา (ไลฟ์ · คอมเมนต์ · สินค้า · รีวิว · ร้าน · แชทเขต) — ไม่ต้องมีออเดอร์ร่วมกันก็แจ้งได้
+// =====================================================
+
+/** ชนิดเนื้อหา (ตรงกับ ContentReportService::TYPES ที่ server) · zone_chat ใช้ id ของคู่สนทนา */
+export type ReportableContent =
+  | 'live'
+  | 'live_comment'
+  | 'product'
+  | 'product_review'
+  | 'store'
+  | 'market_shop'
+  | 'market_listing'
+  | 'zone_chat';
+
+export interface ContentReportReason {
+  code: string;
+  label: string;
+}
+
+export interface ContentReportInput {
+  content_type: ReportableContent;
+  content_id: number;
+  reason: string;
+  detail?: string;
+  also_block?: boolean;
+}
+
+export interface ContentReportResult {
+  blocked: boolean;
+  /** เจ้าของเนื้อหา (server ระบุเอง) — ใช้ซ่อนคอมเมนต์ของคนที่บล็อกทันที */
+  owner_user_id: number | null;
+}
+
+/** ใช้เมื่อโหลดหัวข้อจาก server ไม่ได้ — ต้องแจ้งได้เสมอ (code ตรงกับ server) */
+export const FALLBACK_CONTENT_REASONS: ContentReportReason[] = [
+  { code: 'spam', label: 'สแปมหรือหลอกลวง' },
+  { code: 'illegal', label: 'สินค้าหรือเนื้อหาผิดกฎหมาย' },
+  { code: 'sexual', label: 'เนื้อหาทางเพศ' },
+  { code: 'harassment', label: 'คุกคาม ดูหมิ่น หรือสร้างความเกลียดชัง' },
+  { code: 'violence', label: 'รุนแรงหรืออันตราย' },
+  { code: 'child_safety', label: 'เกี่ยวกับความปลอดภัยของเด็ก' },
+  { code: 'copyright', label: 'ละเมิดลิขสิทธิ์หรือของปลอม' },
+  { code: 'privacy', label: 'เปิดเผยข้อมูลส่วนตัว' },
+  { code: 'other', label: 'เรื่องอื่น' },
+];
+
+/** หัวข้อการแจ้งเนื้อหา */
+export const getContentReportReasons = async (): Promise<ApiResult<ContentReportReason[]>> =>
+  mapResult(await apiGet<any>('/moderation/content-reports/reasons'), (raw) =>
+    (Array.isArray(raw?.reasons) ? raw.reasons : [])
+      .map((r: any) => ({ code: str(r?.code), label: str(r?.label) }))
+      .filter((r: ContentReportReason) => r.code.length > 0 && r.label.length > 0)
+  );
+
+/** ส่งเรื่องแจ้งเนื้อหา (เลือกบล็อกเจ้าของเนื้อหาพร้อมกันได้) */
+export const submitContentReport = async (input: ContentReportInput): Promise<ApiResult<ContentReportResult>> =>
+  mapResult(
+    await apiPost<any>('/moderation/content-reports', input, { fallbackMessage: 'ส่งเรื่องไม่สำเร็จ ลองใหม่อีกครั้งนะ' }),
+    (raw) => {
+      const owner = num(raw?.owner_user_id);
+      return { blocked: bool(raw?.blocked), owner_user_id: owner > 0 ? owner : null };
+    }
   );

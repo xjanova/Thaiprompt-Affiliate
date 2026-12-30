@@ -50,6 +50,7 @@ import {
   type GiftSend,
 } from '@/services/api/giftsApi';
 import { setWalletPin } from '@/services/api/accountApi';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, radii, spacing, typography, withAlpha } from '@/theme';
 import { GiftAnimationOverlay, type GiftAnimationOverlayHandle } from './GiftAnimationOverlay';
 import { CosmeticBadge, DecoratedName, FramedAvatar } from './Cosmetics';
@@ -116,7 +117,7 @@ export const GiftSheet: React.FC<GiftSheetProps> = ({
   recipientRole,
   recipientUserId,
   recipientName,
-  initialTab = 'sticker',
+  initialTab: requestedTab = 'sticker',
   playOverlay = true,
   onSent,
 }) => {
@@ -126,6 +127,9 @@ export const GiftSheet: React.FC<GiftSheetProps> = ({
   const [catalog, setCatalog] = useState<GiftCatalog | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // build Play ขายของดิจิทัลในแอปไม่ได้ → เหลือแท็บทิปแท็บเดียว ไม่ว่าหน้าไหนจะขอแท็บอะไร
+  const digitalGifts = isFeatureEnabled('DIGITAL_GIFTS_ENABLED');
+  const initialTab: GiftSheetTab = digitalGifts ? requestedTab : 'tip';
   const [tab, setTab] = useState<GiftSheetTab>(initialTab);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
@@ -434,7 +438,11 @@ export const GiftSheet: React.FC<GiftSheetProps> = ({
       <>
         {/* แท็บ สติ๊กเกอร์ / ทิป */}
         <View style={[styles.tabs, { backgroundColor: colors.inset, borderColor: colors.border }]}>
-          {(catalog.cosmetics.length > 0 ? (['sticker', 'cosmetic', 'tip'] as GiftSheetTab[]) : (['sticker', 'tip'] as GiftSheetTab[])).map((t) => {
+          {(!digitalGifts
+            ? (['tip'] as GiftSheetTab[])
+            : catalog.cosmetics.length > 0
+              ? (['sticker', 'cosmetic', 'tip'] as GiftSheetTab[])
+              : (['sticker', 'tip'] as GiftSheetTab[])).map((t) => {
             const active = tab === t;
             const disabled = t === 'sticker' && catalog.items.length === 0;
             return (

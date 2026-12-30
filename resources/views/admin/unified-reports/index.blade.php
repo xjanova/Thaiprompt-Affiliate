@@ -24,7 +24,7 @@
 @include('admin.unified-reports._tabs')
 
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3 md:gap-4">
-    @foreach($systems as $system)
+    @foreach(collect($systems)->where('available', true) as $system)
         <a href="{{ route('admin.unified-reports.' . $system['id']) }}" class="tr-card p-5 flex flex-col gap-3 min-w-0">
             <span class="tr-page-ic grid" aria-hidden="true"><i class="fas {{ $icons[$system['icon']] ?? 'fa-file-lines' }}"></i></span>
             <span class="block">
@@ -33,11 +33,7 @@
             </span>
             <span class="mt-auto flex items-center justify-between gap-2 text-sm">
                 <span class="text-tr-muted text-xs">{{ $system['name_en'] }}</span>
-                @if($system['available'])
-                    <span class="text-tr-gold-ink font-semibold">ดูรายงาน <i class="fas fa-chevron-right text-xs" aria-hidden="true"></i></span>
-                @else
-                    <span class="text-tr-muted">เร็วๆ นี้</span>
-                @endif
+                <span class="text-tr-gold-ink font-semibold">ดูรายงาน <i class="fas fa-chevron-right text-xs" aria-hidden="true"></i></span>
             </span>
         </a>
     @endforeach

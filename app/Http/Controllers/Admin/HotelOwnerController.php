@@ -8,6 +8,8 @@ use App\Models\Hotel;
 use App\Models\User;
 use App\Rules\NotReservedEmailDomain;
 use App\Services\AccountDeletionService;
+use App\Services\Analytics\HotelAnalytics;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -74,15 +76,15 @@ class HotelOwnerController extends Controller
         $hotelOwners = $query->paginate($request->get('per_page', 20))->withQueryString();
 
         // เพิ่มสถิติสำหรับแต่ละเจ้าของ
-        $hotelOwners->getCollection()->transform(function ($owner) {
+        // เงินที่ลูกค้าจ่ายจริง (ไม่นับใบที่ยังไม่จ่าย ยกเลิก หรือคืนเงิน) ตรงกับหน้าสถิติการจอง
+        $paid = $this->paid($hotelOwners->getCollection()->pluck('managed_hotel_id')->filter()->all());
+        $hotelOwners->getCollection()->transform(function ($owner) use ($paid) {
             $hotel = $owner->managedHotel;
 
             if ($hotel) {
                 $owner->statistics = [
                     'total_bookings' => $hotel->bookings()->count(),
-                    'total_revenue' => $hotel->bookings()
-                        ->whereIn('status', ['confirmed', 'checked_in', 'completed'])
-                        ->sum('total_amount'),
+                    'total_revenue' => $paid[$hotel->id] ?? 0.0,
                     'total_reviews' => $hotel->reviews()->count(),
                     'average_rating' => round($hotel->rating, 2),
                     'total_rooms' => $hotel->roomTypes()->sum('total_rooms'),
@@ -126,9 +128,7 @@ class HotelOwnerController extends Controller
                 'confirmed_bookings' => $hotel->bookings()->where('status', 'confirmed')->count(),
                 'completed_bookings' => $hotel->bookings()->where('status', 'completed')->count(),
                 'cancelled_bookings' => $hotel->bookings()->where('status', 'cancelled')->count(),
-                'total_revenue' => $hotel->bookings()
-                    ->whereIn('status', ['confirmed', 'checked_in', 'completed'])
-                    ->sum('total_amount'),
+                'total_revenue' => $this->paid([$hotel->id])[$hotel->id] ?? 0.0,
                 'total_reviews' => $hotel->reviews()->count(),
                 'approved_reviews' => $hotel->reviews()->where('is_approved', true)->count(),
                 'average_rating' => round($hotel->rating, 2),
@@ -459,9 +459,7 @@ class HotelOwnerController extends Controller
             ->count();
         $ownersWithoutHotels = $totalOwners - $ownersWithHotels;
 
-        $totalRevenue = Hotel::join('hotel_bookings', 'hotels.id', '=', 'hotel_bookings.hotel_id')
-            ->whereIn('hotel_bookings.status', ['confirmed', 'checked_in', 'completed'])
-            ->sum('hotel_bookings.total_amount');
+        $totalRevenue = round(array_sum($this->paid(null)), 2);
 
         $totalBookings = Hotel::join('hotel_bookings', 'hotels.id', '=', 'hotel_bookings.hotel_id')
             ->count();
@@ -478,5 +476,16 @@ class HotelOwnerController extends Controller
                 'total_bookings' => $totalBookings,
             ],
         ]);
+    }
+
+    /**
+     * เงินที่ลูกค้าจ่ายให้แต่ละโรงแรมตั้งแต่เริ่ม
+     *
+     * @param  array<int, int>|null  $hotelIds
+     * @return array<int, float>
+     */
+    private function paid(?array $hotelIds): array
+    {
+        return app(HotelAnalytics::class)->byHotel(Carbon::create(2020), now(), $hotelIds)->pluck('guest', 'hotel_id')->all();
     }
 }

@@ -69,7 +69,7 @@
             @foreach([
                 ['Push Notifications', 'ส่งข้อความ โปรโมชั่น ข่าวสารถึงผู้ใช้'],
                 ['แบนเนอร์โฆษณา', 'จัดการแบนเนอร์ในหน้าช้อปปิ้ง'],
-                ['Device Analytics', 'ดูสถิติเครื่องที่ลงทะเบียน, DAU, MAU'],
+                ['Device Analytics', 'ดูเครื่องที่ลงทะเบียน เวอร์ชันแอป และเปิดแอปล่าสุดเมื่อไร'],
             ] as [$name, $desc])
                 <div class="flex items-start gap-3">
                     <i class="fas fa-circle-check mt-1 text-tr-success" aria-hidden="true"></i>

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Services\Refunds\ShopRefundService;
 use App\Support\BoardVisibility;
 use App\Support\TransactionGuard;
 use Exception;
@@ -322,6 +323,10 @@ class CashbackService
         }
 
         $totalCashback = $query->sum('amount');
+        // ส่วนที่ดึงกลับเมื่อคืนเงินออเดอร์ ลงวันที่ตามวันที่ดึง
+        $clawedBack = abs((float) WalletTransaction::whereIn('reference_type', ['OrderCashbackClawback', ShopRefundService::REF_CASHBACK_CLAWBACK])
+            ->when($startDate, fn ($q) => $q->where('created_at', '>=', $startDate))
+            ->when($endDate, fn ($q) => $q->where('created_at', '<=', $endDate))->sum('amount'));
         $totalTransactions = $query->count();
         $averageCashback = $totalTransactions > 0 ? $totalCashback / $totalTransactions : 0;
 
@@ -357,6 +362,8 @@ class CashbackService
 
         return [
             'total_cashback' => $totalCashback,
+            'clawed_back' => round($clawedBack, 2),
+            'net_cashback' => round($totalCashback - $clawedBack, 2),
             'total_transactions' => $totalTransactions,
             'total_orders' => (clone $query)->distinct()->count('reference_id'),
             'active_settings' => CashbackSetting::where('is_active', true)->count(),

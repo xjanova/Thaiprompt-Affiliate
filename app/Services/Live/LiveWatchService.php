@@ -4,6 +4,7 @@ namespace App\Services\Live;
 
 use App\Exceptions\LiveException;
 use App\Models\LiveSession;
+use App\Models\PartyBlock;
 use App\Models\StoreFollower;
 use App\Models\User;
 use App\Models\VendorStore;
@@ -41,16 +42,20 @@ class LiveWatchService
 
     /**
      * หน้ารวมไลฟ์: กำลังไลฟ์ (คนดูมากก่อน) + กำลังจะมา + ย้อนหลังล่าสุด
+     * ส่ง $viewer มา = ตัดไลฟ์ของคนที่เขาบล็อกไว้ออก
      *
      * @return array{live: array<int, array<string, mixed>>, upcoming: array<int, array<string, mixed>>, replays: array<int, array<string, mixed>>}
      */
-    public function listing(): array
+    public function listing(?User $viewer = null): array
     {
         if (! $this->settings->enabled()) {
             return ['live' => [], 'upcoming' => [], 'replays' => []];
         }
 
-        $base = fn () => LiveSession::with('store')->whereHas('store', fn ($q) => $q->where('is_active', true));
+        // ผู้ใช้บล็อกใครไว้ (บทบาทไหนก็ตาม) = ไม่เห็นไลฟ์ของคนนั้น
+        $hidden = $viewer ? PartyBlock::where('blocker_user_id', $viewer->id)->pluck('blocked_user_id')->all() : [];
+        $base = fn () => LiveSession::with('store')->whereHas('store', fn ($q) => $q->where('is_active', true))
+            ->when($hidden !== [], fn ($q) => $q->whereNotIn('user_id', $hidden));
 
         $live = $base()->live()->orderByDesc('viewer_count')->orderByDesc('started_at')->limit(24)->get();
         $upcoming = $base()->where('status', LiveSession::STATUS_SCHEDULED)

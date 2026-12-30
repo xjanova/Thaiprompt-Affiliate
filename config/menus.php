@@ -969,6 +969,7 @@ return [
                 ['label' => 'คูปองร้าน', 'route' => 'seller.coupons.index'],
                 ['label' => 'โปรโมทสินค้าใหม่', 'route' => 'seller.marketing.select-product'],
                 ['label' => 'QR และป้ายสินค้า', 'route' => 'qr-barcode.index', 'description' => 'ทำ QR ป้ายราคา และป้ายตั้งโต๊ะจากสินค้าในร้าน'],
+                ['label' => 'ป้ายไวนิลหน้าร้าน', 'route' => 'qr-barcode.vinyl', 'description' => 'ดาวน์โหลดป้าย 1-3 เมตร มีชื่อร้านและ QR พร้อมส่งร้านพิมพ์'],
                 ['label' => 'คะแนนและรีวิวร้าน', 'route' => 'seller.store-rating.index'],
                 ['label' => 'รางวัลร้าน / Premium', 'route' => 'seller.achievements.index'],
             ],
@@ -1106,6 +1107,9 @@ return [
             'route' => null,
             'order' => 4.5,
             'permissions' => [],
+            // ซ่อนไว้จนกว่าจะมีแพ็กเกจร้านที่เปิดสิทธิ์รับชำระเงินตรง (App\Support\DirectPayment)
+            'condition' => 'directPaymentOffered',
+            'strict_condition' => true,
             'badge' => 'Enterprise',
             'badge_color' => 'bg-gradient-to-r from-yellow-500 to-amber-500',
             'submenu' => [
@@ -1134,7 +1138,7 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => '📊 ภาพรวม', 'route' => 'seller.analytics.index'],
-                ['label' => '🤖 AI วิเคราะห์ร้าน', 'route' => 'seller.analytics.ai-insights'],
+                ['label' => '💡 คำแนะนำร้าน', 'route' => 'seller.analytics.ai-insights'],
                 ['label' => '👥 กลุ่มลูกค้า', 'route' => 'seller.analytics.segmentation'],
                 ['label' => '🔁 ลูกค้ากลับมาซื้อซ้ำ', 'route' => 'seller.analytics.cohort'],
                 ['label' => '🏆 อันดับสินค้า', 'route' => 'seller.analytics.products'],
@@ -1388,6 +1392,7 @@ return [
                 ['label' => '📁 คลังเอกสารและคลิป', 'route' => 'user.marketing.library.index', 'description' => 'โหลดแผ่นพับ รูป สไลด์ และคลิปช่องไทยพร้อม'],
                 ['label' => 'สตูดิโอ QR และบาร์โค้ด', 'route' => 'qr-barcode.index', 'description' => 'QR จากสินค้าในร้าน ป้ายตั้งโต๊ะ และป้ายราคา'],
                 ['label' => 'คลัง QR ของฉัน', 'route' => 'qr-barcode.library', 'description' => 'ดูยอดสแกนและเปลี่ยนปลายทาง'],
+                ['label' => 'ป้ายไวนิลหน้าร้าน', 'route' => 'qr-barcode.vinyl', 'description' => 'ป้ายติดหน้าร้าน มีชื่อร้านและ QR ของร้านคุณ'],
                 ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator', 'description' => 'ลองทุกบทบาทด้วยอัตราจริงของระบบ'],
                 ['label' => 'จำลองปันผล', 'route' => 'user.mlm.dividend-simulator', 'description' => 'หนึ่งออเดอร์แบ่ง GP ค่าส่ง ค่าหิ้ว และ PV ให้ใครเท่าไร'],
             ],

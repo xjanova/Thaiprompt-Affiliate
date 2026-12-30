@@ -465,6 +465,18 @@ export default function LoginScreen() {
                   )}
                 </View>
 
+                {/* สมัครผ่าน LINE / Facebook / Google สร้างบัญชีได้เลย จึงต้องบอกเงื่อนไขก่อนกด */}
+                <Text style={[typography.caption, styles.legalNote, { color: colors.textMuted }]}>
+                  การเข้าสู่ระบบหรือสมัครถือว่าคุณอายุ 18 ปีขึ้นไป และยอมรับ{' '}
+                  <Text style={[typography.caption, { color: colors.goldDeep }]} accessibilityRole="link" onPress={() => router.push('/terms' as never)}>
+                    เงื่อนไขการใช้งาน
+                  </Text>{' '}
+                  กับ{' '}
+                  <Text style={[typography.caption, { color: colors.goldDeep }]} accessibilityRole="link" onPress={() => router.push('/privacy' as never)}>
+                    นโยบายความเป็นส่วนตัว
+                  </Text>
+                </Text>
+
                 {showSocial &&
                   (showReferral ? (
                     <View style={styles.referral}>
@@ -551,6 +563,10 @@ const styles = StyleSheet.create({
   divider: {
     flex: 1,
     height: 1,
+  },
+  legalNote: {
+    textAlign: 'center',
+    marginTop: spacing.lg,
   },
   socialStack: {
     gap: spacing.md,

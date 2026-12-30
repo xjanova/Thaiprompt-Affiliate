@@ -441,22 +441,28 @@ class NovaTeamRecruitPagesTest extends TestCase
         $this->actingAs($user)->get(route('user.marketing.recruit.analytics', ['days' => 100000]))->assertOk()->assertViewHas('days', 30);
     }
 
-    public function test_recruit_analytics_daily_series_keeps_leads_on_days_without_visits(): void
+    /** ทุกวันอยู่บนกราฟ และแค่เปิดหน้า (ระบบจองสิทธิ์ให้เอง) ไม่ถูกนับเป็นคนสนใจ */
+    public function test_recruit_analytics_counts_people_who_pressed_register_on_every_day(): void
     {
         $user = $this->member();
-        // ลีดเมื่อ 2 วันก่อน ไม่มีการเข้าชมวันนั้นเลย (เดิมจุดนี้หายจากกราฟ)
         LeadLock::create([
             'visitor_identifier' => 'v2', 'team_leader_id' => $user->id,
             'locked_at' => now()->subDays(2), 'expires_at' => now()->addDay(), 'status' => 'locked',
         ]);
+        foreach ([[true, true, true], [true, true, false], [true, false, false], [false, true, true]] as $i => [$unique, $read, $clicked]) {
+            RecruitPageVisit::create([
+                'team_leader_id' => $user->id, 'visitor_identifier' => 'p'.$i, 'visited_at' => now()->subDays(2),
+                'is_unique_visit' => $unique, 'scrolled_to_bottom' => $read, 'clicked_register_button' => $clicked,
+            ]);
+        }
 
-        $daily = $this->actingAs($user)->get(route('user.marketing.recruit.analytics', ['days' => 7]))->assertOk()->viewData('daily');
+        $response = $this->actingAs($user)->get(route('user.marketing.recruit.analytics', ['days' => 7]))->assertOk();
+        $daily = $response->viewData('daily');
 
-        $this->assertGreaterThanOrEqual(8, count($daily));
+        $this->assertCount(7, $daily);
         $day = collect($daily)->first(fn ($d) => $d['date']->toDateString() === now()->subDays(2)->toDateString());
-        $this->assertNotNull($day);
-        $this->assertSame(1, $day['leads']);
-        $this->assertSame(0, $day['visits']);
+        $this->assertSame([3, 1], [$day['visits'], $day['clicks']]);
+        $this->assertSame(['visits' => 3, 'read_to_end' => 2, 'clicked_register' => 1, 'leads' => 1, 'conversions' => 0], $response->viewData('funnel'));
     }
 
     // ── ผู้มุ่งหวัง (ลิงก์เชิญ) ───────────────────────────────

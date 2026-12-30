@@ -613,7 +613,7 @@ export default function SettingsScreen() {
             onPress={() => router.push('/favorite-riders' as never)}
           />
         )}
-        {isAuthenticated && (
+        {isAuthenticated && isFeatureEnabled('DIGITAL_GIFTS_ENABLED') && (
           <MenuRow
             icon="medal"
             title="ตู้ของขวัญ / ของแต่ง"
@@ -629,7 +629,7 @@ export default function SettingsScreen() {
             onPress={() => router.push('/blocked-parties' as never)}
           />
         )}
-        {isAuthenticated && (
+        {isAuthenticated && isFeatureEnabled('NETWORK_CONTENT_ENABLED') && (
           <MenuRow
             icon="globe"
             title="จัดการบนเว็บไซต์"

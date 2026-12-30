@@ -390,6 +390,12 @@ export default function EveChatScreen() {
           ListHeaderComponent={
             <View style={styles.hero}>
               <EveAvatar size={104} crop emotion={talking ? 'talking' : busy ? 'thinking' : EMOTION[mood]} />
+              <Pressable onPress={() => router.push('/privacy' as never)} accessibilityRole="link" style={styles.aiNotice}>
+                <Text style={[typography.caption, styles.aiNoticeText, { color: colors.textMuted }]}>
+                  ข้อความ รูป และเสียงที่ส่ง จะไปประมวลผลที่ผู้ให้บริการ AI ภายนอก อย่าส่งรหัสผ่านหรือเลขบัตร{' '}
+                  <Text style={[typography.caption, { color: colors.goldDeep }]}>ดูนโยบาย</Text>
+                </Text>
+              </Pressable>
             </View>
           }
           ListFooterComponent={
@@ -499,6 +505,13 @@ export default function EveChatScreen() {
 }
 
 const styles = StyleSheet.create({
+  aiNotice: {
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  aiNoticeText: {
+    textAlign: 'center',
+  },
   flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
   headerRight: { flexDirection: 'row', gap: spacing.sm },

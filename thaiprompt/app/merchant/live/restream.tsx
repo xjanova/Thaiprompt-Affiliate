@@ -46,6 +46,7 @@ import {
   type RestreamDestinationInput,
   type SellerRestreamInfo,
 } from '@/services/api/sellerLiveApi';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, radii, spacing, typography, type Tone } from '@/theme';
 
 /** บันทึกปลายทางได้สูงสุด (LiveRestreamService::saveDestination) */
@@ -75,7 +76,7 @@ const billingBadge = (b: RestreamBilling): { label: string; tone: Tone } => {
   return { label: 'ฟรี', tone: 'success' };
 };
 
-export default function SellerLiveRestreamScreen() {
+function SellerLiveRestreamScreenContent() {
   const { colors } = useTheme();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
@@ -626,6 +627,18 @@ const DestinationRow: React.FC<DestinationRowProps> = ({ destination: d, busy, o
     </Card3D>
   );
 };
+
+/** build Play ปิดหน้านี้ (ลิงก์จากแจ้งเตือนหรือ Eve ยังพามาถึงได้) */
+export default function SellerLiveRestreamScreen() {
+  if (!isFeatureEnabled('LIVE_RESTREAM_ENABLED')) {
+    return (
+      <Screen title="ส่งต่อไลฟ์">
+        <EmptyState title="ยังไม่มีในแอปรุ่นนี้" message="ไลฟ์ในแอปได้ตามปกติ" />
+      </Screen>
+    );
+  }
+  return <SellerLiveRestreamScreenContent />;
+}
 
 const styles = StyleSheet.create({
   flex: {

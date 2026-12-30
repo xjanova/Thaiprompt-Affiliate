@@ -234,6 +234,8 @@ export const requestLocationPermission = async (showAlert = true): Promise<boole
  * ต้องขอ foreground ก่อน
  */
 export const requestBackgroundLocationPermission = async (showAlert = true): Promise<boolean> => {
+  // Android ไม่ประกาศสิทธิ์นี้แล้ว (ไรเดอร์ใช้ foreground service) — ขอไปก็มีแต่ error
+  if (Platform.OS === 'android') return false;
   try {
     // ตรวจสอบว่าได้ foreground permission ก่อนหรือยัง
     const foregroundResult = await checkLocationPermission();

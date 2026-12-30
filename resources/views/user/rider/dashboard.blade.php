@@ -64,11 +64,15 @@
     }
     $lampsOff = count(array_filter($lamps, fn (array $lamp) => $lamp[2] !== 'ok'));
 
+    // อัตราส่งสำเร็จชุดเดียวกับที่ร้านและลูกค้าเห็น (งานที่กำลังวิ่งและงานที่ลูกค้ายกเลิกไม่ถือว่าพลาด)
+    $delivery = app(\App\Services\Rider\RiderDeliveryStats::class)->for((int) $rider->id);
+    $deliveryText = $delivery['rate'] === null ? 'รายได้สะสม ฿'.$ui::money($stats['total_earnings']) : 'ส่งสำเร็จ '.$delivery['rate'].'% ใน 6 เดือน · รายได้สะสม ฿'.$ui::money($stats['total_earnings']);
+
     // การ์ดตัวเลข: [ป้ายไทย, ป้ายอังกฤษ, ค่า, ภาพ, ข้อความท้าย, ลิงก์]
     $kpis = [
         ['ยอดในกระเป๋าไรเดอร์', 'Wallet', '฿'.$ui::money($rd['wallet_balance'] ?? 0), 'icons/wallet', 'ดูรายได้และถอนเงิน', route('user.rider.earnings')],
         ['รายได้สัปดาห์นี้', 'This week', '฿'.$ui::money($weekEarnings['gross_earnings'] ?? 0), 'deco/coins', number_format((int) ($weekEarnings['completed_jobs'] ?? 0)).' งาน', route('user.rider.earnings', ['period' => 'week'])],
-        ['งานสำเร็จทั้งหมด', 'Completed', number_format($stats['completed_jobs']), 'deco/garland', 'อัตราสำเร็จ '.number_format((float) $stats['completion_rate'], 0).'% · รายได้สะสม ฿'.$ui::money($stats['total_earnings']), route('user.rider.jobs', ['tab' => 'history'])],
+        ['งานสำเร็จทั้งหมด', 'Completed', number_format($stats['completed_jobs']), 'deco/garland', $deliveryText, route('user.rider.jobs', ['tab' => 'history'])],
         ['คะแนนจากลูกค้า', 'Rating', $stats['rating_count'] > 0 ? number_format((float) $stats['rating'], 1) : '—', 'deco/crystal', $stats['rating_count'] > 0 ? number_format($stats['rating_count']).' รีวิว · '.number_format((int) ($rd['hearts_count'] ?? 0)).' หัวใจ' : 'ส่งงานแรกแล้วลูกค้าจะให้คะแนนได้', null],
     ];
 

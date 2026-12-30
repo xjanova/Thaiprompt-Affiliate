@@ -15,6 +15,7 @@ use App\Services\AdminApp\CustomerRequestQueue;
 use App\Services\AdminApp\FortuneBillBuckets;
 use App\Services\AdminApp\FortuneBillPresenter;
 use App\Services\AdminApp\StuckReadingFinder;
+use App\Services\Analytics\SalesBySource;
 use App\Services\LineFortuneService;
 use App\Services\LineGatekeeperService;
 use App\Support\SafeLog;
@@ -104,7 +105,8 @@ class OpsSummaryController extends Controller
                 'total' => $today,
                 'fortune' => $revenueToday['fortune'],
                 'marketplace' => $revenueToday['marketplace'],
-                'other' => 0.0,
+                // ตลาดไทยพร้อม หน้าร้าน ฝากซื้อ บริการช่าง โรงแรม และแพ็กเกจร้าน
+                'other' => $revenueToday['other'],
                 'currency' => 'THB',
                 'hourly' => $revenueToday['hourly'],
                 'as_of' => $now->toIso8601String(),
@@ -506,11 +508,11 @@ class OpsSummaryController extends Controller
     // ────────────────────────────────────────────────────────────
 
     /**
-     * เงินเข้าจริงในช่วงเวลา — ดูดวง (บิลที่กลายเป็นจ่ายแล้ว) + ออเดอร์ร้านค้าที่จ่ายแล้ว
+     * เงินเข้าจริงในช่วงเวลา — ดูดวง (บิลที่กลายเป็นจ่ายแล้ว) + ออเดอร์ร้านค้าที่จ่ายแล้ว + แหล่งอื่น
      *
-     * ส่วนที่อ่านไม่ได้ = null + ชื่ออยู่ใน degraded (revenue_fortune / revenue_marketplace) · complete = false
+     * ส่วนที่อ่านไม่ได้ = null + ชื่ออยู่ใน degraded (revenue_fortune / revenue_marketplace / revenue_other) · complete = false
      *
-     * @return array{total: float, fortune: float|null, marketplace: float|null, hourly: array<int, array{hour: int, amount: float}>, complete: bool}
+     * @return array{total: float, fortune: float|null, marketplace: float|null, other: float|null, hourly: array<int, array{hour: int, amount: float}>, complete: bool}
      */
     private function revenue(CarbonInterface $from, CarbonInterface $to, bool $withHourly): array
     {
@@ -528,11 +530,23 @@ class OpsSummaryController extends Controller
             ->whereNotNull('paid_at')
             ->where('paid_at', '>=', $from)
             ->where('paid_at', '<=', $to)
-            ->selectRaw('HOUR(paid_at) AS h, COALESCE(SUM(total_amount), 0) AS s')
+            // หักส่วนที่คืนลูกค้าแล้ว ตรงกับยอดขายหน้าภาพรวม
+            ->selectRaw('HOUR(paid_at) AS h, COALESCE(SUM(total_amount - LEAST(COALESCE(refunded_amount, 0), total_amount)), 0) AS s')
             ->groupByRaw('HOUR(paid_at)')
             ->toBase()
             ->get()
             ->all());
+
+        // แหล่งอื่นใช้นิยามเดียวกับหน้าภาพรวมของแพลตฟอร์ม
+        $other = $this->section('revenue_other', function () use ($from, $to) {
+            $rows = [];
+            foreach (array_diff(array_keys(SalesBySource::SOURCES), ['shop', 'fortune']) as $source) {
+                array_push($rows, ...DB::query()->fromSub(app(SalesBySource::class)->rows($source, $from, $to), 's')
+                    ->selectRaw('HOUR(at) AS h, COALESCE(SUM(gross - refunded), 0) AS s')->groupByRaw('HOUR(at)')->get()->all());
+            }
+
+            return $rows;
+        });
 
         $sum = function (?array $rows) use (&$hours): ?float {
             if ($rows === null) {
@@ -550,6 +564,7 @@ class OpsSummaryController extends Controller
 
         $fortuneTotal = $sum($fortune);
         $marketTotal = $sum($marketplace);
+        $otherTotal = $sum($other);
 
         $hourly = [];
         if ($withHourly) {
@@ -559,11 +574,12 @@ class OpsSummaryController extends Controller
         }
 
         return [
-            'total' => round((float) $fortuneTotal + (float) $marketTotal, 2),
+            'total' => round((float) $fortuneTotal + (float) $marketTotal + (float) $otherTotal, 2),
             'fortune' => $fortuneTotal,
             'marketplace' => $marketTotal,
+            'other' => $otherTotal,
             'hourly' => $hourly,
-            'complete' => $fortuneTotal !== null && $marketTotal !== null,
+            'complete' => $fortuneTotal !== null && $marketTotal !== null && $otherTotal !== null,
         ];
     }
 

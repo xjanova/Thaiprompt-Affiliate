@@ -15,3 +15,6 @@ export const MEMBER_TYPE_TEXTS: Record<MemberType, { title: string; desc: string
 
 /** การ์ดท้ายหน้าชวนเพื่อน */
 export const INVITE_NOTE = 'ชวนเพื่อนมาใช้งานด้วยกัน ดูรายละเอียดบนเว็บไซต์';
+
+/** การ์ดท้ายหน้าชวนเพื่อนของ build Play (ไม่มีปุ่มไปเว็บ จึงไม่ชี้ไปเว็บ) */
+export const INVITE_NOTE_PLAIN = 'ชวนเพื่อนมาใช้งานด้วยกัน';

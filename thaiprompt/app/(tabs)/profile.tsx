@@ -712,24 +712,28 @@ export default function ProfileScreen() {
           )}
 
           {/* PLAY-17: จัดการบัญชีบนเว็บไซต์ (ล็อกอินให้อัตโนมัติ) */}
-          <MenuGroup title="เว็บไซต์">
-            <MenuRow
-              icon="globe"
-              title="จัดการบนเว็บไซต์"
-              subtitle="เปิดเว็บไซต์ เข้าสู่ระบบให้อัตโนมัติ"
-              onPress={() => {
-                openWebsite('/user').catch(() => {});
-              }}
-            />
+          <MenuGroup title={isFeatureEnabled('NETWORK_CONTENT_ENABLED') ? 'เว็บไซต์' : 'พื้นที่'}>
+            {isFeatureEnabled('NETWORK_CONTENT_ENABLED') && (
+              <MenuRow
+                icon="globe"
+                title="จัดการบนเว็บไซต์"
+                subtitle="เปิดเว็บไซต์ เข้าสู่ระบบให้อัตโนมัติ"
+                onPress={() => {
+                  openWebsite('/user').catch(() => {});
+                }}
+              />
+            )}
             {/* เอกสารแต่ละสิทธิ์และคลิปช่องไทยพร้อม อยู่บนเว็บที่เดียว (ตรวจสิทธิ์ที่เซิร์ฟเวอร์ทุกครั้งที่โหลด) */}
-            <MenuRow
-              icon="megaphone"
-              title="เครื่องมือการตลาด"
-              subtitle="โหลดแผ่นพับ รูป สไลด์ และดูคลิปช่องไทยพร้อม"
-              onPress={() => {
-                openWebsite('/user/marketing/library').catch(() => {});
-              }}
-            />
+            {isFeatureEnabled('NETWORK_CONTENT_ENABLED') && (
+              <MenuRow
+                icon="megaphone"
+                title="เครื่องมือการตลาด"
+                subtitle="โหลดแผ่นพับ รูป สไลด์ และดูคลิปช่องไทยพร้อม"
+                onPress={() => {
+                  openWebsite('/user/marketing/library').catch(() => {});
+                }}
+              />
+            )}
             {/* แผนที่ผู้จัดการเขต — ทำใหม่ในแอปแล้ว (2026-12-22 เจ้าของสั่ง: ไม่ส่งไปหน้าเว็บ) */}
             <MenuRow
               icon="map-trifold"

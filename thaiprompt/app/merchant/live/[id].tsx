@@ -95,6 +95,7 @@ import {
   type SellerLiveSession,
   type SellerRestreamInfo,
 } from '@/services/api/sellerLiveApi';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, radii, spacing, typography, type Tone } from '@/theme';
 
 /** รอแผ่นเลือกสินค้าปิดให้สุดก่อนเปิดแผ่นตั้งราคา (iOS เปิด Modal ซ้อนระหว่างอีกอันกำลังปิดไม่ได้) */
@@ -121,6 +122,9 @@ const formatElapsed = (ms: number): string => {
 
 /** ที่อยู่เซิร์ฟเวอร์ + คีย์ ต่อกันเป็นลิงก์เดียว (Larix ใส่ช่องเดียว) */
 const joinIngestUrl = (url: string, key: string): string => (url.endsWith('/') ? `${url}${key}` : `${url}/${key}`);
+
+/** ส่งต่อไลฟ์เป็นบริการดิจิทัลที่คิดเงิน — build Play ไม่แสดง */
+const restreamOn = isFeatureEnabled('LIVE_RESTREAM_ENABLED');
 
 export default function SellerLiveControlScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -287,7 +291,8 @@ export default function SellerLiveControlScreen() {
   );
 
   // ---------- ปลายทางส่งต่อ (เฉพาะไลฟ์โหมด RTMPS ที่ยังไม่จบ) ----------
-  const needRestream = !!session && session.supports_restream && !isLiveFinished(session.status);
+  const needRestream =
+    restreamOn && !!session && session.supports_restream && !isLiveFinished(session.status);
   const loadRestream = useCallback(async () => {
     if (restreamBusyRef.current) return;
     restreamBusyRef.current = true;
@@ -370,7 +375,7 @@ export default function SellerLiveControlScreen() {
     () => (restream?.billing.enabled ? restream.destinations.filter((d) => d.is_active) : []),
     [restream]
   );
-  const canPickDestinations = !!session && session.supports_restream && session.status === 'scheduled' && activeDestinations.length > 0;
+  const canPickDestinations = restreamOn && !!session && session.supports_restream && session.status === 'scheduled' && activeDestinations.length > 0;
 
   const toggleDestination = (d: RestreamDestination) => {
     setSelectedDest((prev) => {
@@ -736,7 +741,7 @@ export default function SellerLiveControlScreen() {
     (d) => !runningOutputs.some((o) => o.destination_id === d.id)
   );
   const showOutputs =
-    session.outputs.length > 0 || (isLive && session.supports_restream && !!restream?.billing.enabled);
+    session.outputs.length > 0 || (restreamOn && isLive && session.supports_restream && !!restream?.billing.enabled);
   const shownComments = [...comments].reverse();
   const visibleComments = showAllComments ? shownComments : shownComments.slice(0, COMMENTS_PREVIEW);
 
@@ -789,7 +794,7 @@ export default function SellerLiveControlScreen() {
             />
           ))
         )}
-        {isLive && session.supports_restream && !!restream?.billing.enabled && (
+        {restreamOn && isLive && session.supports_restream && !!restream?.billing.enabled && (
           <View style={[styles.addOutputs, { borderTopColor: colors.divider }]}>
             {runningOutputs.length >= maxTargets ? (
               <Text style={[typography.caption, { color: colors.textMuted }]}>
@@ -1099,7 +1104,7 @@ export default function SellerLiveControlScreen() {
           <Card3D padding={spacing.lg} radius={radii.lg} style={styles.block}>
             {status === 'scheduled' && (
               <>
-                {session.supports_restream && (
+                {restreamOn && session.supports_restream && (
                   <RestreamPicker
                     info={restream}
                     error={restreamError}

@@ -1,174 +1,41 @@
 @extends('layouts.hotel-admin')
 
-@section('title', 'Booking Details')
-@section('page-title', 'Booking Details')
+@section('title', 'การจอง '.$booking->booking_number)
+@section('page-title', 'การจอง '.$booking->booking_number)
+
+@php
+    [$label, $tone] = \App\Services\Analytics\HotelAnalytics::STATUSES[$booking->status];
+    $day = fn ($at) => $at->locale('th')->isoFormat('dddd D MMMM').' '.($at->year + 543);
+    $stay = [
+        'ห้อง' => ($booking->roomType->name ?? 'ไม่พบแบบห้อง').' จำนวน '.$booking->number_of_rooms.' ห้อง',
+        'เช็กอิน' => $day($booking->check_in_date),
+        'เช็กเอาต์' => $day($booking->check_out_date).' ('.$booking->number_of_nights.' คืน)',
+        'ผู้เข้าพัก' => 'ผู้ใหญ่ '.$booking->number_of_adults.' เด็ก '.$booking->number_of_children,
+        'คำขอพิเศษ' => $booking->special_requests ?: 'ไม่มี',
+    ] + ($booking->status === 'cancelled' ? ['เหตุผลที่ยกเลิก' => $booking->cancellation_reason ?: 'ไม่ได้ระบุ'] : []);
+    $net = $booking->hotel_net_amount ?? $booking->subtotal - $booking->discount_amount - $booking->platform_gp_amount;
+@endphp
 
 @section('content')
-<div class="container-fluid p-4">
-    {{-- Header --}}
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body bg-gradient-primary text-white rounded">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h2 class="mb-2"><i class="fas fa-file-alt me-2"></i>Booking #{{ $id ?? 'XXXXX' }}</h2>
-                            <p class="mb-0 opacity-75">View and manage booking details</p>
-                        </div>
-                        <div>
-                            <a href="{{ route('hotel-admin.bookings.index') }}" class="btn btn-light">
-                                <i class="fas fa-arrow-left me-2"></i>Back to List
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Status Cards --}}
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <i class="fas fa-calendar-check fa-2x text-primary mb-2"></i>
-                    <h6>Status</h6>
-                    <span class="badge bg-warning">Pending</span>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <i class="fas fa-dollar-sign fa-2x text-success mb-2"></i>
-                    <h6>Total Amount</h6>
-                    <h4 class="mb-0">฿0.00</h4>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <i class="fas fa-bed fa-2x text-info mb-2"></i>
-                    <h6>Rooms</h6>
-                    <h4 class="mb-0">1</h4>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <i class="fas fa-moon fa-2x text-purple mb-2"></i>
-                    <h6>Nights</h6>
-                    <h4 class="mb-0">1</h4>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Details --}}
-    <div class="row">
-        <div class="col-lg-8">
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white">
-                    <h5 class="mb-0"><i class="fas fa-user me-2"></i>Guest Information</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="text-muted small">Name</label>
-                            <p class="mb-0 fw-bold">-</p>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="text-muted small">Email</label>
-                            <p class="mb-0 fw-bold">-</p>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="text-muted small">Phone</label>
-                            <p class="mb-0 fw-bold">-</p>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="text-muted small">Number of Guests</label>
-                            <p class="mb-0 fw-bold">-</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white">
-                    <h5 class="mb-0"><i class="fas fa-hotel me-2"></i>Booking Details</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="text-muted small">Hotel</label>
-                            <p class="mb-0 fw-bold">-</p>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="text-muted small">Room Type</label>
-                            <p class="mb-0 fw-bold">-</p>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="text-muted small">Check-In</label>
-                            <p class="mb-0 fw-bold">-</p>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="text-muted small">Check-Out</label>
-                            <p class="mb-0 fw-bold">-</p>
-                        </div>
-                        <div class="col-12 mb-3">
-                            <label class="text-muted small">Special Requests</label>
-                            <p class="mb-0">-</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-4">
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white">
-                    <h5 class="mb-0"><i class="fas fa-tasks me-2"></i>Actions</h5>
-                </div>
-                <div class="card-body">
-                    <div class="d-grid gap-2">
-                        <button class="btn btn-success">
-                            <i class="fas fa-check me-2"></i>Confirm Booking
-                        </button>
-                        <button class="btn btn-info">
-                            <i class="fas fa-door-open me-2"></i>Check In
-                        </button>
-                        <button class="btn btn-warning">
-                            <i class="fas fa-edit me-2"></i>Edit Booking
-                        </button>
-                        <button class="btn btn-danger">
-                            <i class="fas fa-times me-2"></i>Cancel Booking
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white">
-                    <h5 class="mb-0"><i class="fas fa-history me-2"></i>Activity Log</h5>
-                </div>
-                <div class="card-body">
-                    <div class="timeline">
-                        <p class="text-muted small text-center">No activity yet</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+<div class="hotel-page an-page">
+    <a class="an-link" href="{{ route('hotel-admin.bookings.index') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>การจองทั้งหมด</a>
+    <div class="an-two">
+        <section class="an-card">
+            <div class="an-card-h"><h2>{{ $booking->guest_name }} <span class="an-tag {{ $tone }}">{{ $label }}</span></h2><p>จองเมื่อ {{ $day($booking->created_at) }}</p></div>
+            @foreach($stay as $name => $value)
+                <div class="an-sum"><span>{{ $name }}</span><strong style="text-align:right; overflow-wrap:anywhere;">{{ $value }}</strong></div>
+            @endforeach
+            <div class="an-sum"><span>ติดต่อ</span><span style="text-align:right"><a class="an-link" href="tel:{{ $booking->guest_phone }}">{{ $booking->guest_phone }}</a><br><a class="an-link" href="mailto:{{ $booking->guest_email }}" style="overflow-wrap:anywhere">{{ $booking->guest_email }}</a></span></div>
+        </section>
+        <section class="an-card">
+            <div class="an-card-h"><h2>เงินของการจองนี้</h2><p>{{ $booking->payment_status === 'paid' ? 'ลูกค้าจ่ายแล้ว'.($booking->payment_date ? 'เมื่อ '.$day($booking->payment_date) : '') : ($booking->payment_status === 'refunded' ? 'คืนเงินแล้ว' : 'ลูกค้ายังไม่จ่าย') }}</p></div>
+            <div class="an-sum"><span>ลูกค้าจ่ายทั้งหมด</span><b>฿{{ number_format($booking->total_amount, 2) }}</b></div>
+            <div class="an-sum"><span>ภาษีมูลค่าเพิ่ม</span><b>฿{{ number_format($booking->tax_amount, 2) }}</b></div>
+            <div class="an-sum"><span>GP ของแพลตฟอร์ม</span><b>฿{{ number_format($booking->platform_gp_amount, 2) }}</b></div>
+            @if($booking->refund_amount > 0)<div class="an-sum"><span>คืนลูกค้า</span><b>฿{{ number_format($booking->refund_amount, 2) }}</b></div>@endif
+            <div class="an-sum"><span>ส่วนของโรงแรม</span><b>฿{{ number_format($net, 2) }}</b></div>
+            <div class="an-foot" style="padding-top:12px">การยืนยันหรือยกเลิกการจองทำโดยผู้ดูแลแพลตฟอร์ม</div>
+        </section>
     </div>
 </div>
-
-<style>
-.bg-gradient-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-.text-purple {
-    color: #764ba2;
-}
-</style>
 @endsection

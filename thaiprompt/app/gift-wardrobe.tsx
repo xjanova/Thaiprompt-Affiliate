@@ -16,6 +16,7 @@ import { Text } from '@/components/ui/Text';
 import { CosmeticBadge, DecoratedName, FramedAvatar } from '@/components/gifts';
 import { PersonAvatar } from '@/components/people/PersonAvatar';
 import { useAuthStore } from '@/stores/authStore';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import {
   cosmeticKindLabel,
@@ -39,7 +40,7 @@ const statusText = (c: OwnedCosmetic): string => {
   return `ใช้ได้ถึง ${new Date(t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}`;
 };
 
-export default function GiftWardrobeScreen() {
+function GiftWardrobeScreenContent() {
   const { colors } = useTheme();
   const user = useAuthStore((s) => s.user);
   const [data, setData] = useState<CosmeticInventory | null>(null);
@@ -229,6 +230,18 @@ export default function GiftWardrobeScreen() {
       )}
     </Screen>
   );
+}
+
+/** build Play ปิดหน้านี้ (ลิงก์จากแจ้งเตือนหรือ Eve ยังพามาถึงได้) */
+export default function GiftWardrobeScreen() {
+  if (!isFeatureEnabled('DIGITAL_GIFTS_ENABLED')) {
+    return (
+      <Screen title="ตู้ของขวัญ">
+        <EmptyState title="ยังไม่มีในแอปรุ่นนี้" message="ให้ทิปไรเดอร์และร้านได้ในหน้าออเดอร์" />
+      </Screen>
+    );
+  }
+  return <GiftWardrobeScreenContent />;
 }
 
 const styles = StyleSheet.create({

@@ -166,6 +166,8 @@ export const useRiderPermissionFlow = (options: { onServerUpdated?: () => void }
   // ---------- 2) ตำแหน่งตลอดเวลา (ไม่บังคับ) ----------
   const offerBackground = useCallback(
     async (opts: { force?: boolean } = {}): Promise<boolean> => {
+      // Android ติดตามผ่าน foreground service ด้วยสิทธิ์ "ขณะใช้แอป" ได้อยู่แล้ว — แอปไม่ขอตำแหน่งเบื้องหลัง (services/location.ts)
+      if (Platform.OS === 'android') return false;
       const state = await refreshPermissions();
       if (!state.foreground) return false;
       if (state.background) return true;

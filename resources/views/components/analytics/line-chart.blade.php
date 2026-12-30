@@ -41,7 +41,7 @@
     $anHas = collect($anData)->contains(fn ($s) => array_sum($s['now']) + array_sum($s['before']) > 0);
 @endphp
 @if(! $anHas)
-    <x-royal.empty title="ยังไม่มียอดในช่วงเวลานี้" text="ลองเลือกช่วงเวลาที่ยาวขึ้น" icon="fa-chart-line" />
+    <div class="an-empty"><i class="fas fa-chart-line" aria-hidden="true"></i><strong>ยังไม่มียอดในช่วงเวลานี้</strong><p>ลองเลือกช่วงเวลาที่ยาวขึ้น</p></div>
 @else
 <div x-data="anLineChart(@js(['labels' => $labels, 'previousLabels' => array_values($previousLabels), 'series' => array_map(fn ($s) => ['now' => $s['now'], 'before' => $s['before'], 'top' => $s['top'], 'unit' => $s['unit'], 'label' => $s['label']], $anData), 'on' => $anFirst]))">
     <div class="an-chart-h">
@@ -84,10 +84,10 @@
         </div>
     @endforeach
     @if($open)<p class="an-note">จุดสุดท้ายยังไม่จบ ทั้งสองเส้นนับถึงเวลาเดียวกัน</p>@endif
-    <details class="mt-2">
-        <summary class="tr-link cursor-pointer inline-flex items-center min-h-[40px]">ดูเป็นตาราง</summary>
-        <div class="tr-table-wrap mt-2" style="max-height:340px; overflow:auto;">
-            <table class="tr-table">
+    <details class="an-details">
+        <summary class="an-link">ดูเป็นตาราง</summary>
+        <div class="an-scroll">
+            <table class="an-table">
                 <thead><tr><th>เวลา</th>@foreach($anData as $s)<th class="num">{{ $s['label'] }}</th><th class="num">ช่วงก่อน</th>@endforeach</tr></thead>
                 <tbody>
                     @foreach($labels as $i => $label)

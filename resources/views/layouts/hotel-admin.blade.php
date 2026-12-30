@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="an-plain">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Hotel Admin') - {{ config('app.name', 'Laravel') }}</title>
+    <title>@yield('title', 'จัดการโรงแรม') - {{ config('app.name', 'Laravel') }}</title>
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800|noto-sans-thai:400,500,600,700,800&display=swap" rel="stylesheet" />
 
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -26,7 +26,7 @@
         }
 
         body {
-            font-family: 'Inter', sans-serif;
+            font-family: 'Inter', 'Noto Sans Thai', 'Leelawadee UI', Thonburi, sans-serif;
             background: #f8fafc;
             color: #1e293b;
         }
@@ -224,7 +224,16 @@
         }
 
         /* Responsive */
+        [x-cloak] { display: none !important; }
+        .hotel-page { padding: 24px 30px 60px; }
+
         @media (max-width: 768px) {
+            .topbar { padding: 12px 16px; }
+            .topbar-left { display: flex; align-items: center; gap: 12px; }
+            .topbar-left h1 { font-size: 19px; }
+            .topbar-btn { padding: 8px 12px; white-space: nowrap; }
+            .hotel-page { padding: 16px 14px 48px; }
+
             .hotel-admin-sidebar {
                 transform: translateX(-100%);
                 transition: transform 0.3s ease;
@@ -256,6 +265,7 @@
         }
     </style>
 
+    @vite(['resources/css/analytics.css', 'resources/js/app.js'])
     @stack('styles')
 </head>
 <body>
@@ -267,85 +277,85 @@
                     <i class="fas fa-hotel"></i>
                 </div>
                 <div class="sidebar-logo-text">
-                    <h2>Hotel Admin</h2>
-                    <p>Management Portal</p>
+                    <h2>จัดการโรงแรม</h2>
+                    <p>ไทยพร้อม</p>
                 </div>
             </a>
         </div>
 
         <div class="sidebar-menu">
             <div class="sidebar-menu-section">
-                <div class="sidebar-menu-title">Main Menu</div>
+                <div class="sidebar-menu-title">เมนูหลัก</div>
                 <div class="sidebar-menu-item">
                     <a href="{{ route('hotel-admin.dashboard') }}" class="sidebar-menu-link {{ request()->routeIs('hotel-admin.dashboard') ? 'active' : '' }}">
                         <i class="fas fa-home sidebar-menu-icon"></i>
-                        <span>Dashboard</span>
+                        <span>ภาพรวม</span>
                     </a>
                 </div>
                 <div class="sidebar-menu-item">
                     <a href="{{ route('hotel-admin.bookings.index') }}" class="sidebar-menu-link {{ request()->routeIs('hotel-admin.bookings.*') ? 'active' : '' }}">
                         <i class="fas fa-calendar-check sidebar-menu-icon"></i>
-                        <span>Bookings</span>
+                        <span>การจอง</span>
                     </a>
                 </div>
                 @if(auth()->user()->is_admin)
                 <div class="sidebar-menu-item">
                     <a href="{{ route('hotel-admin.hotels.index') }}" class="sidebar-menu-link {{ request()->routeIs('hotel-admin.hotels.*') ? 'active' : '' }}">
                         <i class="fas fa-building sidebar-menu-icon"></i>
-                        <span>Hotels</span>
+                        <span>โรงแรมทั้งหมด</span>
                     </a>
                 </div>
                 @else
                 <div class="sidebar-menu-item">
                     <a href="{{ route('hotel-admin.hotel.settings') }}" class="sidebar-menu-link {{ request()->routeIs('hotel-admin.hotel.settings') ? 'active' : '' }}">
                         <i class="fas fa-building sidebar-menu-icon"></i>
-                        <span>My Hotel</span>
+                        <span>ข้อมูลโรงแรม</span>
                     </a>
                 </div>
                 @endif
                 <div class="sidebar-menu-item">
                     <a href="{{ route('hotel-admin.rooms.index') }}" class="sidebar-menu-link {{ request()->routeIs('hotel-admin.rooms.*') ? 'active' : '' }}">
                         <i class="fas fa-bed sidebar-menu-icon"></i>
-                        <span>Rooms</span>
+                        <span>ห้องพัก</span>
                     </a>
                 </div>
                 <div class="sidebar-menu-item">
                     <a href="{{ route('hotel-admin.reviews.index') }}" class="sidebar-menu-link {{ request()->routeIs('hotel-admin.reviews.*') ? 'active' : '' }}">
                         <i class="fas fa-star sidebar-menu-icon"></i>
-                        <span>Reviews</span>
+                        <span>รีวิว</span>
                     </a>
                 </div>
             </div>
 
             <div class="sidebar-menu-section">
-                <div class="sidebar-menu-title">Reports & Analytics</div>
+                <div class="sidebar-menu-title">รายงาน</div>
                 <div class="sidebar-menu-item">
                     <a href="{{ route('hotel-admin.reports.revenue') }}" class="sidebar-menu-link {{ request()->routeIs('hotel-admin.reports.revenue') ? 'active' : '' }}">
                         <i class="fas fa-chart-bar sidebar-menu-icon"></i>
-                        <span>Revenue Report</span>
+                        <span>รายได้</span>
                     </a>
                 </div>
                 <div class="sidebar-menu-item">
                     <a href="{{ route('hotel-admin.reports.occupancy') }}" class="sidebar-menu-link {{ request()->routeIs('hotel-admin.reports.occupancy') ? 'active' : '' }}">
                         <i class="fas fa-chart-pie sidebar-menu-icon"></i>
-                        <span>Occupancy Report</span>
+                        <span>อัตราเข้าพัก</span>
                     </a>
                 </div>
             </div>
 
             @if(auth()->user()->is_admin)
             <div class="sidebar-menu-section">
-                <div class="sidebar-menu-title">Super Admin</div>
+                <div class="sidebar-menu-title">ผู้ดูแลระบบ</div>
                 <div class="sidebar-menu-item">
                     <a href="{{ route('admin.dashboard') }}" class="sidebar-menu-link">
                         <i class="fas fa-crown sidebar-menu-icon"></i>
-                        <span>All Dashboards</span>
+                        <span>หลังบ้าน</span>
                     </a>
                 </div>
                 <div class="sidebar-menu-item">
                     <a href="{{ route('admin.users.index') }}" class="sidebar-menu-link">
                         <i class="fas fa-users sidebar-menu-icon"></i>
-                        <span>Manage Users</span>
+                        <span>จัดการสมาชิก</span>
                     </a>
                 </div>
             </div>
@@ -364,9 +374,9 @@
                     <h4>{{ auth()->user()->name }}</h4>
                     <p>
                         @if(auth()->user()->is_admin)
-                            Super Administrator
+                            ผู้ดูแลระบบ
                         @else
-                            Hotel Administrator
+                            ผู้ดูแลโรงแรม
                         @endif
                     </p>
                 </div>
@@ -378,21 +388,17 @@
     <div class="hotel-admin-content">
         <div class="topbar">
             <div class="topbar-left">
-                <button class="mobile-menu-toggle" onclick="toggleSidebar()">
+                <button class="mobile-menu-toggle" onclick="toggleSidebar()" aria-label="เปิดหรือปิดเมนู">
                     <i class="fas fa-bars"></i>
                 </button>
-                <h1>@yield('page-title', 'Dashboard')</h1>
+                <h1>@yield('page-title', 'ภาพรวม')</h1>
             </div>
             <div class="topbar-right">
-                <a href="{{ route('hotel-admin.dashboard') }}" class="topbar-btn">
-                    <i class="fas fa-chart-line"></i>
-                    View Dashboard
-                </a>
                 <form method="POST" action="{{ route('logout') }}" style="display: inline;">
                     @csrf
                     <button type="submit" class="topbar-btn" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
                         <i class="fas fa-sign-out-alt"></i>
-                        Logout
+                        ออกจากระบบ
                     </button>
                 </form>
             </div>
