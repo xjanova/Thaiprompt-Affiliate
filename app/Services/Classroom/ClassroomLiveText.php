@@ -116,9 +116,10 @@ class ClassroomLiveText
         $titles = app(ZoneManagerQualification::class)->requiredCourses()->map(fn ($c) => '**'.$this->clean($c->title).'**')->implode(', ');
 
         return implode("\n", array_filter([
+            '- กด **เข้ารับการสอบเป็นผู้จัดการเขต** ในหน้าคุณสมบัติผู้จัดการเขต',
             $titles !== '' ? '- **เรียนจบ** ทุกบทของหลักสูตรเหล่านี้: '.$titles : null,
-            $titles !== '' ? '- **สอบผ่าน** ครบทุกหลักสูตรข้างบน' : null,
-            '- มี **บิลที่เสร็จสิ้นและแบ่งปันผลแล้ว** ในอำเภอที่คุณจองไว้ อย่างน้อย '.$this->num(ZoneManagerQualification::minBills()).' บิล นับตั้งแต่วันที่จอง บิลที่คืนเงินไม่นับ',
+            $titles !== '' ? '- **สอบผ่าน** ครบทุกหลักสูตรข้างบน แล้วจึงมีสิทธิ์จองเขต' : null,
+            '- มี **บิลที่เสร็จสิ้นและแบ่งปันผลแล้ว** ในอำเภอที่คุณจองไว้ อย่างน้อย '.$this->num(ZoneManagerQualification::minBills()).' บิล ที่สั่งภายใน '.$this->num(ZoneManagerQualification::trialDays()).' วัน นับจากวันที่จองเขตแรกหลังสอบผ่าน บิลที่คืนเงินไม่นับ',
         ]));
     }
 

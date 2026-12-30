@@ -129,6 +129,7 @@ class MarketingLibraryTest extends TestCase
         Setting::set(GpSplitService::KEY_KEYMEN_USER_IDS, json_encode([$gpKeyman->id]), 'json');
         Setting::set(GpSplitService::KEY_CEO_USER_ID, (string) $ceo->id);
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
         // จองเขตเองบนแผนที่ (เปิดให้ทุกคนลองจอง) แต่บริษัทยังไม่อนุมัติ
         ZoneClaim::create(['amp_code' => '1001', 'pro_code' => '10', 'user_id' => $claimer->id]);
         $this->app->forgetScopedInstances();

@@ -142,12 +142,13 @@ class ZoneMapSuperAdminTest extends TestCase
 
         $res = $this->postJson(route('user.zone-map.admin.claim'), ['user_id' => $outsider->id, 'codes' => [self::AMP]])
             ->assertStatus(422);
-        $this->assertStringContainsString('ยังไม่อยู่ในรายชื่อผู้จัดการเขต', $res->json('message'));
+        $this->assertStringContainsString('ต้องกดเข้ารับการสอบและสอบผ่านครบ', $res->json('message'));
         $this->postJson(route('user.zone-map.admin.claim'), ['user_id' => 999999, 'codes' => [self::AMP]])->assertStatus(422);
         $this->assertSame(0, ZoneClaim::count());
 
         // เปิดให้ทุกคนแล้ว → จองให้ได้
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
         $this->postJson(route('user.zone-map.admin.claim'), ['user_id' => $outsider->id, 'codes' => [self::AMP]])
             ->assertOk()->assertJson(['claimed' => [self::AMP]]);
     }

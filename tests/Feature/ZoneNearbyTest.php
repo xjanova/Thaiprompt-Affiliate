@@ -136,6 +136,7 @@ class ZoneNearbyTest extends TestCase
         $this->actingAs($this->member)->getJson(route('user.zone-map.data'))->assertForbidden();
 
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
         $this->livesInMaeRim();
         $this->get(route('user.zone-map.index'))->assertOk()->assertSee('เปิดแผนที่จองเขต');
         $this->get(route('user.zone-map.index', ['view' => 'book']))->assertOk()->assertSee('จองพื้นที่นี้');
@@ -164,6 +165,7 @@ class ZoneNearbyTest extends TestCase
     public function test_a_member_who_booked_is_no_longer_a_visitor(): void
     {
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
         $service = app(ZoneNearbyService::class);
         $this->assertTrue($service->isVisitor($this->member));
 

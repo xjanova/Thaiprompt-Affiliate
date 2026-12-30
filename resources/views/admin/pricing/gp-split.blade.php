@@ -525,7 +525,8 @@
                 } else if (r.roles.keyman) {
                     out.push({ icon: 'fa-map-location-dot', text: 'จองเขตได้ · จองอยู่ ' + r.zone_claims + ' อำเภอ' + (r.zone_profile ? '' : ' · ยังไม่ได้สมัครบนแผนที่') + ' · ออกหนังสือแต่งตั้งไม่ได้ (ต้องติ๊กผู้จัดการเขต)', tone: 'ok' });
                 } else if (r.zone_claims > 0 || r.zone_profile) {
-                    out.push(this.zoneOpen
+                    if (Array.isArray(r.zone_missing)) out.push({ icon: 'fa-map-location-dot', text: 'ยังไม่ได้รับอนุมัติ · จองอยู่ ' + r.zone_claims + ' อำเภอ · ออกหนังสือแต่งตั้งไม่ได้', tone: 'warn' });
+                    else out.push(this.zoneOpen
                         ? { icon: 'fa-map-location-dot', text: 'จองเขตได้เพราะเปิดให้ทุกคน · จองอยู่ ' + r.zone_claims + ' อำเภอ · ออกหนังสือแต่งตั้งไม่ได้', tone: 'warn' }
                         : { icon: 'fa-eye-slash', text: 'มีเขตที่จองไว้ ' + r.zone_claims + ' อำเภอ แต่ซ่อนจากแผนที่ (ไม่ได้ติ๊กคีย์แมนหรือผู้จัดการเขต)', tone: 'warn' });
                 }

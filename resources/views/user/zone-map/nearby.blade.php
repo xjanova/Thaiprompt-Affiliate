@@ -169,17 +169,19 @@
                 </ul>
             </section>
 
-            @if ($canBook)
+            @if ($canBook || \App\Services\ZoneManagerQualification::enabled())
                 <section class="{{ $card }} flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="font-bold text-slate-900 dark:text-white">อยากเป็นผู้จัดการเขต?</h2>
-                        <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">ตอนนี้เปิดให้สมาชิกจองเขตที่ยังว่างได้ ดูแผนที่แล้วเลือกเขตของคุณ</p>
+                        <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{{ $canBook ? 'บัญชีของคุณจองเขตที่ยังว่างได้ ดูแผนที่แล้วเลือกเขตของคุณ' : 'เข้ารับการสอบให้ผ่านครบก่อน แล้วจึงจองเขตและเริ่มทำผลงานได้' }}</p>
                     </div>
                     <div class="flex shrink-0 flex-col gap-2 sm:flex-row">
                         @if (\App\Services\ZoneManagerQualification::enabled())
-                            <a href="{{ route('user.zone-map.qualification') }}" class="{{ $soft }}"><i class="fa-solid fa-list-check text-amber-600 dark:text-amber-300"></i> ดูคุณสมบัติ</a>
+                            <a href="{{ route('user.zone-map.qualification') }}" class="{{ $soft }}"><i class="fa-solid fa-list-check text-amber-600 dark:text-amber-300"></i> {{ $canBook ? 'ดูความคืบหน้า' : 'เข้ารับการสอบเป็นผู้จัดการเขต' }}</a>
                         @endif
-                        <a href="{{ route('user.zone-map.index', ['view' => 'book']) }}" class="{{ $soft }}"><i class="fa-solid fa-map text-amber-600 dark:text-amber-300"></i> เปิดแผนที่จองเขต</a>
+                        @if ($canBook)
+                            <a href="{{ route('user.zone-map.index', ['view' => 'book']) }}" class="{{ $soft }}"><i class="fa-solid fa-map text-amber-600 dark:text-amber-300"></i> เปิดแผนที่จองเขต</a>
+                        @endif
                     </div>
                 </section>
             @endif

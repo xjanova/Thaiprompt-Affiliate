@@ -94,6 +94,7 @@ class ZoneNearbyApiTest extends TestCase
 
         // ช่วงเปิดให้ทุกคนจอง = สมาชิกจองได้ จึงได้แผนที่เต็ม
         Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1', 'boolean', 'zone_map');
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map'); // โหมดเปิดให้ทุกคน = ปิดเกณฑ์คุณสมบัติ
         Sanctum::actingAs($this->member);
         $this->getJson('/api/v1/zone-map')->assertOk()->assertJsonPath('data.me.keyman', true)->assertJsonPath('data.me.nearby_only', false);
     }

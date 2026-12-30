@@ -1,6 +1,7 @@
 {{--
- | คุณสมบัติผู้จัดการเขตของฉัน (เจ้าของสั่ง 2026-12-30)
- | เรียนจบ + สอบผ่านหลักสูตรที่ต้องรู้ + บิลที่แบ่งปันผลแล้วในเขตที่จอง · ข้อมูลจาก ZoneManagerQualification
+ | เข้ารับการสอบเป็นผู้จัดการเขต + เกจความคืบหน้า (เจ้าของสั่ง 2026-12-30)
+ | กดเข้ารับการสอบ → เรียนและสอบครบ → จองเขต (เริ่มจับเวลา) → บิลครบทันเวลา → ทีมงานอนุมัติ
+ | ข้อมูลและกติกาทั้งหมดมาจาก ZoneManagerQualification
  --}}
 @extends('layouts.user-nova')
 
@@ -9,37 +10,136 @@
 @php
     $card = 'rounded-3xl bg-white ring-1 ring-slate-200 shadow-sm dark:bg-[#101b3b] dark:ring-white/10';
     $soft = 'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-4 font-semibold text-slate-700 ring-1 ring-slate-300 transition hover:bg-slate-50 dark:text-slate-100 dark:ring-white/20 dark:hover:bg-white/5';
+    $gold = 'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-5 font-bold text-slate-900 shadow-sm transition hover:brightness-105 disabled:opacity-60';
     $ok = 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200';
     $wait = 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300';
+
+    $status = $check['status'];
+    $applied = $status !== 'not_applied';
     $total = count($check['courses']);
-    $billsOk = $check['bills'] >= $check['min_bills'];
+    $minBills = $check['min_bills'];
+    $daysLeft = $check['ends_at'] && $check['ends_at']->isFuture() ? max(1, (int) ceil(now()->diffInDays($check['ends_at']))) : 0;
+
+    $endsText = $check['ends_at'] ? $check['ends_at']->format('d/m/').($check['ends_at']->year + 543).$check['ends_at']->format(' H:i') : '';
+
+    // เกจ: [ชื่อ, ทำได้, เป้า, หน่วย]
+    $gauges = array_values(array_filter([
+        $total > 0 ? ['เรียนจบ', $check['learned'], $total, 'หลักสูตร'] : null,
+        $total > 0 ? ['สอบผ่าน', $check['examined'], $total, 'หลักสูตร'] : null,
+        $minBills > 0 ? ['บิลในเขต', min($check['bills'], $minBills), $minBills, 'บิล'] : null,
+    ]));
+    $percent = $check['passed'] ? 100 : ($gauges === [] ? 0 : min(99, (int) floor(array_sum(array_map(fn ($g) => $g[1] / $g[2], $gauges)) / count($gauges) * 100)));
+
+    $left = array_values(array_filter([
+        $total > $check['learned'] ? 'เรียนให้จบอีก '.($total - $check['learned']).' หลักสูตร' : null,
+        $total > $check['examined'] ? 'สอบให้ผ่านอีก '.($total - $check['examined']).' หลักสูตร' : null,
+        ! $check['passed'] && $minBills > 0 && $claimCount === 0 ? 'จองเขตที่จะดูแล (ได้สิทธิ์จองเมื่อสอบผ่านครบ)' : null,
+        $minBills > $check['bills'] ? 'ทำบิลในเขตอีก '.number_format($minBills - $check['bills']).' บิล'.($daysLeft > 0 ? ' ภายใน '.$daysLeft.' วัน' : '') : null,
+    ]));
+    [$headline, $detail] = match ($status) {
+        'studying' => ['ยังไม่ผ่าน: กำลังเรียนและสอบ', 'เรียนจบและสอบผ่านครบทุกหลักสูตรแล้ว คุณจะได้สิทธิ์จองเขต'],
+        'booking' => ['ยังไม่ผ่าน: สอบครบแล้ว จองเขตได้เลย', 'จองเขตแรกแล้วระบบเริ่มจับเวลาทำผลงาน '.number_format($trialDays).' วันทันที'],
+        'trial' => ['ยังไม่ผ่าน: กำลังทำผลงาน', 'เหลือเวลา '.$daysLeft.' วัน ครบกำหนด '.$endsText],
+        'expired' => ['ไม่ผ่านรอบนี้: หมดเวลาแล้ว', 'ครบกำหนดเมื่อ '.$endsText.' บิลที่สั่งทันเวลาแต่ยังไม่แบ่งปันผล จะนับให้เมื่อแบ่งแล้ว'],
+        'passed' => ['ผ่านครบทุกข้อแล้ว', $approved ? 'คุณเป็นผู้จัดการเขตที่ได้รับอนุมัติแล้ว' : 'รอทีมงานพิจารณาอนุมัติเป็นผู้จัดการเขต'],
+        default => ['', ''],
+    };
 @endphp
 
 @section('content')
 <div class="mx-auto max-w-4xl space-y-5 pb-10">
-    <section class="rounded-3xl bg-gradient-to-br from-[#0b1533] via-[#14224d] to-[#2a1b5c] p-5 text-white shadow-lg ring-1 ring-amber-300/30 sm:p-7">
-        <h1 class="text-2xl font-bold sm:text-3xl">คุณสมบัติผู้จัดการเขต</h1>
-        <p class="mt-2 text-base text-indigo-100/80">
-            @if ($approved)
-                คุณเป็นผู้จัดการเขตที่ได้รับอนุมัติแล้ว
-                @if ($enabled && ! $check['passed'])
-                    แต่ต้องครบทุกข้อด้านล่างก่อน จึงจะออกหนังสือแต่งตั้งฉบับใหม่ได้
-                @endif
-            @elseif (! $enabled)
-                ตอนนี้ทีมงานพิจารณาผู้จัดการเขตเป็นรายคน
-            @elseif ($check['passed'])
-                คุณสมบัติของคุณครบแล้ว แจ้งทีมงานให้พิจารณาอนุมัติได้เลย
-            @else
-                ทำให้ครบทุกข้อด้านล่าง แล้วแจ้งทีมงานให้พิจารณาอนุมัติ
+    <section data-tour="network.zone-qualification.status" class="rounded-3xl bg-gradient-to-br from-[#0b1533] via-[#14224d] to-[#2a1b5c] p-5 text-white shadow-lg ring-1 ring-amber-300/30 sm:p-7">
+        @if (! $enabled)
+            <h1 class="text-2xl font-bold sm:text-3xl">คุณสมบัติผู้จัดการเขต</h1>
+            <p class="mt-2 text-base text-indigo-100/80">ตอนนี้ทีมงานพิจารณาผู้จัดการเขตเป็นรายคน</p>
+        @elseif (! $applied)
+            <h1 class="text-2xl font-bold sm:text-3xl">อยากเป็นผู้จัดการเขต?</h1>
+            <p class="mt-2 text-base text-indigo-100/80">
+                {{ $approved ? 'คุณเป็นผู้จัดการเขตอยู่แล้ว กดเข้ารับการสอบเมื่อต้องการหนังสือแต่งตั้งฉบับใหม่' : 'กดเข้ารับการสอบก่อน ระบบจึงเริ่มบันทึกความคืบหน้าของคุณ' }}
+            </p>
+            <form method="POST" action="{{ route('user.zone-map.qualification.apply') }}" class="mt-5" x-data="{ busy: false }" @submit="busy = true">
+                @csrf
+                <button type="submit" :disabled="busy" class="{{ $gold }} w-full sm:w-auto"><i class="fa-solid fa-pen" aria-hidden="true"></i> เข้ารับการสอบเป็นผู้จัดการเขต</button>
+            </form>
+        @else
+            <p class="text-sm text-indigo-100/80">คุณสมบัติผู้จัดการเขต{{ $check['round'] > 1 ? ' · รอบที่ '.$check['round'] : '' }}</p>
+            <h1 class="mt-1 text-2xl font-bold sm:text-3xl">{{ $headline }}</h1>
+            <p class="mt-2 text-base text-indigo-100/80">{{ $detail }}</p>
+            <div class="mt-5 flex items-center gap-3">
+                <svg viewBox="0 0 100 6" preserveAspectRatio="none" class="h-4 w-full rounded-full" role="img" aria-label="ความคืบหน้ารวม {{ $percent }}%">
+                    <rect width="100" height="6" fill="#ffffff" fill-opacity="0.2"></rect>
+                    <rect width="{{ $percent }}" height="6" fill="currentColor" class="{{ $check['passed'] ? 'text-emerald-400' : 'text-amber-300' }}"></rect>
+                </svg>
+                <span class="shrink-0 text-2xl font-bold text-amber-200">{{ $percent }}%</span>
+            </div>
+            @if ($status === 'expired')
+                <div class="mt-5" x-data="{ sure: false, busy: false }">
+                    <button type="button" x-show="!sure" @click="sure = true" class="{{ $gold }} w-full sm:w-auto">เริ่มทำผลงานรอบใหม่</button>
+                    <form x-show="sure" x-cloak method="POST" action="{{ route('user.zone-map.qualification.restart') }}" @submit="busy = true">
+                        @csrf
+                        <p class="mb-3 text-base font-semibold text-amber-200">เริ่มรอบใหม่แล้วบิลของรอบก่อน {{ number_format($check['bills']) }} บิลจะไม่นับ ผลเรียนและผลสอบยังอยู่</p>
+                        <div class="flex flex-col gap-2 sm:flex-row">
+                            <button type="submit" :disabled="busy" class="{{ $gold }}">ยืนยันเริ่มรอบใหม่</button>
+                            <button type="button" @click="sure = false" class="inline-flex min-h-[48px] items-center justify-center rounded-2xl px-5 font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/10">ยังก่อน</button>
+                        </div>
+                    </form>
+                </div>
+            @elseif ($status === 'booking' && $canBook)
+                <a href="{{ route('user.zone-map.index', ['view' => 'book']) }}" class="{{ $gold }} mt-5 w-full sm:w-auto"><i class="fa-solid fa-map" aria-hidden="true"></i> ไปจองเขต</a>
             @endif
-        </p>
+        @endif
     </section>
 
-    @if ($enabled)
+    @if ($enabled && ! $applied)
+        <section class="{{ $card }} p-5">
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">ขั้นตอน</h2>
+            <ol class="mt-3 list-decimal space-y-2 pl-5 text-base leading-relaxed text-slate-700 dark:text-slate-200">
+                <li>กดเข้ารับการสอบเป็นผู้จัดการเขต</li>
+                @if ($total > 0)
+                    <li>เรียนจบและสอบผ่าน {{ $total }} หลักสูตร: {{ implode(', ', array_column($check['courses'], 'title')) }} หลักสูตรที่เคยผ่านแล้วไม่ต้องสอบใหม่</li>
+                @endif
+                <li>สอบผ่านครบแล้วได้สิทธิ์จองเขต</li>
+                @if ($minBills > 0)
+                    <li>จองเขตแรกแล้วเริ่มจับเวลา ทำบิลในเขตให้ครบ {{ number_format($minBills) }} บิล ภายใน {{ number_format($trialDays) }} วัน</li>
+                @endif
+                <li>ครบทุกข้อแล้วทีมงานพิจารณาอนุมัติ</li>
+            </ol>
+        </section>
+    @elseif ($enabled)
+        <section data-tour="network.zone-qualification.gauges" class="{{ $card }} p-5">
+            <div class="grid grid-cols-3 gap-3">
+                @foreach ($gauges as [$label, $done, $goal, $unit])
+                    <div class="flex flex-col items-center text-center">
+                        <div class="relative h-20 w-20">
+                            <svg viewBox="0 0 36 36" class="h-full w-full" role="img" aria-label="{{ $label }} {{ $done }} จาก {{ $goal }} {{ $unit }}">
+                                <circle cx="18" cy="18" r="15.9155" fill="none" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="3.5"></circle>
+                                @if ($done > 0)
+                                    <circle cx="18" cy="18" r="15.9155" fill="none" stroke="currentColor" stroke-width="3.5" stroke-dasharray="{{ round($done / $goal * 100, 1) }} 100" transform="rotate(-90 18 18)" class="{{ $done >= $goal ? 'text-emerald-500' : 'text-amber-500' }}"></circle>
+                                @endif
+                            </svg>
+                            <span class="absolute inset-0 flex items-center justify-center text-lg font-bold text-slate-900 dark:text-white">{{ number_format($done) }}/{{ number_format($goal) }}</span>
+                        </div>
+                        <p class="mt-2 font-semibold text-slate-900 dark:text-white">{{ $label }}</p>
+                        <p class="text-sm {{ $done >= $goal ? 'text-emerald-700 dark:text-emerald-200' : 'text-slate-600 dark:text-slate-300' }}">{{ $done >= $goal ? 'ผ่าน' : 'เหลืออีก '.number_format($goal - $done).' '.$unit }}</p>
+                    </div>
+                @endforeach
+            </div>
+
+            @if (! $check['passed'] && $left !== [])
+                <div class="mt-5 rounded-2xl bg-amber-50 p-4 dark:bg-amber-900/30">
+                    <h2 class="font-bold text-amber-800 dark:text-amber-200">เหลืออะไรบ้าง</h2>
+                    <ul class="mt-2 list-disc space-y-1 pl-5 text-base text-amber-800 dark:text-amber-200">
+                        @foreach ($left as $item)
+                            <li>{{ $item }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+        </section>
+
         @if ($total > 0)
             <section data-tour="network.zone-qualification.courses" class="{{ $card }} p-5">
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">เรียนจบและสอบผ่านหลักสูตรที่ต้องรู้</h2>
-                <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">เรียนจบ {{ $check['learned'] }} จาก {{ $total }} หลักสูตร · สอบผ่าน {{ $check['examined'] }} จาก {{ $total }} หลักสูตร</p>
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">หลักสูตรที่ต้องเรียนจบและสอบผ่าน</h2>
                 <ul class="mt-3 divide-y divide-gray-200 dark:divide-gray-700">
                     @foreach ($check['courses'] as $course)
                         <li class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -59,21 +159,19 @@
             </section>
         @endif
 
-        @if ($check['min_bills'] > 0)
+        @if ($minBills > 0)
             <section data-tour="network.zone-qualification.bills" class="{{ $card }} p-5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">บิลที่แบ่งปันผลแล้วในเขตที่จอง</h2>
-                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $billsOk ? $ok : $wait }}">{{ $billsOk ? 'ครบแล้ว' : 'ยังไม่ครบ' }}</span>
-                </div>
-                <p class="mt-2 text-3xl font-bold text-slate-900 dark:text-white">{{ number_format($check['bills']) }} <span class="text-base font-semibold text-slate-600 dark:text-slate-300">จาก {{ number_format($check['min_bills']) }} บิล</span></p>
-                <progress class="mt-3 h-3 w-full" max="{{ $check['min_bills'] }}" value="{{ min($check['bills'], $check['min_bills']) }}" aria-label="จำนวนบิลที่ทำได้"></progress>
-                <p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">นับบิลของร้านหรืองานในอำเภอที่คุณจองอยู่ สั่งตั้งแต่วันที่คุณจองอำเภอนั้น และเสร็จสิ้นจนระบบแบ่งปันผลแล้ว บิลที่คืนเงินไม่นับ ถ้าปล่อยอำเภอ บิลของอำเภอนั้นจะไม่ถูกนับ</p>
-                @if ($claimCount === 0)
-                    <p class="mt-3 rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
-                        คุณยังไม่ได้จองอำเภอ จึงยังไม่มีบิลให้นับ{{ $canBook ? '' : ' และตอนนี้ยังไม่เปิดให้สมาชิกทั่วไปจองเอง กรุณาติดต่อทีมงาน' }}
-                    </p>
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">บิลแบบไหนที่นับ</h2>
+                <ul class="mt-2 list-disc space-y-1 pl-5 text-base leading-relaxed text-slate-700 dark:text-slate-200">
+                    <li>บิลของร้านหรืองานในอำเภอที่คุณจองอยู่</li>
+                    <li>สั่งหลังจากคุณจองอำเภอนั้น และสั่งภายในเวลาทำผลงาน</li>
+                    <li>เสร็จสิ้นจนระบบแบ่งปันผลแล้ว บิลที่คืนเงินไม่นับ</li>
+                    <li>ถ้าปล่อยอำเภอ บิลของอำเภอนั้นจะไม่นับ</li>
+                </ul>
+                @if ($claimCount > 0 && $status === 'studying')
+                    <p class="mt-3 rounded-2xl bg-amber-50 p-4 font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">คุณมีเขตที่จองไว้แล้ว {{ number_format($claimCount) }} อำเภอ ระบบจะเริ่มจับเวลาทันทีที่เรียนและสอบผ่านครบ</p>
                 @endif
-                @if ($canBook)
+                @if ($canOpenMap)
                     <a href="{{ route('user.zone-map.index', ['view' => 'book']) }}" class="{{ $soft }} mt-4 w-full sm:w-auto"><i class="fa-solid fa-map text-amber-600 dark:text-amber-300" aria-hidden="true"></i> เปิดแผนที่เขต</a>
                 @endif
             </section>

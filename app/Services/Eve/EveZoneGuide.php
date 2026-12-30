@@ -7,6 +7,7 @@ use App\Models\ZoneManagerProfile;
 use App\Services\Eve\Concerns\FormatsForPrompt;
 use App\Services\ThaiAmphoeLocator;
 use App\Services\ThaiPlaceFinder;
+use App\Services\ZoneManagerQualification;
 use App\Services\ZoneMapService;
 use App\Services\ZoneSuggestionService;
 use Illuminate\Support\Facades\Log;
@@ -218,7 +219,7 @@ class EveZoneGuide
      */
     private function pick(User $user, array $place, string $except): array
     {
-        if (! $this->zones->canManage($user)) {
+        if (! $this->zones->canClaim($user)) {
             return $this->notAllowed($user, $place);
         }
 
@@ -352,6 +353,13 @@ class EveZoneGuide
             return $this->who($user, $place);
         }
 
+        if (ZoneManagerQualification::enabled()) {
+            return $this->answer(
+                $this->zones->claimDeniedText($user).'ค่ะ',
+                [['label' => 'เปิดหน้าคุณสมบัติผู้จัดการเขต', 'url' => route('user.zone-map.qualification')], $this->map('เปิดหน้าผู้จัดการเขต')]
+            );
+        }
+
         return $this->answer(
             "ตอนนี้จองเขตได้เฉพาะคนที่บริษัทกำหนดเป็นผู้จัดการเขตค่ะ บัญชีนี้ยังไม่อยู่ในรายชื่อ\n\nถ้าสนใจดูแลเขต แจ้งทีมงานพร้อมบอกอำเภอที่อยากดูแลได้เลย ส่วนหน้าผู้จัดการเขตใกล้คุณเปิดดู แชท และร้องเรียนได้ตามปกติ",
             [$ticket, isset($place['amphoes'][0]) ? $this->zone('ดูเขตนี้บนแผนที่', $place['amphoes'][0]) : $this->map('เปิดแผนที่เขต')]
@@ -389,7 +397,7 @@ class EveZoneGuide
 
         return $this->answer(
             $this->locator->label($code).' ยังไม่มีผู้จัดการเขตดูแลค่ะ',
-            [$this->zone($this->zones->canManage($user) ? 'ไปกดจอง '.$this->name($code) : 'ดูเขตนี้บนแผนที่', $code)],
+            [$this->zone($this->zones->canClaim($user) ? 'ไปกดจอง '.$this->name($code) : 'ดูเขตนี้บนแผนที่', $code)],
             $code
         );
     }
@@ -399,7 +407,7 @@ class EveZoneGuide
     {
         $codes = $this->codesOf($user);
         if ($codes === []) {
-            return $this->zones->canManage($user)
+            return $this->zones->canClaim($user)
                 ? $this->answer('ตอนนี้ยังไม่ได้จองเขตไหนไว้ค่ะ ให้ Eve เลือกเขตว่างให้ได้เลย', [['label' => 'เลือกเขตว่างให้', 'say' => self::SAY], $this->map('เปิดแผนที่เขต')])
                 : $this->answer('บัญชีนี้ยังไม่ได้ดูแลเขตไหนค่ะ', [$this->map('เปิดแผนที่เขต')]);
         }

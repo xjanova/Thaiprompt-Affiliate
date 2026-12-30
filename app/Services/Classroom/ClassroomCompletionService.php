@@ -95,6 +95,11 @@ class ClassroomCompletionService
             }
 
             $outcome['newly_completed'] = $newlyCompleted;
+
+            // ผู้สมัครผู้จัดการเขตที่ถือเขตอยู่แล้ว: ผ่านหลักสูตรสุดท้าย = เริ่มจับเวลาทำผลงาน (พลาดตรงนี้ หน้าคุณสมบัติเริ่มให้เอง)
+            if ($newlyCompleted) {
+                rescue(fn () => app(\App\Services\ZoneManagerQualification::class)->startTrialIfReady((int) $user->id));
+            }
         }
 
         $badges = $this->rewards->evaluateBadges($user);

@@ -1,15 +1,15 @@
 {{--
     เกณฑ์คุณสมบัติผู้จัดการเขต (เจ้าของสั่ง 2026-12-30) — ฟอร์มแยกจากฟอร์มตั้งค่า GP (HTML ซ้อนฟอร์มไม่ได้)
 
-    ตัวแปร: $zoneRules {enabled, min_bills, course_ids, courses}
+    ตัวแปร: $zoneRules {enabled, min_bills, trial_days, course_ids, courses, candidates}
 --}}
 <form class="tr-card p-5 scroll-mt-24" id="zone-rules" method="POST" action="{{ route('admin.pricing.gp-split.zone-rules') }}"
       x-data="{ on: {{ $zoneRules['enabled'] ? 'true' : 'false' }} }">
     @csrf
     <div class="text-base font-semibold mb-1"><i class="fas fa-list-check text-tr-gold-ink"></i> เกณฑ์คุณสมบัติผู้จัดการเขต</div>
     <div class="text-xs text-tr-muted mb-3 max-w-[820px] leading-relaxed">
-        ต้องเรียนจบและสอบผ่านทุกหลักสูตรที่เลือก และมีบิลที่แบ่งปันผลแล้วในอำเภอที่ตัวเองจองไว้ครบตามจำนวน ·
-        ตรวจตอนติ๊กผู้จัดการเขตให้คนใหม่ และตอนออกหนังสือแต่งตั้ง · คนที่เป็นผู้จัดการเขตอยู่แล้วและหนังสือที่ออกไปแล้วไม่ถูกถอด
+        คนที่อยากเป็นผู้จัดการเขตต้องกดเข้ารับการสอบเอง → เรียนจบและสอบผ่านครบจึงจองเขตได้ → จองเขตแรกแล้วเริ่มจับเวลาทำผลงาน → ครบแล้วติ๊กผู้จัดการเขตให้ในตารางด้านบน ·
+        คนที่เป็นผู้จัดการเขตอยู่แล้วและหนังสือที่ออกไปแล้วไม่ถูกถอด
     </div>
 
     <label class="flex items-center gap-2.5 min-h-[44px] cursor-pointer text-sm font-bold">
@@ -18,15 +18,15 @@
         ใช้เกณฑ์นี้
     </label>
 
-    @unless(\App\Services\ZoneMapService::configuredOpenToAll())
-        <div class="my-2 text-xs font-bold text-tr-warning" x-show="on">
-            <i class="fas fa-circle-exclamation"></i> ตอนนี้ปิดการจองเขตสำหรับทุกคน คนใหม่จึงจองอำเภอและสะสมบิลเองไม่ได้ — เปิด "ให้ทุกคนจองเขตได้" ด้านบน หรือตั้งบิลขั้นต่ำเป็น 0
-        </div>
-    @endunless
-
-    <label class="block text-xs font-bold mt-2 max-w-[260px]">บิลขั้นต่ำ (0 = ไม่ต้องมี)
-        <input class="tr-input w-full min-h-[44px] mt-1" type="number" name="min_bills" min="0" max="100000" step="1" inputmode="numeric" required value="{{ $zoneRules['min_bills'] }}">
-    </label>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2 max-w-[560px]">
+        <label class="block text-xs font-bold">บิลขั้นต่ำ (0 = ไม่ต้องมี)
+            <input class="tr-input w-full min-h-[44px] mt-1" type="number" name="min_bills" min="0" max="100000" step="1" inputmode="numeric" required value="{{ $zoneRules['min_bills'] }}">
+        </label>
+        <label class="block text-xs font-bold">ต้องทำให้ครบภายใน (วัน)
+            <input class="tr-input w-full min-h-[44px] mt-1" type="number" name="trial_days" min="1" max="3650" step="1" inputmode="numeric" required value="{{ $zoneRules['trial_days'] }}">
+        </label>
+    </div>
+    <p class="text-xs text-tr-muted mt-1">นับจากวันที่จองเขตแรกหลังสอบผ่าน · เปลี่ยนจำนวนวันมีผลกับคนที่เริ่มจับเวลาหลังจากนี้</p>
 
     <fieldset class="mt-4">
         <legend class="text-xs font-bold">หลักสูตรที่ต้องเรียนจบและสอบผ่าน</legend>
@@ -48,3 +48,24 @@
     </div>
     <button type="submit" class="tr-btn tr-btn-primary min-h-[44px] mt-3" :disabled="anyDirty()"><i class="fas fa-save" aria-hidden="true"></i> บันทึกเกณฑ์</button>
 </form>
+
+@if($zoneRules['enabled'] && $zoneRules['candidates'] !== [])
+    @php($statusText = ['studying' => 'กำลังเรียนและสอบ', 'booking' => 'สอบผ่านครบ รอจองเขต', 'trial' => 'กำลังทำผลงาน', 'expired' => 'หมดเวลา', 'passed' => 'ครบ รออนุมัติ'])
+    <div class="tr-card p-5 scroll-mt-24" id="zone-candidates">
+        <div class="text-base font-semibold mb-1"><i class="fas fa-user-graduate text-tr-gold-ink"></i> คนที่เข้ารับการสอบเป็นผู้จัดการเขต</div>
+        <div class="text-xs text-tr-muted mb-3">คนที่ขึ้นว่า "ครบ รออนุมัติ" เพิ่มไอดีในตารางด้านบนแล้วติ๊กผู้จัดการเขตได้เลย · แสดง 100 คนล่าสุด</div>
+        <ul class="flex flex-col gap-2">
+            @foreach($zoneRules['candidates'] as $c)
+                <li class="p-3 rounded-xl bg-tr-raised text-sm">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-bold break-words min-w-0">#{{ $c['id'] }} {{ $c['name'] }}</span>
+                        <span class="tr-pill {{ $c['passed'] ? 'is-success' : ($c['status'] === 'expired' ? 'is-warning' : '') }}">{{ $statusText[$c['status']] ?? '' }}</span>
+                    </div>
+                    <div class="text-xs text-tr-muted mt-1">
+                        เรียนจบ {{ $c['learned'] }}/{{ count($c['courses']) }} · สอบผ่าน {{ $c['examined'] }}/{{ count($c['courses']) }} · บิล {{ number_format($c['bills']) }}/{{ number_format($c['min_bills']) }}{{ $c['ends_at'] ? ' · ครบกำหนด '.$c['ends_at']->format('d/m/').($c['ends_at']->year + 543).$c['ends_at']->format(' H:i') : '' }}
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    </div>
+@endif

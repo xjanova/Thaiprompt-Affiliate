@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\ZoneClaim;
 use App\Models\ZoneManagerAppointment;
+use App\Models\ZoneManagerCandidate;
 use App\Models\ZoneManagerProfile;
 use App\Services\GpSplitService;
 use App\Services\KeymanZoneReport;
@@ -158,6 +159,8 @@ class GpSplitSettingsController extends Controller
             'zoneRules' => [
                 'enabled' => ZoneManagerQualification::enabled(),
                 'min_bills' => ZoneManagerQualification::minBills(),
+                'trial_days' => ZoneManagerQualification::trialDays(),
+                'candidates' => $this->zoneCandidates($zoneMap),
                 'course_ids' => $this->qualification->requiredCourses()->modelKeys(),
                 'courses' => $this->qualification->selectableCourses(),
             ],
@@ -166,6 +169,21 @@ class GpSplitSettingsController extends Controller
             'riderFeePool' => GpSplitService::riderFeePercent(),
             'pageTitle' => 'แบ่งค่า GP',
         ]);
+    }
+
+    /**
+     * คนที่กดเข้ารับการสอบและยังไม่ได้รับอนุมัติ พร้อมผลล่าสุด — ครบแล้วขึ้นก่อน (100 คนล่าสุด)
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function zoneCandidates(ZoneMapService $zoneMap): array
+    {
+        $people = ZoneManagerCandidate::query()->with('user:id,name')->whereNotIn('user_id', $zoneMap->keymanIds())
+            ->latest('applied_at')->limit(100)->get();
+        $checks = $this->qualification->evaluate($people->pluck('user_id')->all());
+
+        return $people->map(fn (ZoneManagerCandidate $c) => ['id' => $c->user_id, 'name' => (string) $c->user?->name] + $checks[$c->user_id])
+            ->sortByDesc('passed')->values()->all();
     }
 
     /**
@@ -180,10 +198,12 @@ class GpSplitSettingsController extends Controller
         $validator = Validator::make($request->all(), [
             'enabled' => ['nullable', 'boolean'],
             'min_bills' => ['required', 'integer', 'between:0,100000'],
+            'trial_days' => ['required', 'integer', 'between:1,3650'],
             'course_ids' => ['required_if:enabled,1', 'nullable', 'array', 'max:50'],
             'course_ids.*' => ['integer', Rule::in($this->qualification->selectableCourses()->modelKeys())],
         ], [
             'min_bills.*' => 'จำนวนบิลขั้นต่ำต้องเป็นตัวเลข 0 ถึง 100,000',
+            'trial_days.*' => 'เวลาทำผลงานต้องเป็นตัวเลข 1 ถึง 3,650 วัน',
             'course_ids.required_if' => 'กรุณาเลือกหลักสูตรที่ต้องรู้อย่างน้อย 1 หลักสูตร',
             '*' => 'มีหลักสูตรที่ปิดไปแล้วหรือไม่มีข้อสอบ กรุณารีเฟรชหน้าแล้วเลือกใหม่',
         ]);
@@ -199,6 +219,7 @@ class GpSplitSettingsController extends Controller
         $changes = array_filter([
             [ZoneManagerQualification::KEY_ENABLED, 'boolean', 'ใช้เกณฑ์คุณสมบัติผู้จัดการเขต', ZoneManagerQualification::enabled() ? '1' : '0', $request->boolean('enabled') ? '1' : '0'],
             [ZoneManagerQualification::KEY_MIN_BILLS, 'integer', 'บิลขั้นต่ำของผู้จัดการเขต', (string) ZoneManagerQualification::minBills(), (string) (int) $request->input('min_bills')],
+            [ZoneManagerQualification::KEY_TRIAL_DAYS, 'integer', 'เวลาทำผลงานของผู้จัดการเขต (วัน)', (string) ZoneManagerQualification::trialDays(), (string) (int) $request->input('trial_days')],
             [ZoneManagerQualification::KEY_COURSE_IDS, 'json', 'หลักสูตรที่ผู้จัดการเขตต้องผ่าน', json_encode($current), json_encode($courseIds)],
         ], fn (array $c) => $c[3] !== $c[4]);
 
