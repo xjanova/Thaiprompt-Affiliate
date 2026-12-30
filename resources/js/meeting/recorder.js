@@ -4,7 +4,7 @@
  * จับจังหวะวาดด้วย Worker เพราะแท็บที่ถูกบัง (หัวห้องสลับไปเปิดคลิปหรือไฟล์) จะไม่ได้ requestAnimationFrame
  * และบอกรีเลย์ว่ายังดูภาพอยู่ (watch) ไม่งั้น adaptive stream จะหยุดส่งวิดีโอตอนแท็บถูกบัง
  */
-import { addChunk, saveFile } from './vault.js';
+import { addChunk, holdFile, saveFile } from './vault.js';
 
 const FPS = 24;
 const TYPES = [
@@ -50,6 +50,8 @@ export class MeetingRecorder {
 
     #file;
 
+    #letGo = null;
+
     #writing = Promise.resolve();
 
     #failed = null;
@@ -93,6 +95,7 @@ export class MeetingRecorder {
             videoKeyFrameIntervalDuration: 2000,
         });
         this.#file.type = (this.#media.mimeType || mimeType || 'video/webm').split(';')[0];
+        this.#letGo = await holdFile(this.#file.id);
         await saveFile(this.#file);
         this.#media.ondataavailable = (e) => this.#keep(e.data);
         this.#media.onerror = (e) => this.#fail(e.error || new Error('recorder'));
@@ -128,6 +131,7 @@ export class MeetingRecorder {
         await this.#writing;
         Object.assign(this.#file, { ms: Math.round(this.#ms), done: true });
         await saveFile(this.#file).catch(() => {});
+        this.#letGo?.();
         return this.#file;
     }
 

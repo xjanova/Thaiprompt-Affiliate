@@ -152,6 +152,10 @@
         <main class="mt-main">
             <div class="mt-stage" :class="focus && 'has-focus'">
                 <div class="mt-focus mt-panel" x-show="focus" data-part="focus" x-init="watchFocus($el)">
+                    {{-- ดูเต็มจออยู่ไม่เห็นแถบบน ป้ายบันทึกจึงต้องอยู่ในจอใหญ่ด้วย (CSS โชว์เฉพาะตอนเต็มจอ) --}}
+                    <template x-if="rec">
+                        <div class="mt-recfull" :class="rec.state === 'paused' && 'is-paused'"><span class="mt-dot"></span><span x-text="rec.state === 'paused' ? 'พักบันทึก' : 'กำลังบันทึก'"></span></div>
+                    </template>
                     <template x-if="focus === 'share' && !sharer.me">
                         <video autoplay playsinline muted x-effect="bind($el, sharer.id, 'share')"></video>
                     </template>

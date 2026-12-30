@@ -35,13 +35,31 @@ export const saveFile = (file) => run('readwrite', (files) => files.put(file));
 export const addChunk = (id, n, blob) => run('readwrite', (files, chunks) => chunks.put({ id, n, blob }));
 export const dropFile = (id) => run('readwrite', (files, chunks) => { files.delete(id); return chunks.delete(range(id)); });
 
-/** ไฟล์ที่พักอยู่ในเครื่องนี้ ใหม่สุดก่อน — ยังไม่ได้เซฟเก็บให้ 7 วัน เซฟแล้วเก็บสำรองอีก 1 วัน แล้วลบทิ้งเอง */
+const lockOf = (id) => `mt-rec-${id}`;
+
+/** จองไฟล์ไว้ระหว่างบันทึก (คืนฟังก์ชันปล่อย) — แท็บปิดหรือค้าง เบราว์เซอร์ปล่อยให้เองทันที ไฟล์จึงขึ้นให้กู้ได้เลย */
+export function holdFile(id) {
+    return new Promise((ready) => {
+        if (!navigator.locks) { ready(() => {}); return; }
+        navigator.locks.request(lockOf(id), () => new Promise((free) => { ready(free); })).catch(() => ready(() => {}));
+    });
+}
+
+/** ไฟล์นี้กำลังบันทึกอยู่ไหม (แท็บนี้หรือแท็บอื่น) — เบราว์เซอร์เก่าจองไม่ได้ ดูจากเวลาที่ชิ้นล่าสุดเข้ามาแทน */
+async function recordingNow() {
+    const held = await navigator.locks?.query().then((q) => new Set(q.held.map((l) => l.name))).catch(() => null);
+    return (f) => !f.done && (held ? held.has(lockOf(f.id)) : Date.now() - f.touched < 8000);
+}
+
+/**
+ * ไฟล์ที่พักอยู่ในเครื่องนี้ ใหม่สุดก่อน แล้วลบของเก่าทิ้งเอง
+ * เขียนลงโฟลเดอร์ที่เลือกสำเร็จ = เก็บสำรองอีก 1 วัน · นอกนั้นเก็บ 7 วัน เพราะเบราว์เซอร์ไม่บอกว่าดาวน์โหลดสำเร็จจริงไหม
+ */
 export async function listFiles() {
     const all = await run('readonly', (files) => files.getAll());
-    const old = (f) => f.at < Date.now() - (f.saved ? 1 : KEEP_DAYS) * 864e5;
+    const old = (f) => f.at < Date.now() - (f.savedIn ? 1 : KEEP_DAYS) * 864e5;
     await Promise.all(all.filter(old).map((f) => dropFile(f.id)));
-    // ยังมีชิ้นใหม่เข้ามาอยู่ = อีกแท็บกำลังบันทึก ไม่เอามาแสดงให้กดลบ
-    const live = (f) => !f.done && Date.now() - f.touched < 8000;
+    const live = await recordingNow();
     return all.filter((f) => !old(f) && !live(f) && f.bytes > 5000).sort((a, b) => b.at - a.at);
 }
 

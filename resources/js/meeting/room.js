@@ -38,6 +38,8 @@ let micHeard = false;
 let recorder = null;
 // โฟลเดอร์ที่เลือกไว้เก็บไฟล์บันทึก (null = โฟลเดอร์ดาวน์โหลด)
 let folder = null;
+// คิวเซฟไฟล์: เก็บทีละไฟล์ ไฟล์ที่จบตามมาติด ๆ รอคิว ไม่ถูกข้าม
+let saves = Promise.resolve();
 // ใครเริ่มพูดเมื่อไร ใช้ตัดสินว่าสปอตไลต์ควรย้ายไปหาใคร
 const speakingSince = new Map();
 const stopStream = (stream) => stream?.getTracks().forEach((t) => t.stop());
@@ -167,9 +169,13 @@ document.addEventListener('alpine:init', () => {
             this.$watch('focus', (now, was) => { if (now === 'pin' && was !== 'pin') this.$nextTick(() => reveal(part('focus'))); });
             this.$watch('spot', (now, was) => { if (now !== was && this.focus === 'spot') this.$nextTick(() => settle(part('big'))); });
             this.loadFiles();
+            // เพิ่งโหลดหน้าใหม่กลางบันทึก ไฟล์อาจยังถูกแท็บเดิมจองอยู่ชั่วครู่ ดูซ้ำอีกครั้ง
+            setTimeout(() => this.loadFiles(), 9000);
             if (this.canPickFolder) loadFolder(boot.me.id).then((dir) => { folder = dir || null; this.folderName = dir?.name || ''; });
             // ปิดแท็บระหว่างบันทึก = ถามก่อน (ถ้าปิดจริง ส่วนที่บันทึกแล้วยังกู้ได้จากหน้านี้)
             window.addEventListener('beforeunload', (e) => { if (recorder || this.saving) { e.preventDefault(); e.returnValue = ''; } });
+            // ออกจากห้องเมื่อหน้าปิดจริงเท่านั้น — กดยกเลิกในหน้าต่างถามด้านบน ต้องยังอยู่ในห้องและบันทึกต่อ
+            window.addEventListener('pagehide', () => { room?.disconnect(); });
             this.$watch('theme', (now, was) => { if (now !== was && !this.calm) this.$nextTick(() => flash(part('wave'), part('scene'))); });
             this.$watch('modal', (now) => { if (now !== 'nosound') { stopStream(pendingShare); pendingShare = null; } });
             this.$watch('phase', (now) => { if (now === 'room') this.$nextTick(() => flash(part('wave'), part('scene'))); else tileMotion.detach(); });
@@ -342,7 +348,7 @@ document.addEventListener('alpine:init', () => {
             const next = new Room({
                 adaptiveStream: true,
                 dynacast: true,
-                disconnectOnPageLeave: true,
+                disconnectOnPageLeave: false,
                 audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, deviceId: this.picked.audioinput || undefined },
                 videoCaptureDefaults: { resolution: VideoPresets.h360.resolution, deviceId: this.picked.videoinput || undefined, facingMode: 'user' },
                 publishDefaults: {
@@ -374,13 +380,13 @@ document.addEventListener('alpine:init', () => {
             this.keepAwake();
             this.listDevices();
             this.startMeter();
+            // สายหลุดระหว่างบันทึกแล้วต่อใหม่: ป้ายหายไปพร้อมสายเก่า ติดใหม่ให้ทุกคนเห็นก่อน แล้วค่อยบันทึกต่อ
+            if (recorder) this.rejoinRec();
             if (second) this.toast('ไอดีนี้อยู่ในห้องแล้วจากอีกเครื่อง เครื่องนี้จึงปิดไมค์และเสียงไว้ก่อน กันเสียงหอน', 9000);
             else if (this.wantMic && this.can.mic) await this.setMic(true);
             if (this.wantCam && this.can.cam) await this.setCam(true);
             if (this.moderator) this.pollWaiting();
             this.tick();
-            // สายหลุดระหว่างบันทึกแล้วต่อใหม่: ป้ายหายไปพร้อมสายเก่า ต้องติดใหม่ให้ทุกคนเห็น
-            if (recorder) this.tellRec(recorder.state === 'paused' ? 'paused' : 'on').catch((e) => this.finishRec(e.message));
         },
 
         wire(r) {
@@ -425,6 +431,7 @@ document.addEventListener('alpine:init', () => {
         async onDrop(reason) {
             room = null;
             this.sharing = false;
+            this.holdRec();
             const R = DisconnectReason;
             const ends = {
                 [R.CLIENT_INITIATED]: { title: 'คุณออกจากห้องแล้ว', text: 'กลับเข้าห้องได้ตลอดที่ยังประชุมอยู่', retry: true },
@@ -778,7 +785,8 @@ document.addEventListener('alpine:init', () => {
 
         // ── บันทึกการประชุม ──────────────────────────────
         get canRecord() { return this.moderator && canRecord(); },
-        get unsaved() { return this.files.filter((f) => !f.saved || f.id === this.fresh?.id); },
+        /** ไฟล์ที่ยังไม่แน่ใจว่าอยู่ในเครื่องแล้ว (ดาวน์โหลดอาจถูกยกเลิกหรือถูกบล็อก) */
+        get unsaved() { return this.files.filter((f) => !f.savedIn || f.id === this.fresh?.id); },
         get recent() { return this.files.filter((f) => f.id === this.fresh?.id); },
         /** สั่งพักหรือหยุดได้: เครื่องที่บันทึกเอง หรือหัวห้อง */
         get recMine() { return !!this.rec && (this.rec.me || this.role === 'host'); },
@@ -789,11 +797,39 @@ document.addEventListener('alpine:init', () => {
             const was = this.rec;
             if (next?.id === was?.id && next?.state === was?.state) return;
             this.rec = next;
-            if (!next) { if (!recorder) this.toast('หยุดบันทึกการประชุมแล้ว'); return; }
+            // เครื่องที่บันทึกเองมีหน้าต่างบอกอยู่แล้ว ไม่ทับข้อความที่บอกว่าทำไมถึงหยุด
+            if (!next) { if (!was.me) this.toast('หยุดบันทึกการประชุมแล้ว'); return; }
             if (next.state === 'paused') { this.toast('พักการบันทึกไว้ก่อน'); return; }
             this.toast(was ? 'บันทึกการประชุมต่อแล้ว' : (next.me ? 'เริ่มบันทึกแล้ว ทุกคนในห้องเห็นป้ายกำลังบันทึก' : 'ห้องนี้กำลังบันทึกภาพและเสียง'), was ? 4200 : 7000);
         },
         async tellRec(state, who = null) { await api('/record', { state, device: deviceId, ...(who && { who }) }); },
+        /** บอกห้องให้ได้แม้เน็ตสะดุด: ลองซ้ำห่างขึ้นเรื่อย ๆ — still() เป็นเท็จ = เรื่องเปลี่ยนไปแล้ว เลิกบอก */
+        async tellRecSure(state, still) {
+            for (let i = 1; ; i += 1) {
+                try { await this.tellRec(state); return; } catch (e) { if (i > 3) throw e; }
+                await new Promise((ok) => setTimeout(ok, 1500 * i));
+                if (!still()) return;
+            }
+        },
+        /** สายหลุด = พักไว้ก่อน ไม่เก็บภาพและเสียงช่วงที่คนในห้องไม่เห็นป้ายบันทึก */
+        holdRec() {
+            if (recorder?.state !== 'recording') return;
+            recorder.pause();
+            this._recAgain = true;
+            if (this.rec?.me) this.rec = { ...this.rec, state: 'paused' };
+        },
+        /** กลับเข้าห้องแล้ว: ติดป้ายให้ทุกคนเห็นก่อน แล้วบันทึกต่อ (ถ้าก่อนหลุดพักอยู่ ก็พักต่อ) */
+        async rejoinRec() {
+            this.holdRec();
+            const [mine, here] = [recorder, room];
+            const same = () => recorder === mine && room === here;
+            try {
+                await this.tellRecSure(this._recAgain ? 'on' : 'paused', same);
+                if (!same()) return;
+                if (this._recAgain) mine.resume();
+                this._recAgain = false;
+            } catch (e) { if (same()) this.finishRec(e.message); }
+        },
         /** ภาพและเสียงของห้องตอนนี้สำหรับไฟล์บันทึก (จัดจอเหมือนที่คนบันทึกเห็น) */
         recScene() {
             const who = (id) => room && (room.localParticipant.identity === id ? room.localParticipant : room.remoteParticipants.get(id));
@@ -811,8 +847,12 @@ document.addEventListener('alpine:init', () => {
             };
         },
         async startRec() {
-            if (this.recBusy || recorder || !this.canRecord) return;
+            if (this.recBusy || recorder || !room || !this.canRecord) return;
             this.recBusy = true;
+            this._recAgain = false;
+            const here = room;
+            // ออกจากห้อง สายหลุด หรือถูกปลดระหว่างรอ = ไม่เริ่ม
+            const check = () => { if (room !== here || this.phase !== 'room' || !this.moderator) throw new Error('ยังเริ่มบันทึกไม่ได้ ลองกดอีกครั้ง'); };
             // เปิดเว็บใหม่แล้วเบราว์เซอร์ต้องถามอนุญาตโฟลเดอร์อีกครั้ง ถามตอนกดเริ่ม ไม่ใช่ตอนจบซึ่งอาจไม่มีใครอยู่หน้าจอ
             const kept = !folder || await folderReady(folder, true);
             const next = new MeetingRecorder(() => this.recScene(), {
@@ -822,8 +862,10 @@ document.addEventListener('alpine:init', () => {
             try {
                 // บอกทุกคนในห้องให้ได้ก่อน แล้วค่อยเริ่มบันทึก
                 await this.tellRec('on');
+                check();
                 recorder = next;
                 await next.start();
+                check();
                 this.recTime = '00:00';
                 this.modal = '';
                 if (!kept) this.toast(`ยังไม่ได้อนุญาตโฟลเดอร์ ${this.folderName} ไฟล์จะลงโฟลเดอร์ดาวน์โหลดแทน`, 8000);
@@ -832,27 +874,34 @@ document.addEventListener('alpine:init', () => {
                 recorder = null;
                 await next.stop().catch(() => {});
                 await dropFile(next.file.id).catch(() => {});
-                await this.tellRec('off').catch(() => {});
-                this.toast(/[ก-๙]/.test(e?.message || '') ? e.message : 'เครื่องนี้บันทึกไม่ได้ ลองใช้ Chrome บนคอมพิวเตอร์');
+                this.tellRecSure('off', () => !recorder && !!room).catch(() => {});
+                if (this.phase === 'room') this.toast(/[ก-๙]/.test(e?.message || '') ? e.message : 'เครื่องนี้บันทึกไม่ได้ ลองใช้ Chrome บนคอมพิวเตอร์');
             }
             this.recBusy = false;
         },
         /** พัก = หยุดเก็บทันทีแล้วค่อยบอกห้อง · บันทึกต่อ = บอกห้องก่อนแล้วค่อยเก็บ */
         async pauseRec() {
-            if (this.recBusy || !this.recMine) return;
+            if (this.recBusy || !this.recMine || !room) return;
             this.recBusy = true;
+            const here = room;
             const paused = this.rec.state === 'paused';
+            const held = this.rec.me && !paused && recorder?.state === 'recording';
             try {
-                if (this.rec.me && !paused) recorder?.pause();
+                if (held) recorder.pause();
                 await this.tellRec(paused ? 'on' : 'paused', this.rec.id);
-                if (this.rec?.me && paused) recorder?.resume();
-            } catch (e) { this.toast(e.message); }
+                if (this.rec?.me && paused && room === here) recorder?.resume();
+            } catch (e) {
+                // พักไม่สำเร็จและป้ายยังขึ้นว่ากำลังบันทึก = บันทึกต่อ ไม่ให้หยุดเงียบ ๆ โดยไม่มีใครรู้
+                if (held && room === here && here.localParticipant.attributes.rec === 'on') recorder?.resume();
+                this.toast(e.message);
+            }
             this.recBusy = false;
         },
         async stopRec() {
             if (this.recBusy || !this.recMine) return;
             this.recBusy = true;
-            if (this.rec.me) await this.finishRec();
+            // ป้ายค้างทั้งที่เครื่องนี้หยุดบันทึกไปแล้ว (บอกห้องไม่สำเร็จ) = กดหยุดอีกครั้งเพื่อเอาป้ายออก
+            if (this.rec.me && recorder) await this.finishRec();
             else try { await this.tellRec('off', this.rec.id); } catch (e) { this.toast(e.message); }
             this.recBusy = false;
         },
@@ -868,40 +917,48 @@ document.addEventListener('alpine:init', () => {
             const done = recorder;
             if (!done) return;
             recorder = null;
+            this._recAgain = false;
             const file = await done.stop();
-            if (room) this.tellRec('off').catch(() => this.tellRec('off').catch(() => {}));
+            if (room) this.tellRecSure('off', () => !recorder && !!room).catch(() => {});
+            else this.rec = null;
             await this.loadFiles();
+            // พื้นที่เต็มจนปิดไฟล์ในที่พักไม่ลง: ชิ้นที่เก็บไปแล้วยังอยู่ ต้องเซฟได้
+            if (file.bytes > 5000 && !this.files.some((f) => f.id === file.id)) this.files.unshift({ ...file });
             this.fresh = this.files.find((f) => f.id === file.id) || null;
             if (this.phase === 'room') { this.modal = 'recorded'; if (why) this.toast(why, 8000); }
             // ไม่รอจนเก็บเสร็จ: กดออกจากห้องต้องออกทันที ไฟล์เก็บต่อในหน้าถัดไปเอง
             if (this.fresh) this.saveRec(this.fresh);
         },
         async loadFiles() {
-            try { this.files = (await listFiles()).filter((f) => f.owner === boot.me.id); } catch { this.files = []; }
+            try { this.files = (await listFiles()).filter((f) => f.owner === boot.me.id && f.id !== recorder?.file.id); } catch { this.files = []; }
         },
         /** เซฟไฟล์: ลงโฟลเดอร์ที่เลือกไว้ก่อน ลงไม่ได้ค่อยใช้โฟลเดอร์ดาวน์โหลด · ask = คนกดเอง ถามอนุญาตได้ */
-        async saveRec(f, ask = false) {
-            if (this.saving) return;
+        saveRec(f, ask = false) {
+            saves = saves.then(() => this.saveOne(f, ask));
+            return saves;
+        },
+        async saveOne(f, ask) {
             this.saving = f.id;
             const dir = await folderReady(folder, ask) ? folder : null;
             try {
                 const blob = await readFile({ ...f });
-                f.savedIn = '';
+                let savedIn = '';
                 if (dir) {
                     try {
                         await writeToFolder(dir, this.fileName(f), blob);
-                        f.savedIn = dir.name;
+                        savedIn = dir.name;
                     } catch { this.toast(`เก็บลงโฟลเดอร์ ${dir.name} ไม่ได้ ส่งไปโฟลเดอร์ดาวน์โหลดแทน`, 8000); }
                 }
-                if (!f.savedIn) {
+                if (!savedIn) {
                     const link = document.createElement('a');
                     link.href = URL.createObjectURL(blob);
                     link.download = this.fileName(f);
                     link.click();
                     setTimeout(() => URL.revokeObjectURL(link.href), 600000);
                 }
-                f.saved = true;
-                await saveFile({ ...f });
+                // รายการบนจออาจถูกโหลดใหม่ระหว่างเซฟ จึงแก้ตัวที่แสดงอยู่ด้วย
+                [f, ...this.files.filter((x) => x.id === f.id)].forEach((x) => Object.assign(x, { saved: true, savedIn }));
+                await saveFile({ ...f }).catch(() => {});
             } catch { this.toast('เซฟไฟล์ไม่สำเร็จ ลองกดเซฟอีกครั้ง'); }
             this.saving = 0;
         },
@@ -926,7 +983,7 @@ document.addEventListener('alpine:init', () => {
         fileState(f) {
             if (this.saving === f.id) return 'กำลังเก็บไฟล์…';
             if (!f.saved) return 'ยังไม่ได้เซฟ';
-            return f.savedIn ? `อยู่ในโฟลเดอร์ ${f.savedIn}` : 'อยู่ในโฟลเดอร์ดาวน์โหลด';
+            return f.savedIn ? `อยู่ในโฟลเดอร์ ${f.savedIn}` : 'ส่งไปโฟลเดอร์ดาวน์โหลดแล้ว';
         },
         fileName(f) {
             const d = new Date(f.at);
