@@ -1,7 +1,7 @@
 {{-- สิ่งที่ควรรู้และทำต่อ · items = [['tone','icon','title','why','action','href']] แสดงก่อน 4 ข้อ ที่เหลือกดดูต่อ --}}
 @props(['items' => [], 'show' => 4])
 @if($items === [])
-    <x-royal.empty title="ยังไม่มีอะไรต้องรีบทำ" text="เมื่อมีออเดอร์ค้าง ยอดเปลี่ยนชัดเจน หรือมีโอกาสที่น่าทำ จะขึ้นที่นี่พร้อมเหตุผล" icon="fa-circle-check" />
+    <div class="an-empty"><i class="fas fa-circle-check" aria-hidden="true"></i><strong>ยังไม่มีอะไรต้องรีบทำ</strong><p>เมื่อมีออเดอร์ค้าง ยอดเปลี่ยนชัดเจน หรือมีโอกาสที่น่าทำ จะขึ้นที่นี่พร้อมเหตุผล</p></div>
 @else
     <div x-data="{ all: false }">
         <ul class="an-tips">
