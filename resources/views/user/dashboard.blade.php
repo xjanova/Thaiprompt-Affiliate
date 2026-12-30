@@ -48,7 +48,7 @@
     // ── ข้อความใต้คำทักทาย ─────────────────────────────────
     $growth = (float) ($commissionGrowth ?? 0);
     if (($thisMonthCommission ?? 0) > 0 && $growth > 0) {
-        $lead = 'เดือนนี้รายได้โตขึ้น '.number_format($growth, 1).'% จากเดือนก่อน'.($nextTh && $rankPct >= 75 ? ' — อีกนิดเดียวก็ถึงระดับ'.$nextTh : '');
+        $lead = 'เดือนนี้รายได้มากกว่าเดือนก่อนถึงวันเดียวกัน '.number_format($growth, 1).'%'.($nextTh && $rankPct >= 75 ? ' — อีกนิดเดียวก็ถึงระดับ'.$nextTh : '');
     } elseif ($kyc !== 'approved' && ($stats['total_earnings'] ?? 0) <= 0) {
         $lead = 'ยินดีต้อนรับสู่ Thai Prompt — เริ่มสั่งของชิ้นแรก แล้วชวนเพื่อนคนแรกกัน';
     } elseif ($nextTh && ! $rankReached) {
@@ -80,21 +80,19 @@
         [
             'label' => 'รายได้เดือนนี้', 'en' => 'This month', 'img' => 'deco/lotus.webp',
             'value' => $baht($thisMonthCommission ?? 0), 'href' => $nvR('user.commissions'),
-            'delta' => ($thisMonthCommission ?? 0) > 0 || $growth != 0 ? $growth : null,
-            'note' => ($thisMonthCommission ?? 0) > 0 ? 'จากเดือนก่อน' : 'ยังไม่มีรายได้เดือนนี้',
+            'delta' => $commissionGrowth,
+            'note' => $commissionGrowth !== null ? 'เทียบเดือนก่อนถึงวันเดียวกัน' : ($thisMonthCommission > 0 ? 'เดือนก่อนยังไม่มีรายได้' : 'ยังไม่มีรายได้เดือนนี้'),
             'spark' => true,
         ],
         [
             'label' => 'คอมมิชชั่นรอรับ', 'en' => 'Pending commission', 'img' => 'deco/coins.webp',
             'value' => $baht($stats['pending_commission'] ?? 0), 'href' => $nvR('user.commissions'),
-            'badge' => ($approvedCommission ?? 0) > 0 ? 'อนุมัติแล้ว '.$baht($approvedCommission) : null,
             'note' => ($stats['pending_commission'] ?? 0) > 0 ? 'รอระบบตรวจและอนุมัติ' : 'ไม่มีรายการรอรับ',
         ],
         [
-            'label' => 'ทีมทั้งหมด', 'en' => 'Total referrals', 'img' => 'deco/elephant.webp',
+            'label' => 'คนที่แนะนำตรง', 'en' => 'Direct referrals', 'img' => 'deco/elephant.webp',
             'value' => number_format($stats['total_referrals'] ?? 0), 'href' => $nvR('user.mlm.team'),
-            'badge' => ($stats['total_referrals'] ?? 0) > 0 ? number_format($stats['active_referrals'] ?? 0).' ใช้งาน' : 'ยังไม่มีทีม',
-            'note' => ($thisMonthReferrals ?? 0) > 0 ? '+'.number_format($thisMonthReferrals).' คนเดือนนี้' : null,
+            'note' => ($thisMonthReferrals ?? 0) > 0 ? 'เดือนนี้ '.number_format($thisMonthReferrals).' คน' : (($stats['total_referrals'] ?? 0) > 0 ? 'เดือนนี้ยังไม่มีคนใหม่' : 'ยังไม่มีคนที่แนะนำ'),
         ],
         [
             'label' => 'คะแนนระดับ', 'en' => 'Rank points', 'img' => 'deco/crystal.webp',
@@ -245,7 +243,7 @@
                 @elseif(isset($k['delta']) && $k['delta'] != 0)
                     <span class="nvm-delta {{ $k['delta'] > 0 ? 'nvm-delta--up' : 'nvm-delta--down' }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $k['delta'] > 0 ? 'up' : 'down' }}"/></svg>{{ number_format(abs($k['delta']), 1) }}%</span>
                 @endif
-                @if(! empty($k['note']))<small>{{ $k['note'] }}</small>@endif
+                @if(! empty($k['note']))<small @if(isset($k['delta'])) style="display:inline" @endif>{{ $k['note'] }}</small>@endif
             </div>
             @if(! empty($k['spark']) && $spark)
                 <svg class="nvm-spark" viewBox="0 0 120 38" preserveAspectRatio="none" aria-hidden="true">
@@ -269,6 +267,11 @@
                 <button type="button" :class="range === 12 ? 'is-on' : ''" :aria-pressed="range === 12" @click="range = 12">12 เดือน</button>
             </div>
         </div>
+        {{-- เดือนนี้ได้จากไหนบ้าง (เฉพาะแหล่งที่มีรายได้) --}}
+        @php $from = array_filter($incomeMonth['now']['sources'], fn ($s) => $s['earned'] > 0); @endphp
+        @if(count($from) > 0)
+            <p class="nvm-help" style="margin:0 0 8px">เดือนนี้ได้จาก {{ collect($from)->sortByDesc('earned')->map(fn ($s) => $s['label'].' '.$baht($s['earned']))->implode(' · ') }}</p>
+        @endif
         <div class="nvm-chart__sum"><b class="nvm-num" x-text="money(sum)">{{ $baht(array_sum($chartValues)) }}</b><span x-text="'รวม ' + range + ' เดือนล่าสุด'">รวม 12 เดือนล่าสุด</span></div>
         <div class="nvm-bars" x-show="sum > 0" @if(array_sum($chartValues) <= 0) x-cloak @endif>
             <template x-for="(b, i) in bars" :key="range + '-' + i">
@@ -280,7 +283,7 @@
         <div class="nvm-empty" x-show="sum <= 0" @if(array_sum($chartValues) > 0) x-cloak @endif>
             <img src="{{ asset('images/nova/deco/lotus.webp') }}" alt="" width="86" height="86">
             <b>ยังไม่มีรายได้ในช่วงนี้</b>
-            ชวนเพื่อนคนแรกหรือขายสินค้าชิ้นแรก แล้วกราฟจะเริ่มเติบโตที่นี่
+            เมื่อคนที่คุณแนะนำซื้อของหรือใช้บริการ รายได้จะขึ้นที่นี่
         </div>
     </section>
 
@@ -388,7 +391,7 @@
             @if($rtMemberBlocked)
                 <div class="nvm-status is-bad"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><div>บัญชียังไม่ผ่านเงื่อนไขสมาชิก<small>ยังรับคอมมิชชั่นไม่ได้</small></div></div>
             @elseif($rtStatus === 'active')
-                <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><div>รักษายอดสำเร็จ<small>รับคอมมิชชั่นได้ครบเดือนนี้</small></div></div>
+                <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><div>รักษายอดสำเร็จ<small>{{ ($rt['by_reading'] ?? false) ? 'ผ่านด้วยบิลดูดวงเดือนนี้' : 'รับคอมมิชชั่นได้ครบเดือนนี้' }}</small></div></div>
             @elseif($rtStatus === 'grace_period')
                 <div class="nvm-status is-warn"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><div>อยู่ในช่วงผ่อนผัน<small>เหลืออีก {{ $rtGraceLeft }} วัน</small></div></div>
             @else
@@ -463,8 +466,7 @@
         @endif
         <div class="nvm-refer__stat">
             <div><b class="nvm-num">{{ number_format($thisMonthReferrals ?? 0) }}</b>สมัครเดือนนี้</div>
-            <div><b class="nvm-num">{{ number_format($activeReferrals ?? 0) }}</b>ใช้งานอยู่</div>
-            <div><b class="nvm-num">{{ number_format($totalReferrals ?? 0) }}</b>ทีมทั้งหมด</div>
+            <div><b class="nvm-num">{{ number_format($totalReferrals ?? 0) }}</b>แนะนำตรงทั้งหมด</div>
         </div>
     </section>
 </div>

@@ -55,7 +55,10 @@
     }
     $ppDefaultAccount = $ppBankAccounts->first();
     // มือถือที่ฟังแจ้งเตือนธนาคารออนไลน์อยู่ = โอนตรงยอดแล้วตัดเอง · ไม่อยู่ = ขอสลิปตั้งแต่แรก ห้ามให้ลูกค้ารอเก้อ
-    $ppAutoIn = ! $ppGoesThroughWallet || $ppCompany->smsListening();
+    // พร้อมเพย์: QR อาจเป็นของบัญชีอื่นที่ไม่ใช่บัญชีหลัก ต้องถามบัญชีที่เงินเข้าจริง
+    $ppQrAccount = $ppMethod === 'promptpay' && ! empty($promptpayInfo['bank_account_id'])
+        ? \App\Models\PaymentBankAccount::find($promptpayInfo['bank_account_id']) : null;
+    $ppAutoIn = ! $ppGoesThroughWallet || $ppCompany->smsListening($ppQrAccount);
     $ppCanSlip = $ppGoesThroughWallet && in_array($ppMethod, ['promptpay', 'bank_transfer'], true);
     $ppWallet = round((float) \App\Models\Wallet::personal()->where('user_id', $order->user_id)->value('balance'), 2);
     $ppCanUseWallet = $ppWallet + 0.0001 >= (float) $order->total_amount;
@@ -79,6 +82,8 @@
           'statusUrl' => route('orders.show', $order->id),
           'successUrl' => route('checkout.success', $order->id),
           'expiresAt' => optional($transaction->expired_at)->toIso8601String(),
+          // เปิดบิลครบ 3 นาทีแล้วเงินยังไม่เข้า = ชวนแนบสลิป (เท่ากับหน้าเติมเงิน)
+          'lateInMs' => $ppCanSlip && $ppAutoIn ? 1000 * max(0, 180 - (int) abs(now()->diffInSeconds($transaction->created_at))) : null,
       ]) }})">
     @if(config('app.debug'))
         <section class="sf-wrap" style="padding-top:12px; max-width:760px;">
@@ -194,8 +199,8 @@
             <span class="tp-tile" style="width:46px; height:46px; flex:none; font-size:18px;"><i class="fas fa-rotate" :class="checking && 'fa-spin'"></i></span>
             <div style="flex:1; min-width:0;">
                 @if($ppAutoIn)
-                    <div style="font-weight:800; color:var(--ink);">โอนแล้วเปิดหน้านี้ไว้ ระบบยืนยันให้เอง</div>
-                    <div class="tp-muted" style="font-size:12.5px;">เงินเข้าแล้วหน้านี้ไปหน้าสั่งซื้อสำเร็จเอง ไม่ต้องรีเฟรช</div>
+                    <div style="font-weight:800; color:var(--ink);" x-text="late ? 'ยังไม่เห็นยอดเข้า' : 'โอนแล้วเปิดหน้านี้ไว้ ระบบยืนยันให้เอง'">โอนแล้วเปิดหน้านี้ไว้ ระบบยืนยันให้เอง</div>
+                    <div class="tp-muted" style="font-size:12.5px;" x-text="late ? 'ถ้าโอนแล้ว แนบสลิปด้านล่างได้เลย ไม่ต้องโอนซ้ำ' : 'เงินเข้าแล้วหน้านี้ไปหน้าสั่งซื้อสำเร็จเอง ไม่ต้องรีเฟรช'">เงินเข้าแล้วหน้านี้ไปหน้าสั่งซื้อสำเร็จเอง ไม่ต้องรีเฟรช</div>
                 @else
                     <div style="font-weight:800; color:var(--ink);">โอนแล้วแนบสลิปด้านล่าง</div>
                     <div class="tp-muted" style="font-size:12.5px;">ตอนนี้ระบบแจ้งเงินเข้าอัตโนมัติขัดข้อง สลิปช่วยให้ยืนยันได้เร็วขึ้น</div>
@@ -262,8 +267,10 @@
             checking: false,
             left: '',
             expired: false,
+            late: false,
             init() {
                 setInterval(() => this.check(), 10000);
+                if (cfg.lateInMs !== null) { setTimeout(() => this.nudge(), cfg.lateInMs); }
                 if (cfg.expiresAt) {
                     const end = new Date(cfg.expiresAt).getTime();
                     const tick = () => {
@@ -279,6 +286,15 @@
                     tick();
                     setInterval(tick, 1000);
                 }
+            },
+            nudge() {
+                // ยังอยู่ในแอปธนาคาร → รอให้กลับมาก่อน แล้วให้เวลาแจ้งเตือนวิ่งมาอีกนิด
+                if (document.hidden) {
+                    document.addEventListener('visibilitychange', () => setTimeout(() => this.nudge(), 30000), { once: true });
+                    return;
+                }
+                this.late = true;
+                if (this.$refs.slip) { this.$refs.slip.open = true; }
             },
             async check() {
                 if (this.checking) { return; }

@@ -134,7 +134,7 @@ class MlmRetentionHelper
                 ->value('created_at');
 
         $daysSinceLastPurchase = $lastPurchaseDate
-            ? Carbon::parse($lastPurchaseDate)->diffInDays(now())
+            ? (int) Carbon::parse($lastPurchaseDate)->startOfDay()->diffInDays(now()->startOfDay())
             : null;
 
         // 🐛 Fix 2026-06-12: นับบิลดูดวงที่จ่ายแล้วเป็นการเคลื่อนไหวด้วย (เหมือน isMemberActive)
@@ -176,6 +176,8 @@ class MlmRetentionHelper
             'days_since_last_purchase' => $daysSinceLastPurchase,
             'grace_days' => $graceDays,
             'in_grace_period' => $status === 'grace_period',
+            // ผ่านเพราะบิลดูดวง ไม่ใช่ PV → หน้าจอต้องไม่บอกว่ายังขาดอีกกี่ PV
+            'by_reading' => $status === 'active' && $retentionEnabled && $monthlyPv < $requiredMonthlyPv,
             'member_status' => $member->status,
             'is_qualified' => $member->is_qualified,
         ];

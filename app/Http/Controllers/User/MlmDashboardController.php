@@ -99,9 +99,12 @@ class MlmDashboardController extends Controller
         $teamTotal = (int) $consumer->summary($member)['team_total'];
         $teamPv = $teamVolume->teamPv($member);
 
+        // คอมมิชชั่นสายงานที่ได้จริง (ยอดที่จดสะสมในโปรไฟล์ไม่เคยลดตอนถูกเรียกคืน)
+        $networkIncome = app(\App\Services\Analytics\MemberIncome::class)->totals($user)['sources']['network']['earned'];
+
         return view('user.mlm.dashboard', compact(
             'member', 'recentCommissions', 'retentionStatus', 'rankInfo', 'referralUrl', 'commissionTypes', 'commissionStatuses',
-            'teamTotal', 'teamPv'
+            'teamTotal', 'teamPv', 'networkIncome'
         ));
     }
 

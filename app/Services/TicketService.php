@@ -12,6 +12,7 @@ use App\Models\TicketRating;
 use App\Models\TicketRelationship;
 use App\Models\TicketReply;
 use App\Models\User;
+use App\Support\Analytics\Period;
 use App\Support\SafeLog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -215,8 +216,9 @@ class TicketService
             'unassigned' => Ticket::whereNull('assigned_to')->open()->count(),
             'my_tickets' => Ticket::where('assigned_to', auth()->id())->open()->count(),
             'overdue' => Ticket::overdue()->count(),
-            'avg_response_time' => round(Ticket::whereNotNull('response_time_minutes')->avg('response_time_minutes'), 2),
-            'avg_resolution_time' => round(Ticket::whereNotNull('resolution_time_minutes')->avg('resolution_time_minutes'), 2),
+            // คิดจากเวลาจริง ไม่ใช้คอลัมน์นาทีที่เคยบันทึกติดลบ
+            'avg_response_time' => round((float) Ticket::whereNotNull('first_response_at')->avg(DB::raw('GREATEST(TIMESTAMPDIFF(MINUTE, created_at, first_response_at), 0)')), 2),
+            'avg_resolution_time' => round((float) Ticket::whereNotNull('resolved_at')->avg(DB::raw('GREATEST(TIMESTAMPDIFF(MINUTE, created_at, resolved_at), 0)')), 2),
         ];
     }
 
@@ -550,75 +552,48 @@ class TicketService
     }
 
     /**
-     * Get advanced analytics
+     * สถิติของตั๋วที่เปิดในช่วงเวลา
+     *
+     *  - เวลาตอบและเวลาปิดงานคิดจากเวลาจริงของตั๋ว
+     *  - ตอบทันกำหนด = ตอบครั้งแรกก่อน due_at · ยังไม่ถึงกำหนดและยังไม่ตอบ = ยังไม่ตัดสิน · ไม่มีตั๋วที่ตัดสินได้ = null
+     *
+     * @return array<string, mixed>
      */
-    public function getAdvancedAnalytics($dateFrom = null, $dateTo = null)
+    public function analytics(Period $period, bool $previous = false): array
     {
-        $dateFrom = $dateFrom ?? now()->subDays(30);
-        $dateTo = $dateTo ?? now();
+        [$from, $to] = $previous ? [$period->previousFrom, $period->previousTo] : [$period->from, $period->to];
+        $tickets = fn () => Ticket::query()->whereBetween('tickets.created_at', [$from, $to])->toBase();
+        $late = '(first_response_at > due_at OR (first_response_at IS NULL AND due_at < ?))';
+        $row = $tickets()->selectRaw("COUNT(*) as total, AVG(CASE WHEN first_response_at IS NOT NULL THEN GREATEST(TIMESTAMPDIFF(MINUTE, created_at, first_response_at), 0) END) as response,
+            AVG(CASE WHEN resolved_at IS NOT NULL THEN GREATEST(TIMESTAMPDIFF(MINUTE, created_at, resolved_at), 0) END) as resolution, SUM(status IN ('resolved', 'closed')) as done,
+            SUM(due_at IS NOT NULL AND first_response_at <= due_at) as on_time, SUM(due_at IS NOT NULL AND {$late}) as late", [now()])->first();
+        $judged = (int) $row->on_time + (int) $row->late;
 
-        $tickets = Ticket::whereBetween('created_at', [$dateFrom, $dateTo]);
+        $buckets = array_map(fn () => 0, $period->buckets($previous));
+        foreach ($tickets()->selectRaw($period->bucketSql('created_at').' as bucket, COUNT(*) as total')->groupBy('bucket')->pluck('total', 'bucket') as $key => $count) {
+            if (isset($buckets[$key])) {
+                $buckets[$key] = (int) $count;
+            }
+        }
+        $by = fn (string $column) => $tickets()->selectRaw("{$column} as label, COUNT(*) as total")->groupBy('label')->orderByDesc('total')->pluck('total', 'label')->map(fn ($n) => (int) $n)->all();
+        $rating = TicketRating::query()->whereBetween('created_at', [$from, $to])->toBase()->selectRaw('COUNT(*) as total, AVG(rating) as average')->first();
 
         return [
-            'total_tickets' => $tickets->count(),
-            'tickets_by_status' => $tickets->get()->groupBy('status')->map->count(),
-            'tickets_by_priority' => $tickets->get()->groupBy('priority')->map->count(),
-            'tickets_by_category' => $tickets->get()->groupBy('category_id')->map->count(),
-            'avg_response_time' => round($tickets->whereNotNull('response_time_minutes')->avg('response_time_minutes'), 2),
-            'avg_resolution_time' => round($tickets->whereNotNull('resolution_time_minutes')->avg('resolution_time_minutes'), 2),
-            'sla_compliance' => $this->calculateSlaCompliance($dateFrom, $dateTo),
-            'customer_satisfaction' => TicketRating::getStatistics(),
-            'top_agents' => $this->getTopAgents($dateFrom, $dateTo),
-            'busiest_hours' => $this->getBusiestHours($dateFrom, $dateTo),
+            'total' => (int) $row->total, 'done' => (int) $row->done,
+            'response' => $row->response === null ? null : (int) round((float) $row->response),
+            'resolution' => $row->resolution === null ? null : (int) round((float) $row->resolution),
+            'on_time_rate' => $judged > 0 ? round((int) $row->on_time / $judged * 100, 1) : null, 'late' => (int) $row->late,
+            'rating' => $rating->average === null ? null : round((float) $rating->average, 1), 'rated' => (int) $rating->total,
+            'buckets' => $buckets,
+            'statuses' => $by('status'), 'priorities' => $by('priority'),
+            'categories' => $tickets()->leftJoin('ticket_categories as c', 'c.id', '=', 'tickets.category_id')
+                ->selectRaw("COALESCE(c.name, 'ไม่ระบุหมวด') as label, COUNT(*) as total")->groupBy('label')->orderByDesc('total')->limit(10)->pluck('total', 'label')->map(fn ($n) => (int) $n)->all(),
+            'agents' => Ticket::whereBetween('created_at', [$from, $to])->whereNotNull('assigned_to')->whereIn('status', ['resolved', 'closed'])
+                ->select('assigned_to', DB::raw('COUNT(*) as resolved_count'))->groupBy('assigned_to')->orderByDesc('resolved_count')->limit(10)->with('assignedTo:id,name')->get(),
+            'hours' => $tickets()->selectRaw('HOUR(created_at) as hour, COUNT(*) as total')->groupBy('hour')->pluck('total', 'hour')->map(fn ($n) => (int) $n)->all(),
+            // คงค้าง ณ ตอนนี้ ไม่ขึ้นกับช่วงเวลา
+            'waiting' => Ticket::awaitingStaff()->count(), 'overdue' => Ticket::overdue()->count(),
         ];
-    }
-
-    /**
-     * Calculate SLA compliance
-     */
-    private function calculateSlaCompliance($dateFrom, $dateTo)
-    {
-        $totalTickets = Ticket::whereBetween('created_at', [$dateFrom, $dateTo])
-            ->whereNotNull('due_at')
-            ->count();
-
-        if ($totalTickets === 0) {
-            return 100;
-        }
-
-        $breachedTickets = Ticket::whereBetween('created_at', [$dateFrom, $dateTo])
-            ->whereNotNull('sla_breached_at')
-            ->count();
-
-        return round((($totalTickets - $breachedTickets) / $totalTickets) * 100, 2);
-    }
-
-    /**
-     * Get top performing agents
-     */
-    private function getTopAgents($dateFrom, $dateTo, $limit = 10)
-    {
-        return Ticket::whereBetween('created_at', [$dateFrom, $dateTo])
-            ->whereNotNull('assigned_to')
-            ->whereIn('status', ['resolved', 'closed'])
-            ->select('assigned_to', DB::raw('COUNT(*) as resolved_count'))
-            ->groupBy('assigned_to')
-            ->orderBy('resolved_count', 'desc')
-            ->limit($limit)
-            ->with('assignedTo:id,name')
-            ->get();
-    }
-
-    /**
-     * Get busiest hours
-     */
-    private function getBusiestHours($dateFrom, $dateTo)
-    {
-        return Ticket::whereBetween('created_at', [$dateFrom, $dateTo])
-            ->select(DB::raw('HOUR(created_at) as hour'), DB::raw('COUNT(*) as count'))
-            ->groupBy('hour')
-            ->orderBy('hour')
-            ->get();
     }
 
     /**

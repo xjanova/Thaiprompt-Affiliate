@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\Analytics\MemberIncome;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -15,13 +16,10 @@ class DashboardController extends Controller
         $user = $request->user();
         $mlmMember = $user->mlmMembers()->first();
 
-        $totalEarnings = $user->mlmCommissions()
-            ->where('status', 'approved')
-            ->sum('commission_amount');
-
-        $pendingEarnings = $user->mlmCommissions()
-            ->where('status', 'pending')
-            ->sum('commission_amount');
+        // นิยามเดียวกับหน้าเว็บ (เดิมนับเฉพาะ approved ยอดจึงลดลงเองทุกครั้งที่จ่ายเข้ากระเป๋า)
+        $income = app(MemberIncome::class)->totals($user);
+        $totalEarnings = $income['earned'];
+        $pendingEarnings = $income['pending'];
 
         $totalReferrals = $mlmMember ? $mlmMember->total_direct_referrals : 0;
 

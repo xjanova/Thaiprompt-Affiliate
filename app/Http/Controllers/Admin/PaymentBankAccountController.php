@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentBankAccount;
 use App\Models\SmsCheckerDevice;
+use App\Services\Payment\ReceivingAccountWatch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -20,7 +21,7 @@ class PaymentBankAccountController extends Controller
      *
      * @return \Illuminate\View\View
      */
-    public function index()
+    public function index(ReceivingAccountWatch $watch)
     {
         $accounts = PaymentBankAccount::ordered()->get();
 
@@ -37,8 +38,12 @@ class PaymentBankAccountController extends Controller
 
         $banks = PaymentBankAccount::supportedBanks();
 
+        // บัญชีไหนมีแจ้งเงินเข้ามาถึงเว็บจริง
+        $listening = $watch->accounts();
+        $silentIds = $watch->needsAttention();
+
         return view('admin.payment-bank-accounts.index', compact(
-            'accounts', 'stats', 'smsDevices', 'banks'
+            'accounts', 'stats', 'smsDevices', 'banks', 'listening', 'silentIds'
         ));
     }
 

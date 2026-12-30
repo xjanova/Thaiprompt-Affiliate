@@ -289,9 +289,10 @@ class Ticket extends Model
      */
     public function scopeOverdue($query)
     {
-        return $query->where('is_overdue', true)
-            ->whereNotNull('due_at')
+        // กำหนดเวลาคือ "ตอบครั้งแรกภายในเมื่อไร" → เกินแล้วและยังไม่มีใครตอบ (ธง is_overdue ไม่มีงานไหนมาตั้งให้)
+        return $query->whereNotNull('due_at')
             ->where('due_at', '<', now())
+            ->whereNull('first_response_at')
             ->open();
     }
 
@@ -465,7 +466,7 @@ class Ticket extends Model
     public function recordFirstResponse()
     {
         if (! $this->first_response_at) {
-            $responseTime = now()->diffInMinutes($this->created_at);
+            $responseTime = (int) $this->created_at->diffInMinutes(now());
             $this->update([
                 'first_response_at' => now(),
                 'response_time_minutes' => $responseTime,
@@ -479,7 +480,7 @@ class Ticket extends Model
     public function recordResolution()
     {
         if (! $this->resolution_time_minutes) {
-            $resolutionTime = now()->diffInMinutes($this->created_at);
+            $resolutionTime = (int) $this->created_at->diffInMinutes(now());
             $this->update([
                 'resolved_at' => now(),
                 'resolution_time_minutes' => $resolutionTime,

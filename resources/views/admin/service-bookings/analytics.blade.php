@@ -1,218 +1,91 @@
+{{-- สถิติบริการเรียกช่าง: เรียกแล้วได้คนไหม รอนานแค่ไหน อาชีพไหนขาดคน (ข้อมูลจาก ServiceJobs และ SalesBySource) --}}
 @extends('layouts.admin-royal')
 
-@section('title', $pageTitle ?? 'รายงานและสถิติการจองบริการ')
+@section('title', 'สถิติบริการเรียกช่าง')
 
 @section('content')
-<x-royal.page-header :title="$pageTitle ?? 'รายงานและสถิติการจองบริการ'" icon="fa-chart-line" sub="วิเคราะห์ข้อมูลการจองบริการ ยอดขาย และประสิทธิภาพ" :back="route('admin.service-bookings.index')" />
+@php
+    use App\Services\Analytics\ServiceJobs;
 
-<div class="tr-card mb-5">
-    <form action="{{ route('admin.service-bookings.analytics') }}" method="GET" class="tr-filter md:grid-cols-[220px_220px_auto] md:justify-start">
-        <div>
-            <label class="tr-label" for="an-start">วันที่เริ่มต้น</label>
-            <input type="date" id="an-start" name="start_date" value="{{ $startDate }}" class="tr-input">
-        </div>
-        <div>
-            <label class="tr-label" for="an-end">วันที่สิ้นสุด</label>
-            <input type="date" id="an-end" name="end_date" value="{{ $endDate }}" class="tr-input">
-        </div>
-        <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-filter" aria-hidden="true"></i> กรอง</button>
-    </form>
-</div>
+    $most = max(1, (int) $trades->max('calls'));
+    $statusItems = collect($now['statuses'])->map(fn ($n, $status) => [
+        'label' => ServiceJobs::statusLabel($status), 'value' => number_format($n), 'share' => $n / max(1, $now['calls']) * 100, 'href' => route('admin.service-bookings.index', ['status' => $status]),
+    ])->values()->all();
+@endphp
+<x-royal.page-header title="สถิติบริการเรียกช่าง" icon="fa-chart-line" sub="เรียกแล้วได้คนไหม รอนานแค่ไหน และอาชีพไหนขาดคน" :back="route('admin.service-bookings.index')">
+    <a href="{{ route('admin.service-bookings.analytics', ['export' => 'csv'] + $period->query()) }}" class="tr-btn"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
+</x-royal.page-header>
 
-<x-royal.stats class="mb-4 md:mb-5" :items="[
-    ['label' => 'จองทั้งหมด', 'value' => number_format($stats['total_bookings'] ?? 0), 'icon' => 'fa-calendar-check'],
-    ['label' => 'รายได้รวม', 'value' => '฿'.number_format($stats['total_revenue'] ?? 0, 0), 'icon' => 'fa-baht-sign', 'tone' => 'success'],
-    ['label' => 'เสร็จสมบูรณ์', 'value' => number_format($stats['completed_bookings'] ?? 0), 'icon' => 'fa-circle-check', 'tone' => 'success'],
-    ['label' => 'ยกเลิก', 'value' => number_format($stats['cancelled_bookings'] ?? 0), 'icon' => 'fa-circle-xmark', 'tone' => 'danger'],
-    ['label' => 'คะแนนเฉลี่ย', 'value' => number_format($stats['average_rating'] ?? 0, 1), 'icon' => 'fa-star'],
-]" />
+<div class="space-y-4 md:space-y-5">
+    <x-analytics.period :period="$period" />
 
-<div class="grid xl:grid-cols-2 gap-5 mb-5">
-    <x-royal.card title="การจองรายวัน" icon="fa-chart-column">
-        <div class="h-64 relative"><canvas id="dailyBookingsChart" role="img" aria-label="กราฟจำนวนการจองรายวัน"></canvas></div>
+    <div class="an-kpis is-five">
+        @foreach($metrics as $metric)
+            <x-analytics.kpi :metric="$metric" :hero="$loop->first" />
+        @endforeach
+    </div>
+
+    @if($insights !== [])
+        <x-royal.card title="ควรทำอะไรต่อ" icon="fa-lightbulb" hint="คิดจากข้อมูลจริงในระบบ" flush><x-analytics.insights :items="$insights" /></x-royal.card>
+    @endif
+
+    <x-royal.card title="แนวโน้ม" icon="fa-chart-line">
+        @php
+            $series = ['calls' => ['label' => 'งานที่ถูกเรียก', 'unit' => 'count', 'now' => array_values($now['buckets']), 'before' => array_values($before['buckets'])]];
+            if ($paid && $paidBefore) {
+                $series['paid'] = ['label' => 'ลูกค้าจ่าย', 'unit' => 'baht', 'now' => array_column($paid['buckets'], 'net'), 'before' => array_column($paidBefore['buckets'], 'net')];
+            }
+        @endphp
+        <x-analytics.line-chart :open="$period->isOpen()" title="แนวโน้มงานบริการ" :labels="array_values($period->buckets())" :previous-labels="array_values($period->buckets(true))" :series="$series" />
     </x-royal.card>
-    <x-royal.card title="รายได้รายวัน" icon="fa-chart-line">
-        <div class="h-64 relative"><canvas id="dailyRevenueChart" role="img" aria-label="กราฟรายได้รายวัน"></canvas></div>
-    </x-royal.card>
-</div>
 
-<div class="grid xl:grid-cols-3 gap-5 items-start">
-    <x-royal.card title="สัดส่วนตามสถานะ" icon="fa-chart-pie">
-        @if(empty($statusStats))
-            <x-royal.empty title="ไม่มีข้อมูล" />
+    <div class="grid xl:grid-cols-2 gap-4 md:gap-5 items-start">
+        <x-royal.card title="อาชีพที่ถูกเรียก" icon="fa-screwdriver-wrench" hint="แถบยิ่งยาวยิ่งถูกเรียกมาก" flush>
+            @if($trades->isEmpty())
+                <x-royal.empty title="ยังไม่มีงานในช่วงเวลานี้" icon="fa-screwdriver-wrench" />
+            @else
+                <x-analytics.bars :items="$trades->map(fn ($t) => [
+                    'label' => $t->name, 'value' => number_format($t->calls).' งาน', 'share' => $t->calls / $most * 100, 'href' => null,
+                    'left' => $t->match_rate === null ? 'กำลังหาคนอยู่' : 'ได้คน '.number_format($t->match_rate, 0).'%',
+                    'right' => $t->unmatched > 0 ? 'ไม่ได้คน '.number_format($t->unmatched).' งาน' : 'จบ '.number_format($t->completed).' งาน',
+                ])->all()" />
+            @endif
+        </x-royal.card>
+
+        <div class="space-y-4 md:space-y-5">
+            <x-royal.card title="คุณภาพบริการ" icon="fa-star">
+                <dl class="tr-dl">
+                    <div><dt>รอจนมีคนรับ เฉลี่ย</dt><dd class="tr-num">{{ $now['wait'] === null ? 'ยังไม่มีข้อมูล' : number_format($now['wait'], 1).' นาที' }}</dd></div>
+                    <div><dt>คะแนนจากลูกค้า</dt><dd class="tr-num">{{ $now['rating'] === null ? 'ยังไม่มีคนให้คะแนน' : number_format($now['rating'], 1).' จาก '.number_format($now['rated']).' งาน' }}</dd></div>
+                    <div><dt>ค่างานที่ตกลงกันของงานที่จบ</dt><dd class="tr-num">฿{{ number_format($now['agreed']) }}</dd></div>
+                </dl>
+                <p class="tr-hint mt-2">ค่างานที่ตกลงกันรวมงานที่ลูกค้าจ่ายช่างโดยตรงด้วย จึงไม่ใช่เงินที่ผ่านแพลตฟอร์มทั้งหมด</p>
+            </x-royal.card>
+            <x-royal.card title="สถานะของงาน" icon="fa-list-check" flush>
+                @if($statusItems === [])<x-royal.empty title="ยังไม่มีงานในช่วงเวลานี้" />@else<x-analytics.bars :items="$statusItems" />@endif
+            </x-royal.card>
+        </div>
+    </div>
+
+    <x-royal.card title="ผู้ให้บริการที่ทำงานจบมากสุด" icon="fa-trophy" flush>
+        @if($topProviders->isEmpty())
+            <x-royal.empty title="ยังไม่มีงานที่มีคนรับในช่วงเวลานี้" icon="fa-trophy" />
+        @else
+            <div class="tr-table-wrap"><table class="tr-table">
+                <thead><tr><th>#</th><th>ผู้ให้บริการ</th><th class="num">รับงาน</th><th class="num">จบงาน</th><th class="num">คะแนน</th></tr></thead>
+                <tbody>
+                    @foreach($topProviders as $item)
+                        <tr>
+                            <td data-label="อันดับ">{{ $loop->iteration }}</td>
+                            <td data-label="ผู้ให้บริการ"><b>{{ $item->provider->name ?? 'ไม่ระบุ' }}</b></td>
+                            <td class="num" data-label="รับงาน">{{ number_format($item->jobs) }}</td>
+                            <td class="num" data-label="จบงาน">{{ number_format($item->completed) }}</td>
+                            <td class="num" data-label="คะแนน">{{ $item->rating === null ? 'ยังไม่มี' : number_format($item->rating, 1) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table></div>
         @endif
-        <div class="h-64 relative {{ empty($statusStats) ? 'hidden' : '' }}"><canvas id="statusChart" role="img" aria-label="สัดส่วนการจองตามสถานะ"></canvas></div>
-    </x-royal.card>
-
-    <x-royal.card title="บริการยอดนิยม" icon="fa-trophy">
-        @forelse($topServices as $item)
-            <div class="flex items-center justify-between gap-3 py-2 border-b border-tr-line">
-                <span class="flex items-center gap-3 min-w-0">
-                    <span class="flex-none w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold border {{ $loop->first ? 'border-tr-gold-line bg-tr-raised text-tr-gold-ink' : 'border-tr-border text-tr-muted' }}">{{ $loop->iteration }}</span>
-                    <span class="font-medium">{{ $item->service->name ?? 'ไม่ระบุ' }}</span>
-                </span>
-                <span class="flex-none tr-hint">{{ number_format($item->count) }} ครั้ง</span>
-            </div>
-        @empty
-            <x-royal.empty title="ไม่มีข้อมูล" />
-        @endforelse
-    </x-royal.card>
-
-    <x-royal.card title="ผู้ให้บริการยอดนิยม" icon="fa-star">
-        @forelse($topProviders as $item)
-            <div class="flex items-center justify-between gap-3 py-2 border-b border-tr-line">
-                <span class="flex items-center gap-3 min-w-0">
-                    <span class="flex-none w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold border {{ $loop->first ? 'border-tr-gold-line bg-tr-raised text-tr-gold-ink' : 'border-tr-border text-tr-muted' }}">{{ $loop->iteration }}</span>
-                    <span>
-                        <span class="block font-medium">{{ $item->provider->name ?? 'ไม่ระบุ' }}</span>
-                        <span class="tr-hint"><i class="fas fa-star text-tr-gold-ink" aria-hidden="true"></i> {{ number_format($item->avg_rating ?? 0, 1) }}</span>
-                    </span>
-                </span>
-                <span class="flex-none tr-hint">{{ number_format($item->count) }} งาน</span>
-            </div>
-        @empty
-            <x-royal.empty title="ไม่มีข้อมูล" />
-        @endforelse
     </x-royal.card>
 </div>
 @endsection
-
-@push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // ข้อมูลจาก Backend
-    const dailyBookings = @json($dailyBookings);
-    const dailyRevenue = @json($dailyRevenue);
-    const statusStats = @json($statusStats);
-
-    // สีกราฟอ่านจากโทเคนของธีม (ตามโหมดสว่าง/มืดตอนโหลดหน้า)
-    const css = getComputedStyle(document.documentElement);
-    const token = (name) => css.getPropertyValue(name).trim();
-    const textColor = token('--tr-muted');
-    const gridColor = token('--tr-line');
-
-    // Daily Bookings Chart
-    const bookingsCtx = document.getElementById('dailyBookingsChart').getContext('2d');
-    new Chart(bookingsCtx, {
-        type: 'bar',
-        data: {
-            labels: Object.keys(dailyBookings),
-            datasets: [{
-                label: 'จำนวนการจอง',
-                data: Object.values(dailyBookings),
-                backgroundColor: token('--tr-chart'),
-                borderRadius: 4,
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                x: {
-                    grid: { color: gridColor },
-                    ticks: { color: textColor }
-                },
-                y: {
-                    beginAtZero: true,
-                    grid: { color: gridColor },
-                    ticks: { color: textColor }
-                }
-            }
-        }
-    });
-
-    // Daily Revenue Chart
-    const revenueCtx = document.getElementById('dailyRevenueChart').getContext('2d');
-    new Chart(revenueCtx, {
-        type: 'line',
-        data: {
-            labels: Object.keys(dailyRevenue),
-            datasets: [{
-                label: 'รายได้ (฿)',
-                data: Object.values(dailyRevenue),
-                borderColor: token('--tr-success'),
-                backgroundColor: token('--tr-success-soft'),
-                fill: true,
-                tension: 0.3,
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                x: {
-                    grid: { color: gridColor },
-                    ticks: { color: textColor }
-                },
-                y: {
-                    beginAtZero: true,
-                    grid: { color: gridColor },
-                    ticks: {
-                        color: textColor,
-                        callback: function(value) {
-                            return '฿' + value.toLocaleString();
-                        }
-                    }
-                }
-            }
-        }
-    });
-
-    // Status Distribution Chart
-    const statusCtx = document.getElementById('statusChart').getContext('2d');
-    const statusLabels = {
-        'pending': 'รอชำระเงิน',
-        'paid': 'ชำระแล้ว',
-        'notifying_provider': 'กำลังแจ้งผู้ให้บริการ',
-        'waiting_provider': 'รอผู้ให้บริการ',
-        'provider_accepted': 'รับงานแล้ว',
-        'provider_rejected': 'ผู้ให้บริการปฏิเสธ',
-        'provider_on_way': 'กำลังเดินทาง',
-        'in_progress': 'กำลังดำเนินการ',
-        'completed': 'เสร็จสิ้น',
-        'cancelled': 'ยกเลิก',
-    };
-    const statusColors = {
-        'pending': token('--tr-warning'),
-        'paid': token('--tr-info'),
-        'notifying_provider': token('--tr-gold-line'),
-        'waiting_provider': token('--tr-gold'),
-        'provider_accepted': token('--tr-chart'),
-        'provider_rejected': token('--tr-field'),
-        'provider_on_way': token('--tr-link'),
-        'in_progress': token('--tr-primary'),
-        'completed': token('--tr-success'),
-        'cancelled': token('--tr-danger'),
-    };
-
-    new Chart(statusCtx, {
-        type: 'doughnut',
-        data: {
-            labels: Object.keys(statusStats).map(k => statusLabels[k] || k),
-            datasets: [{
-                data: Object.values(statusStats),
-                backgroundColor: Object.keys(statusStats).map(k => statusColors[k] || token('--tr-muted')),
-                borderWidth: 0,
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: { color: textColor }
-                }
-            }
-        }
-    });
-});
-</script>
-@endpush

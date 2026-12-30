@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\MlmCommission;
 use App\Models\Order;
 use App\Models\User;
-use Carbon\Carbon;
+use App\Services\Analytics\EcommerceAnalytics;
+use App\Services\Analytics\PlatformIncome;
+use App\Services\Analytics\SalesBySource;
+use App\Support\Analytics\Period;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Admin Mobile API: Analytics
@@ -23,51 +24,34 @@ class AnalyticsController extends Controller
      */
     public function overview(Request $request): JsonResponse
     {
-        $period = $request->input('period', 'month');
-        $start = match ($period) {
-            'today' => Carbon::now()->startOfDay(),
-            'week' => Carbon::now()->startOfWeek(),
-            default => Carbon::now()->startOfMonth(),
-        };
+        // today = วันนี้ · week = 7 วันล่าสุด · month = 30 วันล่าสุด — ทุกตัวเลขในคำตอบใช้ช่วงเดียวกัน
+        $key = in_array($request->input('period'), ['today', 'week'], true) ? $request->input('period') : 'month';
+        $period = Period::preset(['today' => 'today', 'week' => '7d', 'month' => '30d'][$key]);
 
         return response()->json([
             'success' => true,
             'data' => [
                 'revenue_trend' => $this->getRevenueTrend($period),
                 'user_growth' => $this->getUserGrowth($period),
-                'top_metrics' => $this->getTopMetrics($start),
-                'period' => $period,
+                'top_metrics' => $this->getTopMetrics($period),
+                'period' => $key,
             ],
         ]);
     }
 
     /**
-     * รายได้รายวัน 30 วันล่าสุด (default)
+     * รายได้ของแพลตฟอร์มรายวัน (นิยามเดียวกับหน้าภาพรวม ไม่ใช่ค่าคอมมิชชันที่จ่ายออก)
      */
-    private function getRevenueTrend(string $period): array
+    private function getRevenueTrend(Period $period): array
     {
-        $days = match ($period) {
-            'today' => 1,
-            'week' => 7,
-            default => 30,
-        };
-
         try {
-            return MlmCommission::select(
-                DB::raw('DATE(created_at) as date'),
-                DB::raw('SUM(commission_amount) as total')
-            )
-                ->where('status', 'paid')
-                ->where('created_at', '>=', now()->subDays($days))
-                ->groupBy('date')
-                ->orderBy('date')
-                ->get()
-                ->map(fn ($r) => [
-                    'date' => (string) $r->date,
-                    'value' => round((float) $r->total, 2),
-                ])
-                ->toArray();
+            $dates = $this->dates($period);
+            $buckets = app(PlatformIncome::class)->between($period->from, $period->to, fn (string $column) => "DATE_FORMAT({$column}, '%Y-%m-%d')", $dates)['buckets'];
+
+            return array_map(fn ($date) => ['date' => $date, 'value' => $buckets[$date]['revenue']], $dates);
         } catch (\Throwable $e) {
+            report($e);
+
             return [];
         }
     }
@@ -75,59 +59,44 @@ class AnalyticsController extends Controller
     /**
      * ยอดสมาชิกใหม่รายวัน
      */
-    private function getUserGrowth(string $period): array
+    private function getUserGrowth(Period $period): array
     {
-        $days = match ($period) {
-            'today' => 1,
-            'week' => 7,
-            default => 30,
-        };
-
         try {
-            return User::select(
-                DB::raw('DATE(created_at) as date'),
-                DB::raw('COUNT(*) as total')
-            )
-                ->where('created_at', '>=', now()->subDays($days))
-                ->groupBy('date')
-                ->orderBy('date')
-                ->get()
-                ->map(fn ($r) => [
-                    'date' => (string) $r->date,
-                    'value' => (int) $r->total,
-                ])
-                ->toArray();
+            $joined = User::whereBetween('created_at', [$period->from, $period->to])->toBase()
+                ->selectRaw('DATE(created_at) as date, COUNT(*) as total')->groupBy('date')->pluck('total', 'date');
+
+            return array_map(fn ($date) => ['date' => $date, 'value' => (int) ($joined[$date] ?? 0)], $this->dates($period));
         } catch (\Throwable $e) {
+            report($e);
+
             return [];
         }
     }
 
-    private function getTopMetrics(Carbon $start): array
+    /** ออเดอร์ร้านค้าออนไลน์ · ค่าเฉลี่ยและจำนวนคนซื้อคิดจากออเดอร์ที่จ่ายแล้วเท่านั้น */
+    private function getTopMetrics(Period $period): array
     {
-        $metrics = [
-            'orders_count' => 0,
-            'orders_revenue_thb' => 0.0,
-            'avg_order_value_thb' => 0.0,
-            'unique_buyers' => 0,
-        ];
+        $metrics = ['orders_count' => 0, 'orders_revenue_thb' => 0.0, 'avg_order_value_thb' => 0.0, 'unique_buyers' => 0];
 
         try {
-            $count = Order::where('created_at', '>=', $start)->count();
-            $rev = (float) Order::where('created_at', '>=', $start)
-                ->where('payment_status', 'paid')
-                ->sum('total_amount');
-            $unique = Order::where('created_at', '>=', $start)
-                ->distinct('user_id')
-                ->count('user_id');
+            $sales = app(SalesBySource::class)->source('shop', $period);
 
-            $metrics['orders_count'] = $count;
-            $metrics['orders_revenue_thb'] = round($rev, 2);
-            $metrics['avg_order_value_thb'] = $count > 0 ? round($rev / $count, 2) : 0;
-            $metrics['unique_buyers'] = $unique;
+            return [
+                'orders_count' => Order::whereBetween('created_at', [$period->from, $period->to])->count(),
+                'orders_revenue_thb' => $sales['net'] ?? 0.0,
+                'avg_order_value_thb' => ($sales['orders'] ?? 0) > 0 ? round($sales['net'] / $sales['orders'], 2) : 0.0,
+                'unique_buyers' => app(EcommerceAnalytics::class)->customers($period)['all'],
+            ];
         } catch (\Throwable $e) {
-            //
-        }
+            report($e);
 
-        return $metrics;
+            return $metrics;
+        }
+    }
+
+    /** @return array<int, string> ทุกวันในช่วง */
+    private function dates(Period $period): array
+    {
+        return array_map(fn ($i) => $period->from->addDays($i)->toDateString(), range(0, $period->days() - 1));
     }
 }

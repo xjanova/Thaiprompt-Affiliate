@@ -23,7 +23,7 @@
 
     <div class="grid xl:grid-cols-3 gap-4 items-start">
         <x-royal.card title="คอมมิชชั่นรายเดือน" hint="(6 เดือนล่าสุด)" icon="fa-chart-column" class="xl:col-span-2">
-            @if($months->isNotEmpty())
+            @if($months->sum('total') > 0)
                 <div class="tr-bars mt-2">
                     @foreach([1, .5] as $f)
                         <span class="grid-l" style="bottom: {{ $f * 100 }}%;"><span>฿{{ number_format($max * $f) }}</span></span>

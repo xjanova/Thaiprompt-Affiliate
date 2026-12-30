@@ -38,7 +38,7 @@ class OwnerDashboardController extends Controller
         $bots = AiBotProfile::where('owner_id', $owner->id)
             ->where('is_rentable', true)
             ->withCount(['rentals' => function ($query) {
-                $query->active();
+                $query->active()->current();
             }])
             ->get();
 
@@ -63,7 +63,7 @@ class OwnerDashboardController extends Controller
 
         // Monthly earnings chart (last 12 months)
         $monthlyEarnings = OwnerEarning::forOwner($owner->id)
-            ->where('earning_month', '>=', now()->subMonths(11)->format('Y-m'))
+            ->where('earning_month', '>=', now()->startOfMonth()->subMonths(11)->format('Y-m'))
             ->select('earning_month', DB::raw('SUM(net_amount) as total'))
             ->groupBy('earning_month')
             ->orderBy('earning_month')
@@ -117,16 +117,15 @@ class OwnerDashboardController extends Controller
             $query->where('bot_profile_id', $request->bot_id);
         }
 
-        $earnings = $query->orderBy('earning_date', 'desc')
-            ->paginate(20)
-            ->withQueryString();
-
-        // Summary for current filter
+        // ⚠️ รวมยอดก่อนแบ่งหน้า — paginate() ทิ้ง LIMIT/OFFSET ไว้ใน query ทำให้หน้า 2 เป็นต้นไปได้ยอด 0
         $summary = [
             'total_gross' => $query->sum('gross_amount'),
             'total_commission' => $query->sum('commission'),
             'total_net' => $query->sum('net_amount'),
         ];
+        $earnings = $query->orderBy('earning_date', 'desc')
+            ->paginate(20)
+            ->withQueryString();
         $balance = $this->rentalService->getOwnerBalance($owner);
 
         // Get owner's bots for filter

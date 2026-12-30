@@ -17,16 +17,20 @@
     $money = fn ($v, $d = 0) => '฿' . number_format((float) $v, $d);
     $thMonths = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
-    // กราฟรายได้ 12 เดือน (CSS .tp-bars)
+    // กราฟยอดขาย 12 เดือน (CSS .tp-bars)
     $chartRows = collect($monthlyRevenue ?? [])->values();
     $chartMax = (float) ($chartRows->max('total') ?: 0);
 
     // สัดส่วนสถานะออเดอร์ (conic-gradient)
     $statusMeta = [
         'pending' => ['รอดำเนินการ', $c['warn']],
+        'paid' => ['จ่ายแล้ว รอเตรียม', 'var(--tr-chart)'],
         'processing' => ['กำลังเตรียม', $c['info']],
+        'shipped' => ['ส่งแล้ว', $c['violet']],
+        'delivered' => ['ถึงแล้ว รอกดรับ', 'var(--tr-gold)'],
         'completed' => ['สำเร็จ', $c['ok']],
         'cancelled' => ['ยกเลิก', $c['bad']],
+        'refunded' => ['คืนเงิน', $c['mute']],
     ];
     $statusTotal = array_sum(array_map('intval', $orderStatusData ?? []));
     $segments = [];
@@ -66,8 +70,8 @@
         $trStats = [];
         foreach ([
             ['สินค้าทั้งหมด', number_format($stats['total_products'] ?? 0), 'fa-box', null, route('admin.ecommerce.products.index'), 'ใช้งาน '.number_format($stats['active_products'] ?? 0)],
-            ['คำสั่งซื้อทั้งหมด', number_format($stats['total_orders'] ?? 0), 'fa-receipt', $c['info'], route('admin.ecommerce.orders.index'), 'เดือนนี้ '.(($orderGrowth ?? 0) >= 0 ? '+' : '').number_format($orderGrowth ?? 0, 1).'%'],
-            ['รายได้ (ชำระแล้ว)', $money($stats['total_revenue'] ?? 0), 'fa-sack-dollar', $c['ok'], route('admin.ecommerce.reports'), 'เดือนนี้ '.$money($stats['monthly_revenue'] ?? 0).' ('.(($revenueGrowth ?? 0) >= 0 ? '+' : '').number_format($revenueGrowth ?? 0, 1).'%)'],
+            ['คำสั่งซื้อทั้งหมด', number_format($stats['total_orders'] ?? 0), 'fa-receipt', $c['info'], route('admin.ecommerce.orders.index'), $orderGrowth === null ? 'เดือนก่อนยังไม่มีออเดอร์' : 'เดือนนี้ '.($orderGrowth >= 0 ? '+' : '').number_format($orderGrowth, 1).'%'],
+            ['ยอดขาย หักเงินคืนแล้ว', $money($stats['total_revenue'] ?? 0), 'fa-sack-dollar', $c['ok'], route('admin.ecommerce.reports'), 'เดือนนี้ '.$money($stats['monthly_revenue'] ?? 0).($revenueGrowth === null ? '' : ' ('.($revenueGrowth >= 0 ? '+' : '').number_format($revenueGrowth, 1).'%)')],
             ['รอดำเนินการ', number_format($stats['pending_orders'] ?? 0), 'fa-clock', $c['warn'], route('admin.ecommerce.orders.index', ['status' => 'pending']), 'กำลังเตรียม '.number_format($stats['processing_orders'] ?? 0)],
         ] as [$label, $value, $icon, $color, $url, $sub]) {
             $trStats[] = ['label' => $label, 'value' => $value, 'icon' => $icon, 'href' => $url, 'tone' => collect(['danger', 'warning', 'success', 'info'])->first(fn ($t) => str_contains((string) $color, $t))];
@@ -119,7 +123,7 @@
     <div class="flex flex-wrap gap-[16px]">
         <div class="tr-card ![flex:2_1_420px] !min-w-0 p-5">
             <div class="flex justify-between gap-[10px] flex-wrap mb-[14px]">
-                <div class="text-base font-semibold"><i class="fas fa-chart-column [color:var(--accent1)]"></i> รายได้ 12 เดือนล่าสุด</div>
+                <div class="text-base font-semibold"><i class="fas fa-chart-column [color:var(--accent1)]"></i> ยอดขาย 12 เดือนล่าสุด</div>
                 <span class="tr-pill tr-num">รวม {{ $money($chartRows->sum('total')) }}</span>
             </div>
             @if($chartMax > 0)

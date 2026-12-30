@@ -13,6 +13,8 @@ use App\Models\TicketRating;
 use App\Models\TicketSlaPolicy;
 use App\Models\User;
 use App\Services\TicketService;
+use App\Support\Analytics\Csv;
+use App\Support\Analytics\Period;
 use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,9 +71,10 @@ class TicketController extends Controller
             'assigned_to' => $request->input('assigned_to'),
             'search' => $request->input('search'),
             'unassigned' => $request->input('unassigned'),
+            'overdue' => $request->boolean('overdue'),
         ];
 
-        $tickets = $this->ticketService->getFilteredTickets($filters)->paginate(20);
+        $tickets = $this->ticketService->getFilteredTickets($filters)->paginate(20)->withQueryString();
         $stats = $this->ticketService->getStatistics();
         $categories = TicketCategory::active()->ordered()->get();
         $staffUsers = User::where('is_super_admin', true)
@@ -316,16 +319,22 @@ class TicketController extends Controller
     // ==================== NEW METHODS ====================
 
     /**
-     * Analytics dashboard
+     * สถิติตั๋ว (ลิงก์เดิมที่มี date_from กับ date_to ยังใช้ได้)
      */
     public function analytics(Request $request)
     {
-        $dateFrom = $request->input('date_from', now()->subDays(30));
-        $dateTo = $request->input('date_to', now());
+        if (! $request->query('period') && $request->query('date_from')) {
+            $request->query->add(['start_date' => $request->query('date_from'), 'end_date' => $request->query('date_to')]);
+        }
+        $period = Period::fromRequest($request);
+        $now = $this->ticketService->analytics($period);
+        $before = $this->ticketService->analytics($period, true);
 
-        $analytics = $this->ticketService->getAdvancedAnalytics($dateFrom, $dateTo);
+        if ($request->query('export') === 'csv') {
+            return Csv::download('tickets', $period, [Csv::bucketTitle($period), 'ตั๋วที่เปิด'], array_map(null, array_keys($now['buckets']), $now['buckets']));
+        }
 
-        return view('admin.tickets.analytics', compact('analytics', 'dateFrom', 'dateTo'));
+        return view('admin.tickets.analytics', compact('period', 'now', 'before'));
     }
 
     /**
