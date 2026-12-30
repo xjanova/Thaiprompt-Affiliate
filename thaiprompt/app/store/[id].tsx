@@ -365,7 +365,7 @@ export default function StoreDetailScreen() {
             {store?.is_verified && <Icon name="seal-check" size={20} color={colors.goldDeep} weight="fill" />}
           </View>
 
-          {(store?.is_verified || ownerVerified || !!storeTraining || store?.rider_delivery || store?.cod_available) && (
+          {(store?.is_verified || ownerVerified || !!storeTraining || store?.express_delivery || store?.cod_available) && (
             <View style={styles.pills}>
               {store?.is_verified && <Pill label="ร้านยืนยันแล้ว" tone="success" icon="seal-check" />}
               {ownerVerified && (
@@ -377,7 +377,7 @@ export default function StoreDetailScreen() {
               {!!storeTraining && (
                 <TrainingSeal size={15} withLabel label={storeTraining.label} needsRefresh={storeTraining.needs_refresh} />
               )}
-              {store?.rider_delivery && <Pill label="ไรเดอร์ส่ง" tone="gold" icon="moped" />}
+              {store?.express_delivery && <Pill label="ส่งของด่วน" tone="gold" icon="moped" />}
               {/* (2026-12-20) ไม่มีเก็บเงินปลายทางแล้วตั้งแต่ 2026-12-17 — เลิกแสดงป้ายนี้ */}
             </View>
           )}

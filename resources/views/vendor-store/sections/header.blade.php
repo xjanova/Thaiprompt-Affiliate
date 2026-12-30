@@ -27,7 +27,7 @@
             }
         }
     }
-    $vhRider = $store instanceof \App\Models\VendorStore && $store->canUseRiderDelivery();
+    $vhExpress = $store instanceof \App\Models\VendorStore && app(\App\Services\Shop\ExpressDeliveryService::class)->offeredBy($store);
     $vhFollowers = (int) ($stats['followers'] ?? 0);
     $vhFollowUrl = (! $vhPreview && $store instanceof \App\Models\VendorStore && \Illuminate\Support\Facades\Route::has('user.interactions.stores.follow'))
         ? route('user.interactions.stores.follow', $store)
@@ -98,8 +98,8 @@
                         @if((int) ($stats['total_sales'] ?? 0) > 0)
                             <span><i class="fas fa-bag-shopping"></i> ขายแล้ว {{ number_format((int) $stats['total_sales']) }}</span>
                         @endif
-                        @if($vhRider)
-                            <span><img class="sf5-badge-ic" src="{{ \App\Support\Shop\CategoryIcons::section('shipping', $template['key'] ?? null) }}" alt="" width="22" height="22" loading="lazy" decoding="async"> ส่งด่วนด้วยไรเดอร์</span>
+                        @if($vhExpress)
+                            <span><img class="sf5-badge-ic" src="{{ \App\Support\Shop\CategoryIcons::section('shipping', $template['key'] ?? null) }}" alt="" width="22" height="22" loading="lazy" decoding="async"> ส่งของด่วน</span>
                         @endif
                     </div>
                 @endif

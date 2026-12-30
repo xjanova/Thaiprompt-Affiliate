@@ -86,7 +86,7 @@ export interface SellerOrderListItem {
   payment_status: string;
   payment_method: string;
   payment_method_label: string;
-  delivery_method: 'parcel' | 'rider' | 'pickup' | null;
+  delivery_method: 'parcel' | 'express' | 'rider' | 'pickup' | null;
   customer_name: string;
   /** ตรา "ผ่านการอบรม" ของผู้ซื้อ (ห้องเรียน) ค่าดิบ — คีย์แบนคู่กับ customer_name · server รุ่นเก่าไม่ส่ง */
   customer_training_badge?: unknown;
@@ -114,7 +114,7 @@ export interface SellerOrderDetail {
     payment_method: string;
     payment_method_label?: string;
     payment_status_label?: string;
-    delivery_method: 'parcel' | 'rider' | 'pickup' | null;
+    delivery_method: 'parcel' | 'express' | 'rider' | 'pickup' | null;
     /** มีสินค้าหลายร้าน — แสดงเฉพาะของร้านนี้ */
     is_multi_seller?: boolean;
     note: string | null;
@@ -203,6 +203,8 @@ export interface SellerOrderDetail {
   }>;
   /** รับที่ร้าน (ค่าดิบ — ใช้ normalizeSellerPickup ก่อน · ไม่มีรหัสลูกค้า) · null/ไม่มี = ไม่ใช่รับที่ร้าน */
   pickup?: unknown;
+  /** 📦 ส่งของด่วน (ค่าดิบ — ใช้ normalizeSellerExpress ก่อน) · null/ไม่มี = วิธีส่งอื่น */
+  express?: unknown;
   allowed_actions: SellerOrderAction[];
   /** ปุ่มเรียกไรเดอร์ถูกซ่อนเพราะตั้งค่าร้านไม่พร้อม (ปิดส่งด้วยไรเดอร์/ยังไม่ปักหมุด/ร้านถูกระงับ) · null/ไม่มี = ไม่ติด */
   rider_request_blocked_reason?: string | null;

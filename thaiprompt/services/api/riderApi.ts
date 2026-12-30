@@ -182,6 +182,18 @@ export interface RiderDeposit {
 export interface RiderStatusResponse {
   is_rider: boolean;
   rider: RiderStatus | null;
+  /** 📦 งานส่งของด่วนของร้านค้า — server รุ่นเก่าไม่ส่ง = ไม่แสดงการ์ด */
+  courier?: RiderCourier | null;
+}
+
+export interface RiderCourier {
+  joined: boolean;
+  open: boolean;
+  can_join: boolean;
+  /** เปิดไม่ได้เพราะอะไร (ภาษาไทย) */
+  reason: string | null;
+  title: string;
+  text: string;
 }
 
 /** ตัวเลือกข้อมูลรถ (GET /rider/vehicle-options) — แหล่งเดียวกับเว็บ */
@@ -710,6 +722,13 @@ export interface GpsLostResponse {
 /** GET /rider/status */
 export const getRiderStatus = (): Promise<ApiResult<RiderStatusResponse>> =>
   apiGet<RiderStatusResponse>('/rider/status');
+
+/** POST /rider/courier — เปิด/เลิกรับงานส่งของด่วน (กดซ้ำได้ผลเดิม) */
+export const setRiderCourier = (
+  join: boolean,
+  coords?: { latitude: number; longitude: number } | null
+): Promise<ApiResult<{ courier: RiderCourier | null }>> =>
+  apiPost('/rider/courier', { join, ...(join && coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}) });
 
 /** POST /rider/register (สมัครใหม่ / สมัครซ้ำหลังถูกปฏิเสธ) */
 export const registerRider = (body: RiderRegisterBody): Promise<ApiResult<RiderRegisterResponse>> =>

@@ -94,13 +94,13 @@
   "id": "shop-rider-call",
   "account": "seller",
   "url": "/seller/orders/{order.ready}",
-  "focus": "[name=package_size]",
-  "top": 300
+  "focus": "text=จัดการคำสั่งซื้อ",
+  "top": 110
  },
  {
   "id": "shop-pickup-code",
   "account": "seller",
-  "url": "/seller/orders/{order.pickup}",
+  "url": "/seller/orders/{order.riding}",
   "focus": "input[name=code]",
   "top": 330
  },

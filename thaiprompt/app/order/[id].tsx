@@ -6,6 +6,7 @@
  *   / 🪙 จ่ายด้วยเหรียญ TPIX (POST /payment/order tpix → หน้า /tpix-pay/{reference}) · ใบ TPIX ที่ค้าง = การ์ดเปิดหน้าจ่าย
  * - ส่งด้วยไรเดอร์: การ์ดไรเดอร์ (ชื่อ ทะเบียน โทร) + แผนที่ตำแหน่งไรเดอร์สด (GET /orders/shop/{id}/rider-location)
  *   + แชร์ตำแหน่งของฉันให้ไรเดอร์ + ลิงก์ติดตามบนเว็บ — รีเฟรชทุก 15 วินาทีระหว่างไรเดอร์วิ่ง
+ * - 📦 ส่งของด่วน: เรียกคนส่งของเองเมื่อร้านเตรียมเสร็จ + เปิดหน้างานเพื่อตกลงค่าวิ่ง (ExpressOrderCard)
  * - ส่งพัสดุ: เลขพัสดุ (คัดลอกได้) + ประวัติการขนส่ง
  * - ยืนยันรับสินค้า · ยกเลิก (เมื่อ server อนุญาต) · รีวิวสินค้า · แชทกับร้าน (?tab=chat)
  *
@@ -84,8 +85,10 @@ import { BuyerRiderLockCard } from '@/components/checkout/BuyerRiderLockCard';
 import { normalizeCustomerLock, normalizeDeliveredFavorite } from '@/services/api/riderSocialApi';
 import { GiftTargetsCard } from '@/components/gifts';
 import { PickupOrderCard } from '@/components/shop/PickupOrderCard';
+import { ExpressOrderCard } from '@/components/shop/ExpressOrderCard';
 import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { normalizeOrderPickup } from '@/utils/storePickup';
+import { normalizeOrderExpress } from '@/utils/expressDelivery';
 import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
@@ -109,6 +112,7 @@ const ORDER_POLL_MS = 45000;
 const buildTimeline = (order: ShopOrder): TimelineStep[] => {
   const isRider = order.delivery_method === 'rider';
   const isPickup = order.delivery_method === 'pickup';
+  const isExpress = order.delivery_method === 'express';
   const isCod = order.payment_method === 'cod';
 
   if (order.status === 'cancelled' || order.status === 'refunded') {
@@ -155,16 +159,18 @@ const buildTimeline = (order: ShopOrder): TimelineStep[] => {
         ? stateOf(3) === 'current' && normalizeOrderPickup(order.pickup)?.status !== 'ready' ? 'ร้านกำลังเตรียมของ' : 'พร้อมให้รับที่ร้าน'
         : isRider
           ? stateOf(3) === 'current' ? 'ร้านกำลังเตรียมของให้ไรเดอร์' : 'ไรเดอร์รับของแล้ว'
+          : isExpress
+            ? stateOf(3) === 'current' ? 'รอคนส่งมารับของที่ร้าน' : 'คนส่งรับของแล้ว'
           : stateOf(3) === 'current' ? 'ร้านกำลังแพ็กสินค้า' : 'จัดส่งแล้ว',
       caption: formatThaiDateTime(order.shipped_at),
-      icon: isPickup ? 'storefront' : isRider ? 'moped' : 'package',
+      icon: isPickup ? 'storefront' : isRider || isExpress ? 'moped' : 'package',
       state: stateOf(3),
     },
     {
       key: 'delivered',
       label: isPickup
         ? stateOf(4) === 'current' ? 'รอไปรับที่ร้าน' : 'รับของแล้ว'
-        : stateOf(4) === 'current' ? (isRider ? 'ไรเดอร์กำลังไปส่ง' : 'อยู่ระหว่างขนส่ง') : 'ส่งถึงแล้ว',
+        : stateOf(4) === 'current' ? (isRider ? 'ไรเดอร์กำลังไปส่ง' : isExpress ? 'คนส่งกำลังไปส่ง' : 'อยู่ระหว่างขนส่ง') : 'ส่งถึงแล้ว',
       caption: formatThaiDateTime(order.delivered_at),
       icon: 'map-pin',
       state: stateOf(4),
@@ -330,8 +336,10 @@ export default function OrderDetailScreen() {
   const riderActive = !!order?.rider && ACTIVE_RIDER_STATUSES.includes(order.rider.status);
   const orderOpen = !!order && !['completed', 'cancelled', 'refunded'].includes(order.status);
   const pickup = useMemo(() => normalizeOrderPickup(order?.pickup), [order]);
+  const express = useMemo(() => normalizeOrderExpress(order?.express), [order]);
   // พร้อมให้รับ (ผู้ซื้ออาจยืนอยู่หน้าร้าน) → เช็คถี่ขึ้น ร้านสแกนแล้วจอเปลี่ยนเป็น "รับของแล้ว" ทันใจ
-  const fastPoll = riderActive || pickup?.status === 'ready';
+  const fastPoll =
+    riderActive || pickup?.status === 'ready' || ['searching', 'courier_accepted', 'with_courier'].includes(express?.stage ?? '');
 
   useFocusEffect(
     useCallback(() => {
@@ -610,7 +618,8 @@ export default function OrderDetailScreen() {
   // ยกเลิกได้ตามปกติ (can_cancel) หรือเพราะออเดอร์ล่าช้า (buyer_can_cancel + หมายเหตุจาก server)
   const cancelView = buyerCancelView(order.can_cancel, order);
   const openCancel = () => {
-    setCancelReason(cancelView.late ? LATE_CANCEL_REASON : null);
+    // ส่งของด่วน: หมายเหตุ = เรื่องค่าเรียก ไม่ใช่ล่าช้า → ไม่เลือกเหตุผลให้ก่อน
+    setCancelReason(cancelView.late && !express ? LATE_CANCEL_REASON : null);
     setCancelOther('');
     setCancelOpen(true);
   };
@@ -648,8 +657,8 @@ export default function OrderDetailScreen() {
           {!!order.store?.name && <MetaItem icon="storefront" text={order.store.name} color={colors.text} />}
           <View style={styles.metaLine}>
             <MetaItem
-              icon={isPickup ? 'storefront' : isRider ? 'moped' : 'package'}
-              text={isPickup ? 'รับที่ร้าน' : isRider ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ'}
+              icon={isPickup ? 'storefront' : isRider || express ? 'moped' : 'package'}
+              text={isPickup ? 'รับที่ร้าน' : isRider ? 'ส่งด้วยไรเดอร์' : express ? express.name : 'ส่งพัสดุ'}
             />
             {!!order.payment_method_label && <MetaItem icon="credit-card" text={order.payment_method_label} />}
           </View>
@@ -773,6 +782,24 @@ export default function OrderDetailScreen() {
           storeName={order.store?.name}
           style={styles.block}
         />
+        </TourTarget>
+      )}
+
+      {/* ---------- 📦 ส่งของด่วน: เรียกคนส่งของ + ติดตามงาน ---------- */}
+      {!!express && !['cancelled', 'refunded'].includes(order.status) && (
+        <TourTarget id="order.order-detail.express">
+          <ExpressOrderCard
+            // ขั้นเปลี่ยน = เริ่มฟอร์มใหม่ (ค่าที่เดาให้จาก server ชุดล่าสุด)
+            key={`${order.id}:${express.can_call}`}
+            orderId={order.id}
+            express={express}
+            onCalled={(next) => {
+              setOrder(next);
+              load('silent');
+            }}
+            onStale={() => load('silent')}
+            style={styles.block}
+          />
         </TourTarget>
       )}
 
@@ -1010,7 +1037,11 @@ export default function OrderDetailScreen() {
           {order.shipping_fee > 0 ? (
             <PriceText amount={order.shipping_fee} size="sm" tone="strong" />
           ) : (
-            <Pill label={isPickup ? 'รับที่ร้าน' : 'ส่งฟรี'} tone="success" icon={isPickup ? 'storefront' : 'truck'} />
+            <Pill
+              label={isPickup ? 'รับที่ร้าน' : express ? 'จ่ายกับคนส่ง' : 'ส่งฟรี'}
+              tone={express ? 'neutral' : 'success'}
+              icon={isPickup ? 'storefront' : express ? 'moped' : 'truck'}
+            />
           )}
         </View>
         {order.discount > 0 && (

@@ -94,7 +94,7 @@ class StoreController extends Controller
             'weight_extra_kg_fee' => 'nullable|numeric|min:0|max:100000',
             // 🛵 (2026-12-19) ร้านส่งด้วยไรเดอร์ได้ไม่เกินกี่ กม. (ว่าง = เพดานระบบ)
             'rider_max_distance_km' => 'nullable|numeric|min:0|max:200',
-            // 🛵 (2026-09-25) ส่งด้วยไรเดอร์ของแพลตฟอร์ม: ต้องปักหมุดจุดรับของก่อนเปิด
+            // 📦 ส่งของด่วน + ไรเดอร์ของเครื่อง POS (สวิตช์เดียวกัน): ต้องปักหมุดจุดรับของก่อนเปิด
             'rider_delivery_enabled' => 'nullable|boolean',
             'pickup_address' => 'nullable|string|max:500',
             'pickup_latitude' => 'nullable|numeric|between:-90,90|required_with:pickup_longitude|required_if:rider_delivery_enabled,1',
@@ -104,8 +104,8 @@ class StoreController extends Controller
         ], [
             'business_type.required' => 'กรุณาเลือกประเภทธุรกิจ',
             'business_type.in' => 'ประเภทธุรกิจไม่ถูกต้อง',
-            'pickup_latitude.required_if' => 'เปิดส่งด้วยไรเดอร์ต้องปักหมุดจุดรับของก่อน',
-            'pickup_longitude.required_if' => 'เปิดส่งด้วยไรเดอร์ต้องปักหมุดจุดรับของก่อน',
+            'pickup_latitude.required_if' => 'เปิดส่งของด่วนต้องปักหมุดจุดรับของก่อน',
+            'pickup_longitude.required_if' => 'เปิดส่งของด่วนต้องปักหมุดจุดรับของก่อน',
             'pickup_latitude.required_with' => 'กรุณาปักหมุดจุดรับของให้ครบ',
             'pickup_longitude.required_with' => 'กรุณาปักหมุดจุดรับของให้ครบ',
             'pickup_latitude.between' => 'พิกัดจุดรับของไม่ถูกต้อง',

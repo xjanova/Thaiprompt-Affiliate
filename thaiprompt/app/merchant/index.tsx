@@ -445,9 +445,9 @@ export default function MerchantScreen() {
                     )}
                     {store && (
                       <Pill
-                        label={store.rider_delivery ? 'ส่งด้วยไรเดอร์ได้' : 'ส่งพัสดุ'}
-                        tone={store.rider_delivery ? 'gold' : 'neutral'}
-                        icon={store.rider_delivery ? 'moped' : 'package'}
+                        label={store.rider_delivery_enabled ? 'เปิดส่งของด่วน' : 'ส่งพัสดุ'}
+                        tone={store.rider_delivery_enabled ? 'gold' : 'neutral'}
+                        icon={store.rider_delivery_enabled ? 'moped' : 'package'}
                       />
                     )}
                     {store && !store.is_active && <Pill label="ปิดร้านอยู่" tone="danger" />}
@@ -522,7 +522,7 @@ export default function MerchantScreen() {
                 <View style={styles.warningRow}>
                   <IconTile icon="map-pin" tone="warning" />
                   <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-                    ยังไม่ได้ปักหมุดจุดรับสินค้า ไรเดอร์จะยังรับงานของร้านไม่ได้
+                    ยังไม่ได้ปักหมุดจุดรับสินค้า ผู้ซื้อจะยังเลือกส่งของด่วนไม่ได้
                   </Text>
                 </View>
                 <Button3D
@@ -651,7 +651,7 @@ export default function MerchantScreen() {
                 <IconTile icon="moped" tone="gold" />
                 <View style={styles.flex}>
                   <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ค่าตอบแทนไรเดอร์</Text>
-                  <Text style={[typography.caption, { color: colors.textMuted }]}>โบนัสไรเดอร์ ส่งฟรี และคำแนะนำจาก AI</Text>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>โบนัสไรเดอร์ของออเดอร์จากเครื่อง POS</Text>
                 </View>
                 <Icon name="caret-right" size={18} color={colors.textFaint} />
               </Pressable>

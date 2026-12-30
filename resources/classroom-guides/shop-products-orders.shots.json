@@ -156,7 +156,7 @@
       "x": 7.69,
       "y": 65.31,
       "w": 84.62,
-      "h": 18.51
+      "h": 17.18
      }
     ]
    },
@@ -168,21 +168,21 @@
      {
       "id": "shop.order-shipping#actions",
       "x": 7.69,
-      "y": 9.77,
+      "y": 9.86,
       "w": 61.54,
       "h": 23.31
      },
      {
       "id": "shop.order-shipping#history",
       "x": 7.69,
-      "y": 17.92,
+      "y": 18.01,
       "w": 61.54,
       "h": 5.21
      },
      {
       "id": "shop.order-shipping#chat",
       "x": 7.69,
-      "y": 22.9,
+      "y": 22.99,
       "w": 61.54,
       "h": 5.21
      }
@@ -229,14 +229,14 @@
       "id": "shop.orders#badges",
       "x": 2.56,
       "y": 70.82,
-      "w": 35.29,
+      "w": 52.3,
       "h": 19.93
      },
      {
       "id": "shop.orders#status",
-      "x": 72.96,
+      "x": 89.96,
       "y": 70.82,
-      "w": 26.27,
+      "w": 9.27,
       "h": 19.93
      }
     ]
@@ -276,21 +276,7 @@
       "x": 7.69,
       "y": 59.63,
       "w": 84.62,
-      "h": 13.27
-     },
-     {
-      "id": "shop.order-shipping#actions",
-      "x": 7.69,
-      "y": 73.61,
-      "w": 61.54,
-      "h": 17.15
-     },
-     {
-      "id": "shop.order-shipping#tracking",
-      "x": 7.69,
-      "y": 81.75,
-      "w": 61.54,
-      "h": 6.16
+      "h": 15.49
      }
     ]
    },
@@ -300,32 +286,32 @@
     "height": 1055,
     "marks": [
      {
-      "id": "shop.order-shipping#print",
+      "id": "shop.order-shipping#actions",
       "x": 7.69,
       "y": 9.83,
+      "w": 61.54,
+      "h": 29.24
+     },
+     {
+      "id": "shop.order-shipping#tracking",
+      "x": 7.69,
+      "y": 17.98,
+      "w": 61.54,
+      "h": 6.16
+     },
+     {
+      "id": "shop.order-shipping#print",
+      "x": 7.69,
+      "y": 23.9,
       "w": 61.54,
       "h": 5.21
      },
      {
       "id": "shop.order-shipping#chat",
       "x": 7.69,
-      "y": 14.81,
+      "y": 28.88,
       "w": 61.54,
       "h": 5.21
-     }
-    ]
-   },
-   {
-    "image": "images/classroom/guides/shop-products-orders/seller-orders-pending-shipping-3.webp",
-    "width": 488,
-    "height": 1055,
-    "marks": [
-     {
-      "id": "shop.order-shipping#call-rider",
-      "x": 7.69,
-      "y": 9.83,
-      "w": 61.54,
-      "h": 49.7
      }
     ]
    }
@@ -429,21 +415,21 @@
      {
       "id": "shop.order-detail#order-case",
       "x": 2.31,
-      "y": 60.96,
+      "y": 36.32,
       "w": 95.38,
       "h": 9.24
      },
      {
       "id": "shop.order-detail#actions",
       "x": 2.31,
-      "y": 71.15,
+      "y": 46.5,
       "w": 95.38,
-      "h": 19.61
+      "h": 44.25
      },
      {
       "id": "shop.order-detail#confirm",
       "x": 7.69,
-      "y": 82.58,
+      "y": 60.07,
       "w": 39.7,
       "h": 6.16
      }
@@ -455,18 +441,25 @@
     "height": 1055,
     "marks": [
      {
-      "id": "shop.order-detail#call-rider",
-      "x": 7.69,
+      "id": "shop.order-detail#pickup-ready",
+      "x": 47.4,
       "y": 9.83,
+      "w": 34.1,
+      "h": 6.16
+     },
+     {
+      "id": "shop.order-detail#pickup-code",
+      "x": 7.69,
+      "y": 19.19,
       "w": 84.62,
-      "h": 48.43
+      "h": 24.42
      },
      {
       "id": "shop.order-detail#cancel",
       "x": 7.69,
-      "y": 61.46,
+      "y": 46.82,
       "w": 84.62,
-      "h": 29.3
+      "h": 41.61
      }
     ]
    },
@@ -476,25 +469,25 @@
     "height": 1055,
     "marks": [
      {
-      "id": "shop.order-detail#rider",
+      "id": "shop.order-detail#express",
       "x": 2.31,
-      "y": 9.83,
+      "y": 9.87,
       "w": 95.38,
-      "h": 14.04
+      "h": 11.67
      },
      {
       "id": "shop.order-detail#items",
       "x": 2.31,
-      "y": 24.81,
+      "y": 22.49,
       "w": 95.38,
-      "h": 61.03
+      "h": 68.27
      },
      {
       "id": "shop.order-detail#earning",
       "x": 7.69,
-      "y": 64.15,
+      "y": 61.83,
       "w": 84.62,
-      "h": 19.21
+      "h": 26.67
      }
     ]
    },
@@ -506,23 +499,23 @@
      {
       "id": "shop.order-detail#customer",
       "x": 2.31,
-      "y": 9.78,
+      "y": 9.83,
       "w": 95.38,
       "h": 26.66
      },
      {
       "id": "shop.order-detail#address",
       "x": 2.31,
-      "y": 37.39,
+      "y": 37.43,
       "w": 95.38,
       "h": 29.02
      },
      {
       "id": "shop.order-detail#summary",
       "x": 2.31,
-      "y": 67.36,
+      "y": 67.41,
       "w": 95.38,
-      "h": 23.4
+      "h": 23.35
      }
     ]
    }
@@ -1190,19 +1183,19 @@
       "x": 2.31,
       "y": 8.18,
       "w": 95.38,
-      "h": 10.19
+      "h": 15.4
      },
      {
       "id": "shop.riders#favorites",
       "x": 2.31,
-      "y": 19.55,
+      "y": 24.76,
       "w": 95.38,
-      "h": 35.71
+      "h": 39.5
      },
      {
       "id": "shop.riders#banned",
       "x": 2.31,
-      "y": 56.45,
+      "y": 65.45,
       "w": 95.38,
       "h": 24.41
      }

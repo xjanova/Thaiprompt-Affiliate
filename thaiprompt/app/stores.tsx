@@ -59,11 +59,11 @@ const StoreRow: React.FC<{ store: StoreListItem }> = ({ store }) => {
               </>
             )}
           </View>
-          {(closed || store.isOfficial || store.rider_delivery) && (
+          {(closed || store.isOfficial || store.express_delivery) && (
             <View style={styles.pills}>
               {closed && <Pill label="ร้านปิดอยู่" tone="danger" icon="clock" />}
               {store.isOfficial && <Pill label="ยืนยันแล้ว" tone="success" icon="seal-check" />}
-              {store.rider_delivery && <Pill label="ไรเดอร์ส่ง" tone="gold" icon="moped" />}
+              {store.express_delivery && <Pill label="ส่งของด่วน" tone="gold" icon="moped" />}
             </View>
           )}
         </View>

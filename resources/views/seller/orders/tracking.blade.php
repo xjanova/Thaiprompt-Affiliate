@@ -13,6 +13,7 @@
     $initialTab = in_array(request('tab'), ['tracking', 'history', 'chat'], true) ? request('tab') : 'tracking';
     $unreadCount = $order->messages->where('is_read', false)->where('sender_type', 'customer')->count();
     $isRider = $order->isRiderDelivery();
+    $express = app(\App\Services\Shop\ExpressDeliveryService::class)->forSeller($order);
     $actions = $allowedActions ?? [];
     $canShip = in_array('ship', $actions, true);
     $riderStatus = $riderSummary['status'] ?? null;
@@ -44,7 +45,17 @@
     <div x-show="tab === 'tracking'" class="flex" style="flex-wrap:wrap; gap:18px; align-items:flex-start;">
 
         <div data-tour="shop.tracking.ship" class="tp-card" style="padding:20px; flex:1 1 360px; min-width:0;">
-            @if($isRider)
+            @if($express)
+                <div class="sv4-h2">📦 {{ $express['name'] }}</div>
+                <div class="sv4-sub">ผู้ซื้อเรียกคนส่งมารับที่ร้านเอง ไม่ต้องกรอกเลขพัสดุ</div>
+                <div class="sv4-well" style="margin-top:14px;">
+                    <div class="sv4-kv"><span>สถานะ</span><span>{{ $express['stage_text'] }}</span></div>
+                    @if($express['courier'])<div class="sv4-kv"><span>คนส่ง</span><span>{{ $express['courier']['name'] }}</span></div>@endif
+                </div>
+                @if(array_intersect(['pickup_ready', 'pickup_complete'], $actions) !== [])
+                    <a href="{{ route('seller.orders.show', $order) }}" class="tp-btn tp-btn-sm tp-btn-primary" style="margin-top:14px;">{{ $order->pickup_ready_at ? '🔑 ไปกรอกรหัสรับของ' : '📦 ไปแจ้งของพร้อมส่ง' }}</a>
+                @endif
+            @elseif($isRider)
                 <div class="sv4-h2">🛵 ส่งด้วยไรเดอร์</div>
                 <div class="sv4-sub">ออเดอร์นี้ลูกค้าเลือกส่งด้วยไรเดอร์ ไม่ต้องกรอกเลขพัสดุ</div>
                 @if($riderSummary)
@@ -164,6 +175,8 @@
             <div class="sv4-h2">➕ เพิ่มความคืบหน้า</div>
             @if($isRider)
                 <div class="sv4-note" style="margin-top:12px; --c:{{ SellerUi::INFO }};">ออเดอร์ไรเดอร์ ระบบอัปเดตความคืบหน้าให้อัตโนมัติตามสถานะไรเดอร์</div>
+            @elseif($express)
+                <div class="sv4-note" style="margin-top:12px; --c:{{ SellerUi::INFO }};">ระบบอัปเดตให้เองตามงานของคนส่ง</div>
             @elseif(! $order->tracking_number)
                 <div class="sv4-note" style="margin-top:12px; --c:{{ SellerUi::WARN }};">เพิ่มความคืบหน้าได้หลังกรอกเลขพัสดุแล้ว</div>
             @else

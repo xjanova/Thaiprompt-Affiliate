@@ -96,6 +96,8 @@
                                 <span class="nvm-chip {{ $oiTn ? 'nvm-chip--'.$oiTn : '' }}">{{ $order->status_label }}</span>
                                 @if($order->isRiderDelivery())
                                     <span class="nvm-chip nvm-chip--info"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>ไรเดอร์</span>
+                                @elseif($order->isExpressDelivery())
+                                    <span class="nvm-chip nvm-chip--info"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>ส่งของด่วน</span>
                                 @endif
                             </div>
                             <div class="nvm-os-order__meta nvm-num">

@@ -703,7 +703,7 @@ class ECommerceController extends Controller
         }
 
         // กรองวิธีจัดส่ง (พัสดุ / ไรเดอร์)
-        if (in_array($request->get('delivery_method'), [Order::DELIVERY_PARCEL, Order::DELIVERY_RIDER], true)) {
+        if (in_array($request->get('delivery_method'), Order::DELIVERY_METHODS, true)) {
             $query->where('delivery_method', $request->get('delivery_method'));
         }
 

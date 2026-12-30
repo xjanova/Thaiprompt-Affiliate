@@ -39,6 +39,8 @@ Route::controller(RiderController::class)->group(function () {
     Route::post('/availability', 'setAvailability')->middleware('throttle:20,1,web-rider-availability')->name('availability');
     Route::post('/consent', 'updateConsent')->middleware('throttle:20,1,web-rider-consent')->name('consent');
     Route::post('/location', 'updateLocation')->middleware('throttle:40,1,web-rider-location')->name('location');
+    // 📦 รับงาน "ส่งของด่วน" ของร้าน e-commerce (งานช่าง) — กดครั้งเดียว ไม่ต้องสมัครช่างซ้ำ
+    Route::post('/courier', 'courier')->middleware('throttle:20,1,web-rider-courier')->name('courier');
 
     // งาน
     Route::get('/jobs', 'jobs')->name('jobs');

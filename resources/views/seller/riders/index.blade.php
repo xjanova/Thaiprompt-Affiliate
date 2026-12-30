@@ -21,6 +21,9 @@
      })">
     <div class="mb-5" data-tour="shop.riders.head">
         <h1 class="text-2xl font-extrabold text-gray-900 dark:text-white">🛵 ไรเดอร์ของร้าน</h1>
+        @unless(isset($layout))
+            <p class="mt-1 text-sm font-semibold text-gray-700 dark:text-gray-300">ใช้กับออเดอร์จากเครื่อง POS เท่านั้น ส่งของด่วนผู้ซื้อเป็นคนเรียกคนส่งเอง</p>
+        @endunless
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
             ไรเดอร์คนโปรดขึ้นก่อนในหน้าต่างเลือกไรเดอร์ · ไรเดอร์ที่แบนจะไม่ได้รับแจ้งและรับงานของร้านคุณไม่ได้
         </p>

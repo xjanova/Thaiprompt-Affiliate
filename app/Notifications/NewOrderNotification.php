@@ -71,7 +71,12 @@ class NewOrderNotification extends Notification implements ShouldQueue
             ->line('มีคำสั่งซื้อใหม่เข้ามาที่ร้านของคุณ')
             ->line('หมายเลขคำสั่งซื้อ: '.$order->order_number)
             ->line('ยอดรวม: '.$total.' บาท ('.PaymentMethod::labelTh($order->payment_method).')')
-            ->line($order->isRiderDelivery() ? 'วิธีจัดส่ง: ไรเดอร์ของแพลตฟอร์ม (กดเรียกไรเดอร์เมื่อสินค้าพร้อม)' : 'วิธีจัดส่ง: ส่งพัสดุ')
+            ->line('วิธีจัดส่ง: '.match (true) {
+                $order->isRiderDelivery() => 'ไรเดอร์ของแพลตฟอร์ม (กดเรียกไรเดอร์เมื่อสินค้าพร้อม)',
+                $order->isExpressDelivery() => 'ส่งของด่วน (กด "ของพร้อมส่ง" เมื่อเตรียมเสร็จ แล้วผู้ซื้อจะเรียกคนส่งมารับ)',
+                $order->isStorePickup() => 'ลูกค้ามารับที่ร้าน',
+                default => 'ส่งพัสดุ',
+            })
             ->action('ดูรายละเอียด', url('/seller/orders/'.$order->id))
             ->line('กรุณายืนยันและเตรียมสินค้าให้ลูกค้า');
     }

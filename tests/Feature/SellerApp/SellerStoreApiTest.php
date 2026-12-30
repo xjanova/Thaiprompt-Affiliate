@@ -93,7 +93,7 @@ class SellerStoreApiTest extends TestCase
         $this->putJson('/api/v1/seller/store', ['rider_delivery_enabled' => true])
             ->assertStatus(422)
             ->assertJsonPath('code', 'VALIDATION_ERROR')
-            ->assertJsonPath('message', 'เปิดส่งด้วยไรเดอร์ต้องปักหมุดจุดรับของก่อน');
+            ->assertJsonPath('message', 'เปิดส่งของด่วนต้องปักหมุดจุดรับของก่อน');
 
         $this->putJson('/api/v1/seller/store', ['pickup_latitude' => 13.75])
             ->assertStatus(422);

@@ -60,6 +60,18 @@ class OrderObserver
             }
         }
 
+        // 📦 ส่งของด่วน: ออเดอร์จบด้วยการยกเลิก/คืนเงินจากทางไหนก็ตาม → ปิดงานเรียกคนส่งที่ยังค้าง คืนค่าเรียก
+        //    (Order::cancel ปิดให้แล้วในธุรกรรมเดียวกัน — ตรงนี้เก็บทางอื่น เช่น แอดมินคืนเงิน)
+        if ($order->isExpressDelivery() && $order->wasChanged('status') && in_array($order->status, ['cancelled', 'refunded'], true)) {
+            DB::afterCommit(function () use ($order) {
+                try {
+                    app(\App\Services\Shop\ExpressDeliveryService::class)->cancelForOrder($order, 'system');
+                } catch (\Throwable $e) {
+                    Log::error('Express delivery: close courier call failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+                }
+            });
+        }
+
         $becamePaid = $order->wasChanged('payment_status') && $order->payment_status === 'paid';
         $this->syncSourcingPurchases($order, $becamePaid);
         $becameDelivered = $order->wasChanged('status')
@@ -101,6 +113,11 @@ class OrderObserver
 
             if ($deferred && $order->payment_status === 'paid') {
                 $this->releaseDeferredEarnings($order);
+            }
+
+            // 📦 ส่งของด่วน: ผู้ซื้อยืนยันว่าได้ของ → ปล่อยเงินร้านหลัง commit (ล้ม = earnings:release-pending เก็บตก)
+            if ($order->isExpressDelivery() && $order->status === 'completed' && $order->payment_status === 'paid') {
+                DB::afterCommit(fn () => $this->releaseExpressEarnings($order));
             }
         } elseif ($order->wasChanged('status') && $order->status === 'shipped' && $order->payment_status === 'paid') {
             // ส่งพัสดุแล้ว: ตั้งวันที่คาดว่าจะปล่อยเงิน (ถ้าลูกค้าไม่กดยืนยันรับของภายในกำหนด)
@@ -227,6 +244,17 @@ class OrderObserver
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ]);
+        }
+    }
+
+    protected function releaseExpressEarnings(Order $order): void
+    {
+        try {
+            $this->payoutService->releaseExpressOrder($order);
+        } catch (\Throwable $e) {
+            TransactionGuard::rethrowIfAborted($e);
+
+            Log::warning('Failed to release express order earnings', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
     }
 

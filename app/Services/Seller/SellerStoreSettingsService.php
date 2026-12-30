@@ -209,7 +209,7 @@ class SellerStoreSettingsService
         $lng = array_key_exists('pickup_longitude', $data) ? $data['pickup_longitude'] : $store->pickup_longitude;
 
         if ($riderOn && (! is_numeric($lat) || ! is_numeric($lng))) {
-            $errors['pickup_latitude'] = 'เปิดส่งด้วยไรเดอร์ต้องปักหมุดจุดรับของก่อน';
+            $errors['pickup_latitude'] = 'เปิดส่งของด่วนต้องปักหมุดจุดรับของก่อน';
         }
 
         // 🏪 เปิดรับที่ร้าน → ลูกค้าต้องรู้ว่าร้านอยู่ไหน (ใช้หมุดจุดรับของเดียวกับไรเดอร์)

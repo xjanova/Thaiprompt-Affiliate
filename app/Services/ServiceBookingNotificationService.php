@@ -192,7 +192,7 @@ class ServiceBookingNotificationService
     /**
      * 🔔 (2026-10-16) แจ้งเตือน + push เข้ามือถือ "ผู้ให้บริการ"
      *
-     * @param  string  $event  new_booking | booking_cancelled
+     * @param  string  $event  new_booking | booking_cancelled | order_cancelled (ส่งของด่วน)
      */
     public function pushToProvider(ServiceBooking $booking, ServiceProvider $provider, string $event): bool
     {
@@ -212,6 +212,7 @@ class ServiceBookingNotificationService
             'agreement_accepted' => ['ลูกค้าตกลงแล้ว', $this->agreementText($booking), 'high'],
             'agreement_declined' => ['ลูกค้าขอคุยเพิ่ม', $this->agreementText($booking), 'high'],
             'booking_cancelled' => ['❌ ลูกค้ายกเลิกการจอง', "การจอง {$number} ({$serviceName}) ถูกยกเลิกแล้ว", 'high'],
+            'order_cancelled' => ['ไม่ต้องไปรับของแล้ว', "คำสั่งซื้อของงาน {$number} ถูกยกเลิก งานนี้ปิดแล้ว", 'high'],
             'job_paid' => ['ลูกค้าจ่ายค่างานแล้ว', "ระบบพักเงินของงาน {$number} ไว้ จบงานแล้วลูกค้ายืนยัน เงินเข้ากระเป๋าคุณทันที", 'high'],
             'job_released' => ['ค่างานเข้ากระเป๋าแล้ว', "งาน {$number} ({$serviceName}) หัก GP แล้ว ดูยอดได้ในกระเป๋าเงิน", 'high'],
             'job_disputed' => ['ลูกค้าแจ้งปัญหาเรื่องค่างาน', "เงินของงาน {$number} พักไว้จนกว่าทีมงานจะตัดสิน คุยกับลูกค้าในแชตได้", 'high'],

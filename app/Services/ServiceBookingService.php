@@ -21,6 +21,7 @@ use App\Services\ServiceTrades\JobPayments;
 use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
 use App\Services\ServiceTrades\WorkHours;
+use App\Services\Shop\ExpressDeliveryService;
 use App\Services\Wallet\WalletHoldService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -65,7 +66,8 @@ class ServiceBookingService
      * เรียกบริการตามอาชีพ — จ่ายค่าธรรมเนียมต่อบิลอย่างเดียว ค่างานสองฝ่ายคุยและจ่ายกันเอง
      *
      * @param  array  $data  scheduled_at?, topics[], answers{}, urgency, mode, destination{}, customer_* (ที่อยู่/พิกัด),
-     *                       customer_notes, selected_options[] (หน้ารายละเอียดบริการ/แอปรุ่นเก่า), photo_paths[], payment_method
+     *                       customer_notes, selected_options[] (หน้ารายละเอียดบริการ/แอปรุ่นเก่า), photo_paths[], payment_method,
+     *                       order_id (ส่งของด่วน — ExpressDeliveryService)
      * @param  Service|null  $service  เรียกจากหน้าบริการที่มีราคาอ้างอิงอยู่แล้ว
      * @param  bool  $strict  false = แอปรุ่นเก่าที่ยังไม่ส่งคำตอบของอาชีพ
      *
@@ -113,6 +115,8 @@ class ServiceBookingService
         return DB::transaction(function () use ($user, $category, $service, $data, $intake, $trade, $fee, $urgentNow, $hasPin) {
             $booking = ServiceBooking::create([
                 'user_id' => $user->id,
+                // 📦 ส่งของด่วน: งานไปรับของของคำสั่งซื้อนี้ (ใส่จาก ExpressDeliveryService เท่านั้น ไม่รับจากฟอร์ม)
+                'order_id' => $data['order_id'] ?? null,
                 'service_id' => $service?->id,
                 'category_id' => $category->id,
                 'fee_model' => ServiceBooking::FEE_MODEL_CALL,
@@ -694,6 +698,7 @@ class ServiceBookingService
         }
 
         if ($categoryId) {
+            $this->withoutSuspendedRiders($query, ServiceCategory::find($categoryId));
             $query->whereHas('categories', fn ($q) => $q->where('service_categories.id', $categoryId))
                 ->with(['categories' => fn ($q) => $q->where('service_categories.id', $categoryId)]);
         }
@@ -792,6 +797,14 @@ class ServiceBookingService
         ];
     }
 
+    /** ไรเดอร์ที่ถูกระงับไม่ได้งานส่งของ (งานช่างหมวดอื่นของคนเดียวกันไม่เกี่ยว ทีมงานปิดที่บัญชีช่างเอง) */
+    private function withoutSuspendedRiders(\Illuminate\Database\Eloquent\Builder $query, ?ServiceCategory $category): void
+    {
+        if ($category && $this->trades->slugFor($category->slug, $category->name) === ExpressDeliveryService::TRADE) {
+            $query->whereDoesntHave('rider', fn ($q) => $q->where('status', 'suspended'));
+        }
+    }
+
     /** คนที่ทำอาชีพนี้และรับงานถึงจุดนี้ (ไม่ดูว่าว่างหรืออยู่ในเวลาไหม) · ไม่มีพิกัด = ทุกพื้นที่ */
     private function providersCovering(ServiceCategory $category, ?float $lat, ?float $lng, ?int $customerId): \Illuminate\Support\Collection
     {
@@ -801,6 +814,7 @@ class ServiceBookingService
             ->where('is_active', true)
             ->where('verification_status', 'approved')
             ->whereHas('categories', fn ($q) => $q->where('service_categories.id', $category->id))
+            ->tap(fn ($q) => $this->withoutSuspendedRiders($q, $category))
             ->when($customerId, fn ($q) => $q->where('user_id', '!=', $customerId)
                 ->whereNotIn('user_id', $this->blockedProviderUserIds($customerId)))
             ->with(['areas', 'categories' => fn ($q) => $q->where('service_categories.id', $category->id)])

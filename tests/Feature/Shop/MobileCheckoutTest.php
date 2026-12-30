@@ -233,7 +233,7 @@ class MobileCheckoutTest extends TestCase
 
         $this->getJson('/api/v1/cart?delivery_method=rider&address_id='.$address->id)
             ->assertOk()
-            ->assertJsonPath('data.stores.0.rider.available', true)
+            ->assertJsonPath('data.stores.0.rider.available', false)
             ->assertJsonPath('data.stores.0.cod.available', false)
             ->assertJsonPath('data.summary.cod_available', false);
 

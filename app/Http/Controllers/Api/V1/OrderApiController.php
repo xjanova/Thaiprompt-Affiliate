@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\OrderMessage;
 use App\Models\ProductReview;
 use App\Models\ShippingProvider;
+use App\Services\Shop\ExpressDeliveryService;
 use App\Services\Shop\OrderChatIdempotency;
 use App\Services\Shop\OrderChatNotifier;
 use App\Services\Shop\ShopPresenter;
@@ -222,6 +223,42 @@ class OrderApiController extends Controller
     }
 
     /**
+     * POST /api/v1/orders/{id}/courier — 📦 ส่งของด่วน: ผู้ซื้อเรียกคนส่งของ
+     * body: {weight: k1|k5|k20|over, vehicle: motorcycle|car|pickup, note?, scheduled_at?}
+     *
+     * ล็อกค่าเรียกจากกระเป๋า · เรียกซ้ำ = ได้งานเดิม ไม่ตัดเงินซ้ำ
+     */
+    public function callCourier(Request $request, int $id, ExpressDeliveryService $express): JsonResponse
+    {
+        $order = Order::where('user_id', Auth::id())->find($id);
+        if (! $order) {
+            return $this->notFound();
+        }
+
+        $validator = Validator::make($request->all(), ...$express->callRules());
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'VALIDATION_ERROR',
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        try {
+            $result = $express->call($order, $request->user(), $validator->validated());
+        } catch (ShopException $e) {
+            return $e->toJsonResponse();
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $express->calledMessage($result),
+            'data' => ShopPresenter::order($order->fresh()),
+        ], $result['already'] ? 200 : 201);
+    }
+
+    /**
      * POST /api/v1/orders/{orderId}/items/{itemId}/review (multipart)
      * body: {rating: 1-5, comment, title?, images[]?}
      */
@@ -391,6 +428,7 @@ class OrderApiController extends Controller
                         'hotline' => $provider->hotline,
                     ] : ($order->shipping_provider ? ['id' => null, 'code' => null, 'name' => $order->shipping_provider, 'logo' => null, 'hotline' => null] : null),
                     'rider' => ShopPresenter::riderSummary($order),
+                    'express' => app(ExpressDeliveryService::class)->forBuyer($order),
                     'estimated_delivery_at' => $order->estimated_delivery_at?->toISOString(),
                     'shipped_at' => $order->shipped_at?->toISOString(),
                     'delivered_at' => $order->delivered_at?->toISOString(),

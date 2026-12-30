@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ServiceBooking Model - การจองบริการ
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id
  * @property string $booking_number เลขที่จอง
  * @property int $user_id ลูกค้า
+ * @property int|null $order_id คำสั่งซื้อร้านค้าที่งานนี้ไปรับของให้ (ส่งของด่วน)
  * @property int|null $service_id บริการเดี่ยว
  * @property int|null $package_id แพคเกจ
  * @property int|null $provider_id ผู้ให้บริการ
@@ -77,6 +79,7 @@ class ServiceBooking extends Model
     protected $fillable = [
         'booking_number',
         'user_id',
+        'order_id',
         'service_id',
         'category_id',
         'fee_model',
@@ -197,6 +200,15 @@ class ServiceBooking extends Model
                 $booking->booking_number = static::generateBookingNumber();
             }
         });
+
+        // 📦 ส่งของด่วน: สถานะงานเปลี่ยน (ทุกทาง รวมแอดมินและระบบกันโกงที่เขียนสถานะตรง) → ปรับคำสั่งซื้อตามหลัง commit
+        static::updated(function (ServiceBooking $booking) {
+            if ($booking->order_id && $booking->wasChanged('status')) {
+                $from = (string) $booking->getOriginal('status');
+                $to = (string) $booking->status;
+                DB::afterCommit(fn () => app(\App\Services\Shop\ExpressDeliveryService::class)->bookingChanged((int) $booking->id, $from, $to));
+            }
+        });
     }
 
     // ===========================================
@@ -209,6 +221,32 @@ class ServiceBooking extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * คำสั่งซื้อร้านค้าที่งานนี้ไปรับของให้ (ส่งของด่วน · งานเรียกช่างทั่วไป = null)
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class, 'order_id');
+    }
+
+    /** งานที่ยังเดินอยู่ (ยังไม่จบ ไม่ถูกยกเลิก) */
+    public function scopeLive($query)
+    {
+        return $query->whereNotIn('status', ['completed', 'cancelled']);
+    }
+
+    /**
+     * 📦 งานส่งของด่วน: ร้านต้องสแกนรหัสรับของก่อน คนส่งจึงกด "รับของแล้ว" หรือ "ส่งของแล้ว" ได้
+     *
+     * @throws \Exception
+     */
+    protected function assertShopHandedOver(): void
+    {
+        if ($this->order_id && ($order = $this->order()->first()) && $order->store_picked_up_at === null) {
+            throw new \Exception('ให้ร้านสแกนหรือกรอกรหัสรับของก่อน ระบบจะเปลี่ยนเป็นรับของแล้วให้เอง');
+        }
     }
 
     /**
@@ -739,6 +777,7 @@ class ServiceBooking extends Model
         if (! in_array($this->status, ['provider_accepted', 'provider_on_way'], true) || $this->payment_status !== 'paid') {
             throw new \Exception('เริ่มงานได้เฉพาะงานที่รับแล้วและลูกค้าชำระเงินแล้ว');
         }
+        $this->assertShopHandedOver();
 
         $this->update([
             'status' => 'in_progress',
@@ -759,6 +798,7 @@ class ServiceBooking extends Model
                 ? 'การจองนี้ยังไม่ได้ชำระเงิน จบงานไม่ได้'
                 : 'การจองนี้อยู่ในสถานะที่จบงานไม่ได้ ('.$this->status.')');
         }
+        $this->assertShopHandedOver();
 
         $this->update([
             'status' => 'completed',

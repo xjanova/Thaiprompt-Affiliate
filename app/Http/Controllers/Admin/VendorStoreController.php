@@ -219,7 +219,7 @@ class VendorStoreController extends Controller
         // เปิดไรเดอร์ได้เฉพาะร้านที่ตั้งพิกัดจุดรับของแล้ว (ร้านตั้งเองที่หน้าตั้งค่าร้าน)
         if (! empty($validated['rider_delivery_enabled']) && ! $store->hasPickupLocation()) {
             return back()->withInput()->withErrors([
-                'rider_delivery_enabled' => 'ร้านนี้ยังไม่ได้ตั้งพิกัดจุดรับของ ให้ร้านตั้งค่าที่หน้าตั้งค่าร้านก่อนเปิดส่งด้วยไรเดอร์',
+                'rider_delivery_enabled' => 'ร้านนี้ยังไม่ได้ตั้งพิกัดจุดรับของ ให้ร้านตั้งค่าที่หน้าตั้งค่าร้านก่อนเปิดส่งของด่วน',
             ]);
         }
 

@@ -112,6 +112,14 @@
     @include('order-chat._widget', ['chatType' => 'service', 'chatOrderId' => $bk->id])
 @endif
 
+{{-- 📦 ส่งของด่วน: งานนี้มาจากคำสั่งซื้อไหน --}}
+@if($job['order'] ?? null)
+    <a class="nvm-card nvm-box nvm-os-who" href="{{ $job['order']['url'] }}" style="text-decoration:none;">
+        <span class="nvm-os-who__av"><svg class="nvm-ico"><use href="#nvm-i-bag"/></svg></span>
+        <div class="nvm-os-who__t"><b>ของจากคำสั่งซื้อ #{{ $job['order']['order_number'] }}</b><small>ดูคำสั่งซื้อและยืนยันรับของ</small></div>
+    </a>
+@endif
+
 <div class="nvm-split">
     <div class="nvm-stack">
         @if($job)

@@ -104,7 +104,8 @@
         var price = shopPrice(plan.shop, order.price, gpRate, false);
         var gross = shop ? price.gp : 0;
         var base = round2(Math.max(0, gross - num(order.promo)));
-        var hasTrip = !shop || order.rider;
+        // ร้าน e-commerce ใช้ส่งของด่วน (งานช่าง ค่าวิ่งจ่ายกันเอง) จึงไม่มีค่าส่งไรเดอร์ให้แบ่ง
+        var hasTrip = !shop || (order.kind === 'fresh' && order.rider);
         var fee = hasTrip ? riderJob(plan.rider, order.km).fee : 0;
         if (!shop) fee = Math.max(fee, plan.trip.errand_min);
 
@@ -369,7 +370,7 @@
                 },
                 get vatShop() { return this.shop.kind === 'online' && !!this.shop.vat; },
                 get price() { return shopPrice(rates.shop, this.shop.price, this.gpRate, this.vatShop); },
-                get shopNet() { return Math.max(0, round2(num(this.shop.price) - num(this.shop.pv) - num(this.shop.bonus))); },
+                get shopNet() { return Math.max(0, round2(num(this.shop.price) - num(this.shop.pv) - (this.shop.kind === 'fresh' ? num(this.shop.bonus) : 0))); },
                 get job() { return riderJob(rates.rider, this.rider.km); },
                 get friendTeam() { return teamSizes(this.friends.direct, this.friends.spread, this.friends.depth, rates.pv.levels.length); },
                 get rank() { return rates.pv.ranks[this.friends.rank] || { name: '', multiplier: 1 }; },

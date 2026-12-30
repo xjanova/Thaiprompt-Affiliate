@@ -81,7 +81,9 @@
             <select aria-label="การจัดส่ง" name="delivery_method" class="tr-select">
                     <option value="">ทั้งหมด</option>
                     <option value="parcel" @selected(request('delivery_method') === 'parcel')>พัสดุ</option>
-                    <option value="rider" @selected(request('delivery_method') === 'rider')>ไรเดอร์</option>
+                    <option value="rider" @selected(request('delivery_method') === 'rider')>ไรเดอร์ (POS)</option>
+                    <option value="express" @selected(request('delivery_method') === 'express')>ส่งของด่วน</option>
+                    <option value="pickup" @selected(request('delivery_method') === 'pickup')>รับที่ร้าน</option>
                 </select>
             <input aria-label="ตั้งแต่วันที่" title="ตั้งแต่วันที่" type="date" name="date_from" value="{{ request('date_from') }}" class="tr-input">
             <input aria-label="ถึงวันที่" title="ถึงวันที่" type="date" name="date_to" value="{{ request('date_to') }}" class="tr-input">
@@ -107,7 +109,7 @@
                         @php
                             $sColor = $statusColor[$order->status] ?? $c['mute'];
                             $pColor = $paymentColor[$order->payment_status] ?? $c['mute'];
-                            $isRider = ($order->delivery_method ?? 'parcel') === 'rider';
+                            $onWheels = $order->isRiderDelivery() || $order->isExpressDelivery();
                         @endphp
                         <tr class="[border-top:1px_solid_color-mix(in_srgb,var(--ink2)_12%,transparent)]">
                             <td class="whitespace-nowrap" data-label="เลขที่">
@@ -135,7 +137,7 @@
                             <td class="whitespace-nowrap" data-label="สถานะ"><span class="tr-pill" style="{{ $pill($sColor) }}">{{ $order->status_label }}</span></td>
                             <td class="whitespace-nowrap" data-label="ชำระเงิน"><span class="tr-pill" style="{{ $pill($pColor) }}">{{ \App\Services\Shop\ShopPresenter::paymentStatusLabel($order->payment_status) }}</span></td>
                             <td class="whitespace-nowrap text-tr-muted" data-label="จัดส่ง">
-                                <i class="fas {{ $isRider ? 'fa-motorcycle' : 'fa-box' }}" aria-hidden="true"></i> {{ $isRider ? 'ไรเดอร์' : 'พัสดุ' }}
+                                <i class="fas {{ $onWheels ? 'fa-motorcycle' : ($order->isStorePickup() ? 'fa-store' : 'fa-box') }}" aria-hidden="true"></i> {{ $order->deliveryLabel() }}
                                 @if($order->tracking_number)
                                     <div class="tr-num text-xs">{{ $order->tracking_number }}</div>
                                 @endif

@@ -60,6 +60,7 @@ class EvePageContext
         'bot' => ['chatbot.index', 'seller.packages', 'user.seller-apply.index'],
         'zone' => ['user.zone-map.index'],
         'service' => ['user.bookings.index', 'user.services.index'],
+        'delivery' => ['orders.index'],
         'training' => ['user.classroom.index'],
     ];
 

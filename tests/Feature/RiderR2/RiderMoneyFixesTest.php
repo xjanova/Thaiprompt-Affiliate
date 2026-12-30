@@ -31,6 +31,7 @@ use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
+use Tests\Feature\Shop\Concerns\OrdersFromCounter;
 use Tests\TestCase;
 
 /**
@@ -47,12 +48,14 @@ use Tests\TestCase;
 class RiderMoneyFixesTest extends TestCase
 {
     use BuildsShopFixtures;
+    use OrdersFromCounter;
     use PinsLegacyRiderFees;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->orderFromCounter();
 
         // Http::fake() แยกในแต่ละเทสต์ — เทสต์ L4 ต้องลงทะเบียนคำตอบ Valhalla ก่อนตัวรับทุก URL
         Queue::fake();

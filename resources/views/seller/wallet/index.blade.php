@@ -66,7 +66,7 @@
             @endif
         </div>
         <div class="sv4-note" style="--c:var(--accent1);" data-tour="shop.wallet.release">
-            💡 ส่งพัสดุ: เข้ากระเป๋าหลังลูกค้าได้รับสินค้า + พักเงิน {{ (int) $summary['holding_days'] }} วัน · ส่งด้วยไรเดอร์หรือรับที่ร้าน: เข้าทันทีเมื่อส่งมอบ
+            💡 ส่งพัสดุ: เข้ากระเป๋าหลังลูกค้าได้รับสินค้า + พักเงิน {{ (int) $summary['holding_days'] }} วัน · รับที่ร้าน: เข้าทันทีเมื่อส่งมอบ · ส่งของด่วน: เข้าเมื่อผู้ซื้อยืนยันว่าได้ของ หรือครบ {{ app(\App\Services\SellerPayoutService::class)->expressConfirmHours() }} ชั่วโมงหลังส่งถึง
             @if(! empty($summary['next_release_at']))
                 · รอบถัดไปประมาณ <b>{{ \Illuminate\Support\Carbon::parse($summary['next_release_at'])->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</b>
             @endif

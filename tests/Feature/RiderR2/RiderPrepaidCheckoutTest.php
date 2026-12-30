@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
+use Tests\Feature\Shop\Concerns\OrdersFromCounter;
 use Tests\TestCase;
 
 /**
@@ -24,11 +25,13 @@ use Tests\TestCase;
 class RiderPrepaidCheckoutTest extends TestCase
 {
     use BuildsShopFixtures;
+    use OrdersFromCounter;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->orderFromCounter();
 
         Http::fake();
         Queue::fake();

@@ -27,6 +27,15 @@ export const SHOP_ACTION_LOOK: Partial<Record<SellerOrderAction, { label: string
   pickup_complete: { label: 'ลูกค้ามารับ สแกน QR', icon: 'scan', open: 'pickup' },
 };
 
+/** ป้ายปุ่มตามวิธีส่ง — 📦 ส่งของด่วนใช้ปุ่มชุดเดียวกับรับที่ร้าน แต่คนที่มารับคือคนส่ง */
+export const shopActionLook = (action: SellerOrderAction, deliveryMethod?: string | null) => {
+  if (deliveryMethod === 'express' && action === 'pickup_ready') return { label: 'ของพร้อมส่ง', icon: 'package' as IconName };
+  if (deliveryMethod === 'express' && action === 'pickup_complete') {
+    return { label: 'คนส่งมารับ สแกน QR', icon: 'scan' as IconName, open: 'pickup' };
+  }
+  return SHOP_ACTION_LOOK[action];
+};
+
 /** ขั้นถัดไปของออเดอร์ (ปุ่มเดียวบนการ์ด) — ไม่มี = null */
 export const nextShopAction = (allowed: readonly SellerOrderAction[]): SellerOrderAction | null =>
   (['confirm', 'request_rider', 'pickup_complete', 'pickup_ready', 'ship'] as SellerOrderAction[]).find((a) => allowed.includes(a)) ?? null;
@@ -44,7 +53,7 @@ export const useShopOrderActions = ({
   callbacksRef.current = { onChanged, onNotice };
 
   const run = useCallback(
-    async (order: { id: number; order_number: string }, action: SellerOrderAction): Promise<void> => {
+    async (order: { id: number; order_number: string; delivery_method?: string | null }, action: SellerOrderAction): Promise<void> => {
       if (actingRef.current.has(order.id)) return;
       actingRef.current.add(order.id);
       try {
@@ -57,7 +66,7 @@ export const useShopOrderActions = ({
             kind: 'shop_order',
             targetId: order.id,
             action,
-            label: `${order.order_number} · ${SHOP_ACTION_LOOK[action]?.label ?? 'อัปเดตออเดอร์'}`,
+            label: `${order.order_number} · ${shopActionLook(action, order.delivery_method)?.label ?? 'อัปเดตออเดอร์'}`,
           });
           resultHaptic('warning');
           return;
@@ -88,7 +97,8 @@ export const useShopOrderActions = ({
   }, [queuedCount]);
 
   const handleShopAction = useCallback(
-    async (order: { id: number; order_number: string }, action: SellerOrderAction): Promise<void> => {
+    async (order: { id: number; order_number: string; delivery_method?: string | null }, action: SellerOrderAction): Promise<void> => {
+      const express = order.delivery_method === 'express';
       const open = SHOP_ACTION_LOOK[action]?.open;
       if (open) {
         router.push(`/merchant/order/${order.id}?open=${open}` as never);
@@ -97,8 +107,8 @@ export const useShopOrderActions = ({
       if (action === 'pickup_ready') {
         const ok = await new Promise<boolean>((resolve) => {
           Alert.alert(
-            'ของพร้อมให้รับแล้ว?',
-            'ระบบจะแจ้งเตือนลูกค้าให้มารับที่ร้าน',
+            express ? 'ของพร้อมส่งแล้ว?' : 'ของพร้อมให้รับแล้ว?',
+            express ? 'ระบบจะแจ้งผู้ซื้อให้เรียกคนส่งมารับของที่ร้าน' : 'ระบบจะแจ้งเตือนลูกค้าให้มารับที่ร้าน',
             [
               { text: 'ยังก่อน', style: 'cancel', onPress: () => resolve(false) },
               { text: 'แจ้งลูกค้า', onPress: () => resolve(true) },

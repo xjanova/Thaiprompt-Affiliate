@@ -103,8 +103,8 @@
                     @if(($store->free_shipping_threshold ?? 0) > 0)
                         <span class="tp-pill tp-pill-soft" style="padding:7px 12px;"><i class="fas fa-truck-fast"></i> ส่งฟรีเมื่อซื้อครบ ฿{{ number_format((float) $store->free_shipping_threshold) }}</span>
                     @endif
-                    @if($store->canUseRiderDelivery())
-                        <span class="tp-pill tp-pill-soft" style="padding:7px 12px;"><i class="fas fa-motorcycle"></i> ส่งด่วนด้วยไรเดอร์</span>
+                    @if(app(\App\Services\Shop\ExpressDeliveryService::class)->offeredBy($store))
+                        <span class="tp-pill tp-pill-soft" style="padding:7px 12px;"><i class="fas fa-motorcycle"></i> ส่งของด่วน</span>
                     @endif
                     @if(($store->minimum_order_amount ?? 0) > 0)
                         <span class="tp-pill tp-pill-soft" style="padding:7px 12px;"><i class="fas fa-basket-shopping"></i> ขั้นต่ำ ฿{{ number_format((float) $store->minimum_order_amount) }}</span>
@@ -200,7 +200,7 @@
                 <div style="display:flex; flex-direction:column; gap:8px; font-size:13.5px; color:var(--ink2);">
                     @if(($store->shipping_fee ?? 0) > 0)<span>ค่าจัดส่งพัสดุ ฿{{ number_format((float) $store->shipping_fee) }}</span>@endif
                     @if(($store->free_shipping_threshold ?? 0) > 0)<span>ส่งฟรีเมื่อซื้อครบ ฿{{ number_format((float) $store->free_shipping_threshold) }}</span>@endif
-                    @if($store->canUseRiderDelivery())<span>ส่งด่วนด้วยไรเดอร์ในพื้นที่ ติดตามได้สด</span>@endif
+                    @if(app(\App\Services\Shop\ExpressDeliveryService::class)->offeredBy($store))<span>ส่งของด่วน {{ app(\App\Services\Shop\ExpressDeliveryService::class)->priceNote() }}</span>@endif
                     <span>ค่าส่งจริงคำนวณตอนชำระเงินตามที่อยู่ของคุณ</span>
                 </div>
             </div>

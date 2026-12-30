@@ -22,7 +22,7 @@
         ['is_verified', 'ร้านยืนยันแล้ว', 'แสดงป้าย "ยืนยันแล้ว" บนหน้าร้าน', (bool) $store->is_verified],
         ['is_featured_home', 'ร้านแนะนำหน้าแรก', 'เรียงลำดับได้ที่หน้า "ร้านแนะนำ"', (bool) $store->is_featured_home],
         ['vat_registered', 'จดทะเบียน VAT', 'เปิด: '.\App\Support\Shop\ShopVatNote::for(true)['title'].' (ต้องมีเลขผู้เสียภาษี 13 หลัก) · ปิด: '.\App\Support\Shop\ShopVatNote::for(false)['note'], (bool) $store->vat_registered],
-        ['rider_delivery_enabled', 'ส่งด้วยไรเดอร์', $store->hasPickupLocation() ? 'ร้านตั้งจุดรับของแล้ว' : 'ร้านยังไม่ตั้งจุดรับของ — เปิดไม่ได้จนกว่าร้านจะตั้งค่า', (bool) $store->rider_delivery_enabled],
+        ['rider_delivery_enabled', 'ส่งของด่วน / ไรเดอร์ของ POS', $store->hasPickupLocation() ? 'ร้านตั้งจุดรับของแล้ว' : 'ร้านยังไม่ตั้งจุดรับของ — เปิดไม่ได้จนกว่าร้านจะตั้งค่า', (bool) $store->rider_delivery_enabled],
     ]));
 @endphp
 

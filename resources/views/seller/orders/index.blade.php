@@ -76,6 +76,8 @@
                                     <div style="display:flex; gap:5px; margin-top:4px; flex-wrap:wrap;">
                                         @if($order->isRiderDelivery())
                                             <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::INFO) }}">🛵 ไรเดอร์</span>
+                                        @elseif($order->isExpressDelivery())
+                                            <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::INFO) }}">📦 ส่งของด่วน</span>
                                         @endif
                                         @if($order->isCod())
                                             <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::WARN) }}">💵 ปลายทาง</span>

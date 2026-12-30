@@ -86,7 +86,7 @@
         @unless($rates['trip']['errand_open'])
             <span class="nvm-chip nvm-chip--warn" x-show="order.kind === 'errand'" x-cloak>ฝากซื้อยังไม่เปิดให้ใช้</span>
         @endunless
-        <label class="nvm-pl-check" x-show="order.kind !== 'errand'"><input type="checkbox" x-model="order.rider">ส่งด้วยไรเดอร์</label>
+        <label class="nvm-pl-check" x-show="order.kind === 'fresh'" x-cloak><input type="checkbox" x-model="order.rider">ส่งด้วยไรเดอร์</label>
         <label class="nvm-pl-check" x-show="order.kind !== 'errand'"><input type="checkbox" x-model="order.firstMonth">ร้านใหม่ {{ $rates['shop']['free_months'] }} เดือนแรก GP 0%</label>
     </div>
     <div class="nvm-pl-choice" x-show="order.kind === 'online'">
@@ -99,7 +99,7 @@
     </div>
     <div class="nvm-pl-fields">
         <div x-show="order.kind !== 'errand'"><x-nova.plan-slider model="order.price" label="ราคาร้านของออเดอร์นี้" :min="20" :max="5000" :step="10" unit="บาท"/></div>
-        <div x-show="order.kind === 'errand' || order.rider"><x-nova.plan-slider model="order.km" label="ระยะทางส่ง" :min="0.5" :max="$rates['rider']['max_km']" :step="0.5" unit="กม."/></div>
+        <div x-show="order.kind === 'errand' || on.rider || (order.kind === 'fresh' && order.rider)"><x-nova.plan-slider model="order.km" label="ระยะทางส่ง" :min="0.5" :max="$rates['rider']['max_km']" :step="0.5" unit="กม."/></div>
         <div x-show="order.kind === 'errand'" x-cloak><x-nova.plan-slider model="order.fee" label="ค่าหิ้วที่ตกลงกัน" :max="500" :step="5" unit="บาท" hint="ราคาสินค้าหน้าร้านคืนให้ไรเดอร์เต็มจำนวน จึงไม่นำมาแบ่ง"/></div>
         <div x-show="order.kind === 'online'"><x-nova.plan-slider model="order.pv" label="PV ที่ร้านให้" :max="500" :step="1" unit="PV" hint="หักจากเงินร้าน ไปเป็นค่าแนะนำของคนที่พาลูกค้ามา"/>
             <p class="nvm-pl-field__hint nvm-pl-over" role="status" x-show="pvOver" x-cloak>ร้านตั้ง PV ได้ไม่เกิน {{ $n($rates['shop']['pv_max_percent']) }}% ของราคา ออเดอร์นี้จึงคิดที่ <b x-text="baht(pvMax)"></b> PV</p>
@@ -142,7 +142,7 @@
             @endforeach
         </ul>
     </div>
-    <p class="nvm-pl-how" x-show="splitTotal <= 0" x-cloak>ออเดอร์นี้ยังไม่มีเงินให้แบ่ง ลองเปิด ส่งด้วยไรเดอร์ หรือปรับราคาและ PV</p>
+    <p class="nvm-pl-how" x-show="splitTotal <= 0" x-cloak>ออเดอร์นี้ยังไม่มีเงินให้แบ่ง ลองปรับราคา PV หรือวิธีส่ง</p>
     <div class="nvm-pl-read" x-show="splitTotal > 0" aria-live="polite">
         <span x-show="focus === ''">แตะชื่อผู้รับหรือก้อนเงิน เพื่อดูเฉพาะเส้นนั้น</span>
         @foreach($sources as $key => $label)

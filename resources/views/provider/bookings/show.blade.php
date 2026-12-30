@@ -88,6 +88,26 @@
         @include('order-chat._widget', ['chatType' => 'service', 'chatOrderId' => $booking->id])
     @endif
 
+    {{-- 📦 ส่งของด่วน: ต้องไปรับของออเดอร์ไหน + รหัสที่ต้องยื่นให้ร้าน --}}
+    @if($job['order'] ?? null)
+        <section class="nvm-card nvm-box" aria-labelledby="pv-order-h" data-tour="provider.job.order">
+            <div class="nvm-sec-h"><div><small class="nvm-latin">Order</small><h2 id="pv-order-h">รับของที่ {{ $job['order']['store_name'] }}</h2></div></div>
+            <dl class="nvm-kv">
+                <dt>คำสั่งซื้อ</dt><dd class="nvm-num">#{{ $job['order']['order_number'] }}</dd>
+                <dt>จำนวนของ</dt><dd class="nvm-num">{{ number_format($job['order']['items_count']) }} ชิ้น</dd>
+            </dl>
+            @if($job['order']['code'])
+                <div class="nvm-gap-t" style="text-align:center;">
+                    <small>ยื่นรหัสนี้ให้ร้านตอนรับของ</small>
+                    <div class="nvm-num nvm-foil" style="font-size:40px; font-weight:800; letter-spacing:10px; margin-top:6px;">{{ $job['order']['code'] }}</div>
+                </div>
+                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ตรวจของกับร้านก่อนยื่นรหัส ร้านกรอกรหัสแล้วค่อยเริ่มงานส่งได้</p>
+            @elseif($job['order']['handed_over'])
+                <p class="nvm-note is-ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>รับของจากร้านแล้ว</p>
+            @endif
+        </section>
+    @endif
+
     <div class="nvm-split">
         <div class="nvm-stack">
             @if($job)

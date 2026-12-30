@@ -6,7 +6,7 @@
  *   · ขั้นจ่ายพร้อมเพย์ = การ์ด QR ขอบทอง · สำเร็จ = เหรียญเครื่องหมายถูก + ยอดทอง
  *
  * ขั้นตอน
- *   1. form     เลือกที่อยู่ · วิธีส่ง (พัสดุ | ไรเดอร์ เมื่อร้านรองรับ + ค่าส่งจาก server)
+ *   1. form     เลือกที่อยู่ · วิธีส่ง (พัสดุ | 📦 ส่งของด่วน เมื่อร้านรองรับ | รับที่ร้าน)
  *               · วิธีจ่าย (กระเป๋าเงิน | พร้อมเพย์ | TPIX — ไม่มีเก็บเงินปลายทางแล้ว 2026-12-17) · คูปอง (server ตรวจ) · หมายเหตุ
  *               · 🪙 เหรียญ TPIX (เมื่อ server เปิดรับ) — แสดงยอดเหรียญโดยประมาณสดจากราคา DEX
  *   2. payment  พร้อมเพย์: แสดง QR ของแต่ละออเดอร์ (ยอดตรงทุกสตางค์) + poll สถานะทุก 4 วินาที + ขอ QR ใหม่ได้
@@ -71,18 +71,8 @@ import {
   type PromptPayState,
   vatLabel,
 } from '@/components/shop';
-import {
-  EscrowNotice,
-  RiderChoiceBlock,
-  RiderFeeLines,
-  RiderRouteBlock,
-  type RiderQuoteView,
-} from '@/components/checkout/RiderDeliveryPanel';
-import { quoteTimeText, slowestQuote } from '@/components/checkout/deliveryTime';
 import { PickupPointBlock } from '@/components/shop/PickupPointBlock';
-import { getRiderLockOptions, DEFAULT_LOCK_MIN_HEARTS, type LockOptionRider } from '@/services/api/riderSocialApi';
-import type { CartRiderQuote } from '@/services/api/shopApi';
-import { isPreferredChoiceValid, usePreferredRiderStore } from '@/stores/preferredRiderStore';
+import { feeText } from '@/utils/expressDelivery';
 import { promptProfilePhoto } from '@/components/people/profilePhotoPrompt';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import {
@@ -101,27 +91,6 @@ import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type Step = 'form' | 'payment' | 'done';
 
-/** แปลงค่าส่งไรเดอร์ของร้าน → รูปแบบที่ชิ้นส่วนหน้าชำระเงินใช้ */
-const toRiderView = (r: CartRiderQuote): RiderQuoteView => ({
-  distance_km: r.distance_km,
-  estimated_minutes: r.estimated_minutes,
-  prep_minutes: r.prep_minutes,
-  rider_to_shop_minutes: r.rider_to_shop_minutes,
-  eta_min_minutes: r.eta_min_minutes,
-  eta_max_minutes: r.eta_max_minutes,
-  distance_source: r.distance_source,
-  route_polyline: r.route_polyline,
-  buyer_fee: r.fee,
-  fee_full: r.fee_full,
-  rider_earnings: r.rider_earnings,
-  shop_bonus: r.shop_bonus,
-  shop_subsidy: r.shop_subsidy,
-  rider_total: r.rider_total,
-  surcharge: r.surcharge,
-  free_delivery: r.free_delivery,
-  subsidy_capped: r.subsidy_capped,
-});
-
 const POLL_INTERVAL_MS = 4000;
 const POLL_MAX_MS = 20 * 60 * 1000;
 
@@ -134,6 +103,7 @@ const PAYMENT_LABEL: Record<CheckoutPaymentMethod, string> = {
 
 const DELIVERY_LABEL: Record<DeliveryMethod, string> = {
   parcel: 'พัสดุ',
+  express: 'ส่งของด่วน',
   rider: 'ไรเดอร์',
   pickup: 'รับที่ร้าน',
 };
@@ -196,16 +166,6 @@ export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const userId = useAuthStore((s) => s.user?.id ?? null);
-
-  // ---------- ไรเดอร์คนโปรด (ล็อกเรียก) ----------
-  // 💛 (2026-12-20) คนโปรดที่ล็อกกับร้านนี้ได้ + สถานะว่างตอนนี้ (GET /riders/lock-options) — ล็อกได้เฉพาะคนที่ว่าง
-  const [lockable, setLockable] = useState<LockOptionRider[]>([]);
-  const [favoritesLoading, setFavoritesLoading] = useState(false);
-  const [lockOfferSeconds, setLockOfferSeconds] = useState(60);
-  const [preferredRiderId, setPreferredRiderId] = useState<number | null>(null);
-  /** ร้านที่โหลดตัวเลือกล็อกไว้แล้ว (null = ยังไม่โหลด / ต้องโหลดใหม่) */
-  const favoritesLoadedRef = useRef<number | null>(null);
 
   // ---------- ข้อมูลฟอร์ม ----------
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -371,16 +331,15 @@ export default function CheckoutScreen() {
   // ปรับตัวเลือกให้ตรงกับที่ server บอก (ไรเดอร์/คูปอง)
   // =====================================================
 
-  const riderInfo = useMemo(() => {
+  const parcelFee = (quote?.stores ?? []).reduce((sum, s) => sum + s.parcel_fee, 0);
+
+  /** 📦 ส่งของด่วน — server รุ่นเก่าไม่ส่ง summary.express_available = ซ่อนตัวเลือก */
+  const expressInfo = useMemo(() => {
     const stores = quote?.stores ?? [];
-    const available = !!quote?.summary.rider_available;
-    const fee = stores.reduce((sum, s) => sum + (s.rider.available && s.rider.fee !== null ? s.rider.fee : 0), 0);
-    // หลายร้าน = เวลาของร้านที่ช้าที่สุด (server รุ่นเก่า = มีแค่ช่วงส่ง)
-    const time = quoteTimeText(slowestQuote(stores.filter((s) => s.rider.available).map((s) => s.rider)));
-    const distance = stores.reduce((max, s) => Math.max(max, s.rider.distance_km ?? 0), 0);
-    const reason = stores.find((s) => !s.rider.available && s.rider.reason)?.rider.reason ?? null;
-    const parcelFee = stores.reduce((sum, s) => sum + s.parcel_fee, 0);
-    return { available, fee, time, distance, reason, parcelFee };
+    const available = !!quote?.summary.express_available;
+    const supported = available || !!quote?.summary.express_supported;
+    const reason = stores.find((s) => !s.express.available && s.express.reason)?.express.reason ?? null;
+    return { available, supported, reason, fee: quote?.summary.express_call_fee ?? 0 };
   }, [quote]);
 
   /** รับที่ร้าน — server รุ่นเก่าไม่ส่ง summary.pickup_available = ใช้ไม่ได้ (ซ่อนตัวเลือก) */
@@ -394,9 +353,9 @@ export default function CheckoutScreen() {
 
   useEffect(() => {
     if (!quote || quoteLoading || step !== 'form') return;
-    if (delivery === 'rider' && !quote.summary.rider_available) {
+    if (delivery === 'express' && !quote.summary.express_available) {
       setDelivery('parcel');
-      setNotice(`ส่งด้วยไรเดอร์ไม่ได้ (${riderInfo.reason || 'ร้านหรือที่อยู่ยังไม่พร้อม'}) เปลี่ยนเป็นส่งพัสดุให้แล้ว`);
+      setNotice(`ส่งของด่วนไม่ได้ (${expressInfo.reason || 'ร้านหรือที่อยู่ยังไม่พร้อม'}) เปลี่ยนเป็นส่งพัสดุให้แล้ว`);
     }
     if (delivery === 'pickup' && !quote.summary.pickup_available) {
       setDelivery('parcel');
@@ -411,7 +370,7 @@ export default function CheckoutScreen() {
       setCouponError(quote.coupon_error.message || 'คูปองนี้ใช้ไม่ได้แล้ว');
       setAppliedCoupon(null);
     }
-  }, [quote, quoteLoading, step, delivery, payment, appliedCoupon, riderInfo.reason, pickupInfo.reason]);
+  }, [quote, quoteLoading, step, delivery, payment, appliedCoupon, expressInfo.reason, pickupInfo.reason]);
 
   useEffect(() => {
     if (payment === 'promptpay' && promptpayEnabled === false) {
@@ -427,64 +386,6 @@ export default function CheckoutScreen() {
       setNotice('ตอนนี้ยังชำระด้วยเหรียญ TPIX ไม่ได้ เปลี่ยนเป็นจ่ายด้วยกระเป๋าเงินให้แล้ว');
     }
   }, [payment, step, tpixMethodEnabled, tpixPaymentsEnabled]);
-
-  // =====================================================
-  // ไรเดอร์คนโปรด: โหลดเมื่อเลือกส่งด้วยไรเดอร์ (ครั้งแรก + กลับมาจากหน้าไรเดอร์ใกล้ฉัน)
-  // =====================================================
-
-  // ล็อกไรเดอร์ได้ทีละร้าน (server ตรวจซ้ำ) — สั่งหลายร้านที่ต้องจัดส่ง = ล็อกไม่ได้
-  const physicalStores = (quote?.stores ?? []).filter((s) => s.has_physical === true);
-  const lockStoreId = physicalStores.length === 1 ? physicalStores[0].store_id : null;
-  const lockNotice = physicalStores.length > 1 ? 'ล็อกไรเดอร์คนโปรดได้เมื่อสั่งจากร้านเดียวต่อครั้ง' : null;
-
-  const loadFavorites = useCallback(async () => {
-    if (!isAuthenticated || !lockStoreId) return;
-    favoritesLoadedRef.current = lockStoreId;
-    setFavoritesLoading(true);
-    const res = await getRiderLockOptions('shop', lockStoreId);
-    if (!mountedRef.current) return;
-    setFavoritesLoading(false);
-    if (!res.success) return; // โหลดไม่ได้ = จับคู่อัตโนมัติอย่างเดียว (ไม่ขวางการสั่ง)
-    setLockOfferSeconds(res.data.lock_seconds);
-    const list = res.data.riders;
-    setLockable(list);
-    const free = (id: number) => list.some((r) => r.id === id && r.availability?.lockable !== false);
-    // ที่เลือกไว้จากหน้า "ไรเดอร์ใกล้ฉัน" → เลือกให้เลย (ถ้ายังว่างอยู่)
-    const stored = usePreferredRiderStore.getState().validFor(userId);
-    setPreferredRiderId((prev) => {
-      if (prev && free(prev)) return prev;
-      if (stored && free(stored.rider.id)) return stored.rider.id;
-      return null;
-    });
-  }, [isAuthenticated, userId, lockStoreId]);
-
-  useEffect(() => {
-    if (delivery !== 'rider' || !lockStoreId || favoritesLoadedRef.current === lockStoreId) return;
-    loadFavorites();
-  }, [delivery, lockStoreId, loadFavorites]);
-
-  // กลับจากหน้าไรเดอร์ใกล้ฉัน (กดล็อกเรียกคนใหม่) → อัปเดตตัวเลือก
-  const preferredChoice = usePreferredRiderStore((s) => s.choice);
-  useEffect(() => {
-    // ของบัญชีนี้ + ไม่เกิน 2 ชั่วโมง (เกณฑ์เดียวกับ validFor — M5)
-    if (!isPreferredChoiceValid(preferredChoice, userId)) return;
-    const known = lockable.find((r) => r.id === preferredChoice.rider.id);
-    if (known) {
-      // อยู่ในรายการแต่ไม่ว่างตอนนี้ (ติดงาน/ออฟไลน์) → เลือกไม่ได้
-      if (known.availability?.lockable !== false) setPreferredRiderId(preferredChoice.rider.id);
-    } else if (preferredChoice.rider.can_lock && favoritesLoadedRef.current) {
-      // ไม่อยู่ในรายการ (เช่น โหลดรายการไม่ได้) แต่ server บอกว่าล็อกได้ → เพิ่มเป็นตัวเลือก (server ตรวจว่างตอนสั่ง)
-      // ไม่รู้คะแนน = ไม่แสดงบรรทัดดาว (ไม่ใส่ 0 ให้ดูเหมือนไม่มีคะแนน)
-      const extra = { ...preferredChoice.rider, is_favorite: false } as LockOptionRider;
-      setLockable((prev) => [extra, ...prev.filter((r) => r.id !== extra.id)]);
-      setPreferredRiderId(preferredChoice.rider.id);
-    }
-  }, [preferredChoice, userId, lockable]);
-
-  const chooseRider = (riderId: number | null) => {
-    setPreferredRiderId(riderId);
-    if (riderId === null) usePreferredRiderStore.getState().clear();
-  };
 
   // =====================================================
   // คูปอง
@@ -553,14 +454,12 @@ export default function CheckoutScreen() {
   quoteGuardRef.current = { usable: quoteUsable, total: grandTotal };
 
   /** ชุดข้อมูลที่กดสั่ง — เปลี่ยน = คีย์ใหม่ (ไม่เปลี่ยน = ใช้คีย์เดิมตอนลองใหม่ กันสั่งซ้ำ) */
-  const lockRiderId = delivery === 'rider' && lockStoreId && preferredRiderId ? preferredRiderId : null;
   const signature = JSON.stringify({
     a: shipAddressId,
     d: delivery,
     p: payment,
     c: appliedCoupon,
     n: note.trim(),
-    r: lockRiderId,
     i: (quote?.items ?? []).map((i) => [i.id, i.quantity]),
   });
 
@@ -590,7 +489,7 @@ export default function CheckoutScreen() {
         return;
       case 'ADDRESS_LOCATION_REQUIRED': {
         const id = Number(res.data?.address_id) || selectedAddressId;
-        Alert.alert('ปักหมุดที่อยู่ก่อนนะ', 'ส่งด้วยไรเดอร์ต้องปักหมุดตำแหน่ง ไรเดอร์จะได้ไปส่งถูกที่', [
+        Alert.alert('ปักหมุดที่อยู่ก่อนนะ', 'ส่งของด่วนต้องปักหมุดตำแหน่ง คนส่งจะได้ไปส่งถูกที่', [
           { text: 'ส่งพัสดุแทน', onPress: () => setDelivery('parcel') },
           { text: 'ปักหมุด', onPress: () => router.push((id ? `/addresses/edit?id=${id}` : '/addresses/edit') as never) },
         ]);
@@ -611,16 +510,6 @@ export default function CheckoutScreen() {
       case 'PRODUCT_UNAVAILABLE':
       case 'OUT_OF_STOCK':
         Alert.alert('ตะกร้ามีการเปลี่ยนแปลง', res.message, [{ text: 'ไปที่ตะกร้า', onPress: () => router.replace('/cart') }]);
-        return;
-      case 'RIDER_LOCK_NOT_ALLOWED':
-        // สิทธิ์ล็อกเรียกเปลี่ยนไปแล้ว → กลับไปจับคู่อัตโนมัติ ให้ผู้ซื้อกดยืนยันใหม่เอง
-        chooseRider(null);
-        favoritesLoadedRef.current = null;
-        loadFavorites();
-        Alert.alert(
-          'ล็อกเรียกไรเดอร์คนนี้ไม่ได้',
-          `${res.message}\nเปลี่ยนเป็นจับคู่อัตโนมัติให้แล้ว กดยืนยันสั่งซื้ออีกครั้งได้เลย`
-        );
         return;
       case 'STORE_CLOSED':
         // ร้านพักรับออเดอร์ / นอกเวลาเปิด — ข้อความไทยจาก server บอกเหตุผล (เช่น เปิดอีกครั้งกี่โมง)
@@ -646,6 +535,11 @@ export default function CheckoutScreen() {
         // ร้านปิดรับที่ร้านระหว่างเปิดหน้าค้าง → กลับไปส่งพัสดุ ให้ผู้ซื้อตรวจยอดใหม่แล้วยืนยันเอง
         setDelivery('parcel');
         Alert.alert('รับที่ร้านไม่ได้', `${res.message || 'ร้านยังไม่เปิดให้มารับเอง'}\nเปลี่ยนเป็นส่งพัสดุให้แล้ว ตรวจยอดและที่อยู่แล้วกดยืนยันอีกครั้งนะ`);
+        return;
+      case 'EXPRESS_NOT_AVAILABLE':
+        // ร้านปิดส่งของด่วน หรือไม่มีคนส่งในย่านนี้แล้ว → กลับไปส่งพัสดุ ให้ผู้ซื้อตรวจยอดใหม่แล้วยืนยันเอง
+        setDelivery('parcel');
+        Alert.alert('ส่งของด่วนไม่ได้', `${res.message || 'ร้านนี้ยังส่งของด่วนไม่ได้ตอนนี้'}\nเปลี่ยนเป็นส่งพัสดุให้แล้ว ตรวจยอดแล้วกดยืนยันอีกครั้งนะ`);
         return;
       case 'RIDER_NOT_AVAILABLE':
       case 'PAYMENT_METHOD_UNAVAILABLE':
@@ -719,7 +613,6 @@ export default function CheckoutScreen() {
         ...(shipAddressId ? { address_id: shipAddressId } : {}),
         ...(appliedCoupon ? { coupon_code: appliedCoupon } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
-        ...(lockRiderId ? { preferred_rider_id: lockRiderId } : {}),
         // 💰 ยอดที่ผู้ซื้อเห็นและกดยืนยัน — server คิดได้มากกว่านี้ (ราคา/ค่าส่งเปลี่ยนระหว่างเปิดหน้าค้าง) = 409 PRICE_CHANGED ไม่ตัดเงิน
         expected_total: grandTotal,
       },
@@ -739,8 +632,6 @@ export default function CheckoutScreen() {
     resultHaptic('success');
     useCartStore.getState().reset();
     useCartStore.getState().refresh();
-    // ล็อกเรียกใช้ครั้งเดียวต่อการสั่ง
-    if (lockRiderId) usePreferredRiderStore.getState().clear();
 
     const data = res.data;
     setResult(data);
@@ -1023,8 +914,8 @@ export default function CheckoutScreen() {
         ? 'เตรียมเงินสดไว้จ่ายไรเดอร์ตอนรับของนะ ร้านจะเริ่มเตรียมสินค้าเร็วๆ นี้'
         : result.payment_method === 'tpix' && status !== 'paid'
           ? 'ยังออกยอดเหรียญ TPIX ไม่สำเร็จ เปิดหน้าคำสั่งซื้อแล้วกดชำระใหม่ได้เลย (ด้วยเหรียญ TPIX หรือวิธีอื่น)'
-          : delivery === 'rider'
-            ? 'ร้านได้รับคำสั่งซื้อแล้ว เงินของคุณพักไว้ที่ระบบ เมื่อไรเดอร์มาถึงและได้ของครบแล้ว เปิดหน้าคำสั่งซื้อแล้วยื่น QR ให้ไรเดอร์สแกน'
+          : delivery === 'express'
+            ? 'ร้านได้รับคำสั่งซื้อแล้ว รอแจ้งเตือน "ของพร้อมส่ง" แล้วเปิดหน้าคำสั่งซื้อเพื่อเรียกคนส่งของ'
             : delivery === 'pickup'
               ? 'ร้านได้รับคำสั่งซื้อแล้ว รอแจ้งเตือน "พร้อมให้รับ" แล้วไปที่ร้าน เปิดหน้าคำสั่งซื้อให้ร้านสแกน QR หรือบอกรหัส 6 หลัก'
               : 'ร้านได้รับคำสั่งซื้อแล้ว ติดตามสถานะได้ที่หน้าคำสั่งซื้อ';
@@ -1269,7 +1160,7 @@ export default function CheckoutScreen() {
                 <NoticeBanner
                   tone="warning"
                   icon="map-pin"
-                  text="ยังไม่ปักหมุด — ปักหมุดแล้วเลือกส่งด้วยไรเดอร์ได้"
+                  text="ยังไม่ปักหมุด — ปักหมุดแล้วเลือกส่งของด่วนได้"
                   action={
                     <Button3D
                       title="ปักหมุด"
@@ -1314,35 +1205,32 @@ export default function CheckoutScreen() {
           selected={delivery === 'parcel'}
           onPress={() => setDelivery('parcel')}
           right={
-            riderInfo.parcelFee > 0 ? (
-              <PriceText amount={riderInfo.parcelFee} size="sm" tone="strong" />
+            parcelFee > 0 ? (
+              <PriceText amount={parcelFee} size="sm" tone="strong" />
             ) : (
               <Text style={[typography.caption, styles.free, { color: colors.success }]}>ส่งฟรี</Text>
             )
           }
         />
-        <OptionCard
-          icon="moped"
-          title="ส่งด้วยไรเดอร์"
-          subtitle={
-            riderInfo.available
-              ? [riderInfo.time, riderInfo.distance ? `${riderInfo.distance.toFixed(1)} กม.` : null].filter(Boolean).join(' · ') || undefined
-              : undefined
-          }
-          selected={delivery === 'rider'}
-          disabled={!riderInfo.available}
-          disabledReason={riderInfo.reason || 'ร้านนี้ยังไม่เปิดส่งด้วยไรเดอร์'}
-          onPress={() => setDelivery('rider')}
-          right={
-            riderInfo.available ? (
-              riderInfo.fee > 0 ? (
-                <PriceText amount={riderInfo.fee} size="sm" tone="strong" />
-              ) : (
-                <Text style={[typography.caption, styles.free, { color: colors.success }]}>ส่งฟรี</Text>
-              )
-            ) : null
-          }
-        />
+        {/* 📦 ส่งของด่วน — แสดงเฉพาะ server ที่รู้จัก */}
+        {expressInfo.supported && (
+          <TourTarget id="order.checkout.express">
+            <OptionCard
+              icon="moped"
+              title="ส่งของด่วน"
+              subtitle={expressInfo.available ? 'เรียกคนส่งของเองเมื่อร้านเตรียมเสร็จ' : undefined}
+              selected={delivery === 'express'}
+              disabled={!expressInfo.available}
+              disabledReason={expressInfo.reason || 'ร้านนี้ยังไม่เปิดส่งของด่วน'}
+              onPress={() => setDelivery('express')}
+              right={
+                expressInfo.available ? (
+                  <Text style={[typography.caption, styles.free, { color: colors.textMuted }]}>จ่ายตอนเรียก</Text>
+                ) : null
+              }
+            />
+          </TourTarget>
+        )}
         {/* รับที่ร้าน — แสดงเฉพาะ server ที่รู้จัก (รุ่นเก่าไม่ส่ง pickup_available = ซ่อน) */}
         {pickupInfo.supported && (
           <OptionCard
@@ -1358,34 +1246,20 @@ export default function CheckoutScreen() {
         )}
         </TourTarget>
 
-        {/* ---------- ส่งด้วยไรเดอร์: เส้นทางจริง + เลือกไรเดอร์ ---------- */}
-        {delivery === 'rider' && riderInfo.available && (
-          <TourTarget id="order.checkout.rider">
-          <Card3D padding={spacing.lg} radius={20} style={styles.block}>
-            {quote.stores
-              .filter((s) => s.rider.available)
-              .map((s, index) => (
-                <View key={s.key} style={index > 0 ? [styles.riderStoreSep, { borderTopColor: colors.divider }] : undefined}>
-                  <RiderRouteBlock
-                    quote={toRiderView(s.rider)}
-                    storeName={s.store_name}
-                    title={quote.stores.length > 1 ? `ไรเดอร์ส่งจาก ${s.store_name}` : 'ส่งด้วยไรเดอร์'}
-                  />
-                </View>
-              ))}
-            <RiderChoiceBlock
-              lockable={lockable}
-              selectedId={lockRiderId}
-              onSelect={chooseRider}
-              loading={favoritesLoading}
-              lockOfferSeconds={lockOfferSeconds}
-              lockMinHearts={DEFAULT_LOCK_MIN_HEARTS}
-              notice={lockNotice}
-              onRefresh={loadFavorites}
-              disabled={submitting}
-            />
+        {/* ---------- 📦 ส่งของด่วน: ลำดับขั้น + ค่าใช้จ่ายที่ไม่อยู่ในยอดนี้ ---------- */}
+        {delivery === 'express' && expressInfo.available && (
+          <Card3D variant="inset" padding={spacing.lg} radius={20} style={styles.block}>
+            {[
+              'สั่งซื้อและจ่ายค่าสินค้า ร้านเริ่มเตรียมของ',
+              `ของพร้อมแล้วมีแจ้งเตือน กดเรียกคนส่งของ ค่าเรียก ${feeText(expressInfo.fee)} บาท${quote.stores.length > 1 ? 'ต่อร้าน' : ''}`,
+              'ตกลงค่าวิ่งกับคนส่งก่อนไปรับของ แล้วรอรับของที่บ้าน',
+            ].map((text, i) => (
+              <View key={text} style={[styles.expressStep, i > 0 && styles.gapTopSm]}>
+                <StepBadge n={i + 1} />
+                <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>{text}</Text>
+              </View>
+            ))}
           </Card3D>
-          </TourTarget>
         )}
 
         {/* ---------- 3 วิธีชำระเงิน ---------- */}
@@ -1508,20 +1382,18 @@ export default function CheckoutScreen() {
                 </View>
               ))}
               <View style={[styles.storeTotals, { borderTopColor: colors.divider }]}>
-                {store.delivery_method === 'rider' && store.rider.available ? (
-                  <RiderFeeLines quote={toRiderView(store.rider)} compact />
-                ) : (
-                  <View style={styles.rowBetween}>
-                    <Text style={[typography.caption, { color: colors.textMuted }]}>
-                      ค่าส่ง ({DELIVERY_LABEL[store.delivery_method]})
-                    </Text>
-                    {store.shipping_fee > 0 ? (
-                      <PriceText amount={store.shipping_fee} size="xs" tone="default" />
-                    ) : (
-                      <Text style={[typography.caption, { color: colors.success }]}>ฟรี</Text>
-                    )}
-                  </View>
-                )}
+                <View style={styles.rowBetween}>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>
+                    ค่าส่ง ({DELIVERY_LABEL[store.delivery_method]})
+                  </Text>
+                  {store.delivery_method === 'express' ? (
+                    <Text style={[typography.caption, { color: colors.textMuted }]}>จ่ายตอนเรียกคนส่ง</Text>
+                  ) : store.shipping_fee > 0 ? (
+                    <PriceText amount={store.shipping_fee} size="xs" tone="default" />
+                  ) : (
+                    <Text style={[typography.caption, { color: colors.success }]}>ฟรี</Text>
+                  )}
+                </View>
                 {store.discount > 0 && (
                   <View style={styles.rowBetween}>
                     <Text style={[typography.caption, { color: colors.textMuted }]}>ส่วนลด</Text>
@@ -1577,7 +1449,9 @@ export default function CheckoutScreen() {
           </View>
           <View style={[styles.rowBetween, styles.gapTopSm]}>
             <Text style={[typography.body, { color: colors.text }]}>ค่าจัดส่ง</Text>
-            {summary.shipping_fee > 0 ? (
+            {delivery === 'express' ? (
+              <Text style={[typography.bodySm, { color: colors.textMuted }]}>จ่ายตอนเรียกคนส่ง</Text>
+            ) : summary.shipping_fee > 0 ? (
               <PriceText amount={summary.shipping_fee} size="sm" tone="strong" />
             ) : (
               <Pill label="ส่งฟรี" tone="success" icon="truck" />
@@ -1613,7 +1487,6 @@ export default function CheckoutScreen() {
         </Card3D>
         </TourTarget>
 
-        {delivery === 'rider' && <EscrowNotice style={styles.block} />}
       </Screen>
 
       {/* ---------- แถบยืนยัน ---------- */}
@@ -1870,9 +1743,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.md,
   },
-  riderStoreSep: {
-    borderTopWidth: 1,
-    marginTop: spacing.lg,
-    paddingTop: spacing.lg,
-  },
+  expressStep: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
 });

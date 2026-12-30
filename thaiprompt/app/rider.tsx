@@ -50,6 +50,7 @@ import {
   reconcileJobTracking,
   type TrackingMode,
 } from '@/services/location';
+import { ParcelCourierCard } from '@/components/rider/ParcelCourierCard';
 import { showPreciseLocationHelp, useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlow';
 import { useRiderAvailability } from '@/components/rider/useRiderAvailability';
 import { useRiderPresenceStore } from '@/components/rider/riderPresenceStore';
@@ -833,6 +834,13 @@ export default function RiderScreen() {
           />
         )}
       </TourTarget>
+
+      {/* ---------- 📦 งานส่งของด่วนของร้านค้าออนไลน์ ---------- */}
+      {isApproved && (
+        <TourTarget id="rider.app.courier">
+          <ParcelCourierCard courier={data?.courier} onChanged={() => load('silent')} />
+        </TourTarget>
+      )}
 
       {/* ---------- 🛡️ เงินประกันไรเดอร์ (เลือกยอดหักต่อบิล · เติมเอง · ครบแล้วสีเขียว) ---------- */}
       {isApproved && (

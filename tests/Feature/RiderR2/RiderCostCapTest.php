@@ -32,6 +32,7 @@ use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
+use Tests\Feature\Shop\Concerns\OrdersFromCounter;
 use Tests\TestCase;
 
 /**
@@ -48,6 +49,7 @@ use Tests\TestCase;
 class RiderCostCapTest extends TestCase
 {
     use BuildsShopFixtures;
+    use OrdersFromCounter;
     use PinsLegacyRiderFees;
     use RefreshDatabase;
 
@@ -57,6 +59,7 @@ class RiderCostCapTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->orderFromCounter();
 
         Http::fake();
         Queue::fake();

@@ -136,16 +136,16 @@
      {
       "id": "rider.dashboard#current-job",
       "x": 2.31,
-      "y": 9.82,
+      "y": 9.81,
       "w": 95.38,
       "h": 53.61
      },
      {
-      "id": "rider.dashboard#app-banner",
+      "id": "rider.dashboard#courier",
       "x": 2.31,
-      "y": 68.88,
+      "y": 68.87,
       "w": 95.38,
-      "h": 20.38
+      "h": 19.19
      }
     ]
    },
@@ -155,18 +155,25 @@
     "height": 1055,
     "marks": [
      {
+      "id": "rider.dashboard#app-banner",
+      "x": 2.31,
+      "y": 9.86,
+      "w": 95.38,
+      "h": 20.38
+     },
+     {
       "id": "rider.dashboard#kpis",
       "x": 2.31,
-      "y": 9.88,
+      "y": 30.95,
       "w": 95.38,
       "h": 32.79
      },
      {
       "id": "rider.dashboard#recent",
       "x": 2.31,
-      "y": 43.38,
+      "y": 64.45,
       "w": 95.38,
-      "h": 41.68
+      "h": 26.31
      }
     ]
    },
@@ -178,21 +185,21 @@
      {
       "id": "rider.dashboard#week",
       "x": 2.31,
-      "y": 9.82,
+      "y": 9.8,
       "w": 95.38,
       "h": 39.31
      },
      {
       "id": "rider.dashboard#deposit",
       "x": 2.31,
-      "y": 49.84,
+      "y": 49.82,
       "w": 95.38,
-      "h": 40.92
+      "h": 40.94
      },
      {
       "id": "rider.dashboard#deposit-plan",
       "x": 6.41,
-      "y": 73.65,
+      "y": 73.64,
       "w": 87.18,
       "h": 9.98
      }
@@ -206,7 +213,7 @@
      {
       "id": "rider.dashboard#deposit-topup",
       "x": 6.41,
-      "y": 9.82,
+      "y": 9.81,
       "w": 87.18,
       "h": 12.38
      }

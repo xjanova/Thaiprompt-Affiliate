@@ -326,6 +326,18 @@ export default function ServiceBookingDetailScreen() {
 
       {job?.safety && isActiveBooking(booking.status) && <NoticeBar tone="danger" icon="warning" text={job.safety} style={styles.block} />}
 
+      {job?.order?.id && (
+        <Button3D
+          title={`ดูคำสั่งซื้อ ${job.order.order_number}`}
+          icon="receipt"
+          variant="secondary"
+          size="md"
+          fullWidth
+          onPress={() => router.push(`/order/${job.order!.id}` as never)}
+          style={styles.block}
+        />
+      )}
+
       {/* ---------- คุยและตกลงกัน ---------- */}
       {job && !!providerName && <OrderChatButton type="service" orderId={booking.id} />}
       {job && (

@@ -252,6 +252,12 @@ async function shoot(page) {
         ...steps.filter((s) => s.sel && !seen.has(s.sel) && seen.add(s.sel)),
         ...(topic.marks || []).map((m, i) => ({ id: `mark#${i}`, sel: m.sel })),
       ];
+      // แอปโชว์โครงหน้า (skeleton) ระหว่างรอข้อมูล ข้อความจึงนิ่งทั้งที่ยังโหลดไม่เสร็จ → รอจนเห็นจุดที่สอนอย่างน้อยหนึ่งจุด
+      if (topic.screen && targets.length) {
+        let late = false;
+        for (let i = 0; i < 12 && !(await measure(page, targets, true)).some(Boolean); i++) { late = true; await page.waitForTimeout(1500); }
+        if (late) { await settled(page); await tidy(page); }
+      }
       const panels = [];
       const done = new Set();
       // shot.then = กดเปิดแท็บ/ฟอร์มทีละขั้น แล้วถ่ายเฉพาะจุดที่เพิ่งโผล่ (หน้าที่เนื้อหาซ่อนอยู่หลังปุ่ม)

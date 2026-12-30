@@ -248,20 +248,20 @@ export default function CartScreen() {
 
   /** รายการที่สั่งได้ จัดกลุ่มตามร้าน (ลำดับตาม cart.stores จาก server) */
   const groups = useMemo(() => {
-    const byStore = new Map<string, { key: string; name: string; items: CartItem[]; subtotal: number | null; riderAvailable: boolean }>();
+    const byStore = new Map<string, { key: string; name: string; items: CartItem[]; subtotal: number | null; expressAvailable: boolean }>();
     for (const store of cart?.stores ?? []) {
       byStore.set(String(store.store_id ?? 'none'), {
         key: store.key,
         name: store.store_name,
         items: [],
         subtotal: store.subtotal,
-        riderAvailable: store.rider.available,
+        expressAvailable: store.express.available,
       });
     }
     for (const item of availableItems) {
       const key = String(item.store?.id ?? 'none');
       if (!byStore.has(key)) {
-        byStore.set(key, { key, name: item.store?.name || 'ร้านค้า', items: [], subtotal: null, riderAvailable: false });
+        byStore.set(key, { key, name: item.store?.name || 'ร้านค้า', items: [], subtotal: null, expressAvailable: false });
       }
       byStore.get(key)!.items.push(item);
     }
@@ -388,7 +388,7 @@ export default function CartScreen() {
               <Text numberOfLines={1} style={[typography.h3, styles.flex, { color: colors.textStrong }]}>
                 {group.name}
               </Text>
-              {group.riderAvailable && <Pill label="ไรเดอร์ส่งได้" icon="moped" tone="success" />}
+              {group.expressAvailable && <Pill label="ส่งของด่วนได้" icon="moped" tone="success" />}
             </View>
             {group.items.map((item, index) => (
               <View key={item.id} style={styles.itemWrap}>
@@ -478,7 +478,7 @@ export default function CartScreen() {
           <View style={[styles.summaryNote, { borderTopColor: colors.divider }]}>
             <Icon name="info" size={15} color={colors.textMuted} />
             <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
-              เลือกส่งด้วยไรเดอร์ ใส่โค้ดส่วนลด และเลือกที่อยู่ได้ในขั้นตอนชำระเงิน
+              เลือกวิธีส่ง ใส่โค้ดส่วนลด และเลือกที่อยู่ได้ในขั้นตอนชำระเงิน
             </Text>
           </View>
         </Card3D>

@@ -12,6 +12,7 @@
     $osCod = $order->isCod();
     $osShipping = \App\Services\Shop\ShopPresenter::shipping($order);
     $osRider = \App\Services\Shop\ShopPresenter::riderSummary($order);
+    $osExpress = app(\App\Services\Shop\ExpressDeliveryService::class)->forBuyer($order);
     $osSiblings = $order->checkout_group
         ? \App\Models\Order::where('user_id', $order->user_id)->where('checkout_group', $order->checkout_group)
             ->where('id', '!=', $order->id)->orderBy('id')->get(['id', 'order_number', 'total_amount', 'payment_status', 'payment_method'])
@@ -68,13 +69,24 @@
             </div>
             <div class="tp-card" style="padding:14px;">
                 <div class="tp-muted" style="font-size:12px;">การจัดส่ง</div>
-                <div style="font-weight:800; color:var(--ink); margin-top:2px;">{{ $order->isRiderDelivery() ? 'ส่งด่วนด้วยไรเดอร์' : ($osShipping ? 'ส่งพัสดุ' : 'สินค้าดิจิทัล') }}</div>
+                <div style="font-weight:800; color:var(--ink); margin-top:2px;">{{ $osExpress ? $osExpress['name'] : ($order->isStorePickup() ? 'รับที่ร้าน' : ($order->isRiderDelivery() ? 'ส่งด่วนด้วยไรเดอร์' : ($osShipping ? 'ส่งพัสดุ' : 'สินค้าดิจิทัล'))) }}</div>
             </div>
             <div class="tp-card" style="padding:14px;">
                 <div class="tp-muted" style="font-size:12px;">วันที่สั่งซื้อ</div>
                 <div class="tp-num" style="font-weight:800; color:var(--ink); margin-top:2px;">{{ $order->created_at->timezone('Asia/Bangkok')->format('d/m/Y H:i') }}</div>
             </div>
         </div>
+
+        @if($osExpress)
+            <div class="tp-card" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;" data-tour="order.payment.express">
+                <span class="tp-tile" style="width:48px; height:48px; font-size:20px; background:linear-gradient(135deg, var(--accent2), var(--deep2));"><i class="fas fa-motorcycle"></i></span>
+                <div style="flex:1; min-width:200px;">
+                    <div style="font-weight:800; color:var(--ink);">{{ $osExpress['stage_text'] }}</div>
+                    <div class="tp-muted" style="font-size:12.5px;">{{ $osExpress['price_note'] }}</div>
+                </div>
+                <a href="{{ route('orders.show', $order->id) }}" class="sf-btn3d is-alt"><i class="fas fa-receipt"></i> ดูคำสั่งซื้อ</a>
+            </div>
+        @endif
 
         @if($osRider)
             <div class="tp-card" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;" data-tour="order.payment.rider">

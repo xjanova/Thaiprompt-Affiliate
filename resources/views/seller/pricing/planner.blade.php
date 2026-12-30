@@ -419,7 +419,6 @@ function pricingPlanner(cfg) {
         referralPool: !!cfg.referralPool,
         deliveryOptions: [
             { key: 'none', label: 'ไม่ส่ง/นัดรับ' },
-            { key: 'rider', label: '🛵 ไรเดอร์' },
             { key: 'parcel', label: '📦 พัสดุ' }
         ],
         result: null,

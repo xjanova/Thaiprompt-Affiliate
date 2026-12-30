@@ -365,6 +365,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             // CC-20: ยืนยันรับสินค้า + รีวิวสินค้าในออเดอร์
             Route::post('/{id}/confirm-received', [\App\Http\Controllers\Api\V1\OrderApiController::class, 'confirmReceived'])
                 ->whereNumber('id')->name('api.v1.orders.confirm-received');
+            // 📦 ส่งของด่วน: ผู้ซื้อเรียกคนส่งของ {weight, vehicle, note?, scheduled_at?}
+            Route::post('/{id}/courier', [\App\Http\Controllers\Api\V1\OrderApiController::class, 'callCourier'])
+                ->whereNumber('id')->middleware('throttle:10,1,api-order-courier')->name('api.v1.orders.courier');
             Route::post('/{orderId}/items/{itemId}/review', [\App\Http\Controllers\Api\V1\OrderApiController::class, 'review'])
                 ->whereNumber('orderId')->whereNumber('itemId')->middleware('throttle:10,1,api-order-review')->name('api.v1.orders.items.review');
             // Order Tracking
@@ -418,6 +421,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/permissions', 'permissions')->middleware('throttle:30,1,api-rider-permissions')->name('permissions');
             // (2026-09-26) ยินยอมให้ลูกค้าเห็นตำแหน่งระหว่างส่งงาน — ต้องทำ 1 ครั้งก่อนรับงานแรก
             Route::post('/consent', 'consent')->middleware('throttle:20,1,api-rider-consent')->name('consent');
+            // 📦 (2026-12-30) รับงาน "ส่งของด่วน" ของร้าน e-commerce ด้วยบัญชีไรเดอร์ที่อนุมัติแล้ว
+            Route::post('/courier', 'courier')->middleware('throttle:20,1,api-rider-courier')->name('courier');
             Route::put('/profile', 'updateProfile')->middleware('throttle:20,1,api-rider-profile')->name('profile');
             // 🛵 (2026-12-28) ตัวเลือกข้อมูลรถ + ยกเลิกคำขอเปลี่ยนรถที่รอแอดมินอนุมัติ
             Route::get('/vehicle-options', 'vehicleOptions')->name('vehicle-options');

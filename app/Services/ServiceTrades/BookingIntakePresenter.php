@@ -3,6 +3,7 @@
 namespace App\Services\ServiceTrades;
 
 use App\Models\ServiceBooking;
+use App\Services\Shop\ExpressDeliveryService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
@@ -90,8 +91,24 @@ class BookingIntakePresenter
             'payment' => $this->payments->present($booking, $viewer),
             'can_propose' => $booking->isCallFee() && $booking->isAccepted(),
             'can_chat' => $booking->isAccepted(),
+            // 📦 งานส่งของด่วนของร้านค้า: คนส่งเห็นเลขคำสั่งซื้อและรหัสที่ต้องยื่นให้ร้าน · ลูกค้าได้ลิงก์กลับไปหน้าคำสั่งซื้อ (งานทั่วไป = null)
+            'order' => $this->order($booking, $isProvider),
             'can_withdraw' => $isProvider && $booking->isCallFee() && in_array($booking->status, ['provider_accepted', 'provider_on_way'], true),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function order(ServiceBooking $booking, bool $isProvider): ?array
+    {
+        if (! $booking->order_id || ! $booking->order) {
+            return null;
+        }
+
+        return $isProvider
+            ? app(ExpressDeliveryService::class)->forCourier($booking)
+            : ['id' => (int) $booking->order_id, 'order_number' => (string) $booking->order->order_number, 'url' => route('orders.show', $booking->order_id)];
     }
 
     /** ผู้ให้บริการเห็นข้อมูลเต็ม: รับงานแล้ว (รวมงานที่จบ/ถูกยกเลิกหลังรับ) */

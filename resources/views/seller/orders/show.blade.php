@@ -13,6 +13,7 @@
     $ship = ShopPresenter::shipping($order);
     $statusColor = SellerUi::orderStatusColor($order->status);
     $isRider = $order->isRiderDelivery();
+    $express = app(\App\Services\Shop\ExpressDeliveryService::class)->forSeller($order);
     $actions = $allowedActions ?? [];
     $orderCases = $orderCases ?? collect();
     $riderStatus = $riderSummary['status'] ?? null;
@@ -56,7 +57,9 @@
             @if(! empty($actions))
                 <div class="tp-card" style="padding:20px;" data-tour="shop.order.actions">
                     <div class="sv4-h2">⚡ จัดการคำสั่งซื้อ</div>
-                    @if($order->isStorePickup())
+                    @if($express)
+                        <div class="sv4-sub">📦 {{ $express['name'] }}: เตรียมของ → กด "ของพร้อมส่ง" → ผู้ซื้อเรียกคนส่งเอง → คนส่งมาถึงให้กรอกรหัสรับของ 6 หลัก → เงินเข้ากระเป๋าร้านเมื่อผู้ซื้อได้ของ</div>
+                    @elseif($order->isStorePickup())
                         <div class="sv4-sub">🏪 ลูกค้ามารับที่ร้าน: เตรียมของ → กด "พร้อมให้รับ" → ลูกค้ามาถึงให้กรอกรหัสรับของ 6 หลักจากแอปของลูกค้า → เงินเข้ากระเป๋าร้านทันที</div>
                     @else
                         <div class="sv4-sub">ทำตามขั้นตอน: ยืนยันรับออเดอร์ → {{ $isRider ? 'เรียกไรเดอร์มารับของ' : 'กรอกเลขพัสดุ' }} → ส่งถึงลูกค้า</div>
@@ -101,7 +104,7 @@
                                   x-data="{ busy: false }" @submit="busy = true">
                                 @csrf
                                 <input type="hidden" name="action" value="pickup_ready">
-                                <button type="submit" class="tp-btn sv4-btn-ok" :disabled="busy" data-tour="shop.order.pickup-ready">🏪 แจ้งลูกค้าว่าพร้อมให้รับแล้ว</button>
+                                <button type="submit" class="tp-btn sv4-btn-ok" :disabled="busy" data-tour="shop.order.pickup-ready">{{ $express ? '📦 ของพร้อมส่ง' : '🏪 แจ้งลูกค้าว่าพร้อมให้รับแล้ว' }}</button>
                             </form>
                         @endif
                     </div>
@@ -112,11 +115,15 @@
                               x-data="{ busy: false }" @submit="busy = true" style="display:flex; flex-direction:column; gap:10px;" data-tour="shop.order.pickup-code">
                             @csrf
                             <input type="hidden" name="action" value="pickup_complete">
-                            <label for="pickup_code" class="sv4-label" style="margin:0;">🔑 ลูกค้ามาถึงแล้ว — กรอกรหัสรับของ 6 หลักจากแอปของลูกค้า</label>
+                            <label for="pickup_code" class="sv4-label" style="margin:0;">{{ $express ? '🔑 คนส่งหรือผู้ซื้อมาถึงแล้ว กรอกรหัสรับของ 6 หลักที่เขายื่นให้' : '🔑 ลูกค้ามาถึงแล้ว — กรอกรหัสรับของ 6 หลักจากแอปของลูกค้า' }}</label>
                             <input type="text" name="code" id="pickup_code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
                                    autocomplete="off" class="tp-input tp-num" style="max-width:200px; letter-spacing:4px; font-size:20px;" placeholder="000000">
                             @error('code')<div class="sv4-err">{{ $message }}</div>@enderror
-                            <div class="sv4-hint">รหัสถูก = ส่งมอบสำเร็จ คำสั่งซื้อจบ และเงินเข้ากระเป๋าร้านทันที · กรอกผิด 5 ครั้งระบบล็อก 10 นาที</div>
+                            @if($express)
+                                <div class="sv4-hint">รหัสถูกแล้วค่อยส่งของให้ · เงินเข้ากระเป๋าร้านเมื่อผู้ซื้อยืนยันว่าได้ของ หรือครบ {{ app(\App\Services\SellerPayoutService::class)->expressConfirmHours() }} ชั่วโมงหลังส่งถึง · กรอกผิด 5 ครั้งระบบล็อก 10 นาที</div>
+                            @else
+                                <div class="sv4-hint">รหัสถูก = ส่งมอบสำเร็จ คำสั่งซื้อจบ และเงินเข้ากระเป๋าร้านทันที · กรอกผิด 5 ครั้งระบบล็อก 10 นาที</div>
+                            @endif
                             <div>
                                 <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy">
                                     <span x-show="!busy">✅ ยืนยันส่งมอบที่ร้าน</span>
@@ -191,7 +198,24 @@
 
             <x-rider.return-confirm :order="$order" :action="route('seller.orders.rider-return', $order->id)" />
 
-            {{-- ส่งด้วยไรเดอร์ --}}
+            {{-- 📦 ส่งของด่วน: ผู้ซื้อเรียกคนส่งเอง ร้านดูได้ว่าใครจะมารับ --}}
+            @if($express && ! in_array($express['stage'], ['cancelled', 'awaiting_payment'], true))
+                <div class="tp-card" style="padding:20px;" data-tour="shop.order.express">
+                    <div class="sv4-h2">📦 {{ $express['name'] }}</div>
+                    <div class="sv4-sub" style="margin-top:6px;">{{ $express['stage_text'] }}</div>
+                    @if($express['courier'])
+                        <div class="sv4-well" style="margin-top:12px; display:flex; align-items:center; gap:12px;">
+                            @if($express['courier']['photo'])<img src="{{ $express['courier']['photo'] }}" alt="" loading="lazy" style="width:44px; height:44px; border-radius:50%; object-fit:cover;">@else<span style="font-size:24px;">🛵</span>@endif
+                            <div style="min-width:0;">
+                                <div style="font-weight:800; overflow-wrap:anywhere;">{{ $express['courier']['name'] }}</div>
+                                <div style="font-size:12px; color:var(--ink2);">คนส่งที่ผู้ซื้อเรียกมา ขอรหัสรับของก่อนส่งของให้</div>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            @endif
+
+            {{-- ส่งด้วยไรเดอร์ (ออเดอร์จากเครื่อง POS) --}}
             @if($riderSummary)
                 <div class="tp-card" style="padding:20px;" data-tour="shop.order.rider">
                     <div class="sv4-row" style="flex-wrap:wrap;">
@@ -405,7 +429,7 @@
                             @endif
                         </span>
                     </div>
-                    <div class="sv4-kv"><span>การจัดส่ง</span><span>{{ $isRider ? '🛵 ไรเดอร์' : '📦 พัสดุ' }}</span></div>
+                    <div class="sv4-kv"><span>การจัดส่ง</span><span>{{ $order->deliveryLabel() }}</span></div>
                 </div>
             </div>
 

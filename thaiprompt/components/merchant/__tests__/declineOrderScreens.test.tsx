@@ -213,6 +213,20 @@ describe('ร้าน e-commerce', () => {
     expect(mockPush).toHaveBeenCalledWith('/merchant/order-cases?source=shop&order_id=88&case=12');
   });
 
+  it('📦 ส่งของด่วน: ปุ่มเป็น "ของพร้อมส่ง" ถามก่อนแจ้งผู้ซื้อ ไม่มีปุ่มเรียกไรเดอร์', async () => {
+    const express = detail({ status: 'processing', delivery_method: 'express' }, ['pickup_ready', 'cancel']);
+    mockApi.getSellerOrder.mockResolvedValue({
+      ...express,
+      data: { ...express.data, express: { name: 'ส่งของด่วน', stage: 'preparing', stage_text: 'เตรียมของให้เสร็จ' } },
+    });
+    const r = await render(<MerchantOrderScreen />);
+    expect(texts(r)).toContain('เตรียมของให้เสร็จ');
+    expect(byLabel(r, 'เรียกไรเดอร์')).toBeUndefined();
+    await press(r, 'ของพร้อมส่ง');
+    expect((alertSpy.mock.calls as string[][])[0][1]).toContain('ให้เรียกคนส่ง');
+    expect(mockApi.sellerOrderAction).not.toHaveBeenCalled();
+  });
+
   it('มีเรื่องใหม่ระหว่างเปิดหน้าอยู่ (สถานะออเดอร์ไม่เปลี่ยน) → ลิงก์ขึ้นจากแจ้งเตือน หรือจากการดึงลงรีเฟรช', async () => {
     const link = 'แอดมินรอเหตุผลจากร้าน แตะเพื่อชี้แจง';
     const opened = casesOf([{ id: 12, source: 'shop', order_id: 88, status: 'waiting_reason', status_label: 'รอร้านชี้แจง', can_give_reason: true }]);

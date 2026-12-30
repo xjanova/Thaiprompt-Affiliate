@@ -64,3 +64,17 @@ describe('normalizeCart — รับที่ร้าน', () => {
     expect(normalizeCart({ delivery_method: 'drone', stores: [], summary: {} }).delivery_method).toBe('parcel');
   });
 });
+
+describe('normalizeCart — ส่งของด่วน', () => {
+  it('server รุ่นเก่า = ซ่อนตัวเลือก · server ใหม่ = ใช้ได้พร้อมค่าเรียก', () => {
+    expect(normalizeCart({ stores: [store()], summary: {} }).summary.express_supported).toBe(false);
+    const cart = normalizeCart({
+      delivery_method: 'express',
+      stores: [store({ delivery_method: 'express', express: { available: true, call_fee: 30 } })],
+      summary: { express_available: true, express_call_fee: '30.00' },
+    });
+    expect(cart.delivery_method).toBe('express');
+    expect(cart.stores[0].express.available).toBe(true);
+    expect(cart.summary.express_call_fee).toBe(30);
+  });
+});

@@ -16,6 +16,7 @@ import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen, Sect
 import { CategoryBadge, FormField, InfoRow, NoticeBar, StarRow } from '@/components/services/ServiceKit';
 import { JobPaymentCard } from '@/components/services/JobPaymentCard';
 import { AgreementCard, DestinationRow, TradeChecklist, TradeJobSummary } from '@/components/services/TradeJobKit';
+import { CourierPickupCard } from '@/components/services/CourierPickupCard';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 import { useCountdown } from '@/components/services/ProviderJobCard';
 import { callPhone } from '@/components/rider/riderHelpers';
@@ -283,6 +284,8 @@ export default function ProviderJobDetailScreen() {
       </Card3D>
 
       {trade?.safety && !closed && <NoticeBar tone="danger" icon="warning" text={trade.safety} style={styles.block} />}
+
+      {trade?.order?.courier && !closed && <CourierPickupCard order={trade.order.courier} style={styles.block} />}
 
       {/* ---------- คุยและตกลงกัน ---------- */}
       {trade?.can_chat && <OrderChatButton type="service" orderId={job.id} />}

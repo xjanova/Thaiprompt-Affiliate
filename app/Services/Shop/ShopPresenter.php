@@ -154,7 +154,9 @@ class ShopPresenter
             'slug' => (string) $store->store_slug,
             'logo' => self::imageUrl($store->store_logo),
             'is_verified' => (bool) $store->is_verified,
-            'rider_delivery' => $store->canUseRiderDelivery(),
+            // 📦 (2026-12-30) ร้านค้าไม่ส่งด้วยไรเดอร์แล้ว — คงคีย์ไว้ให้แอปรุ่นเก่า (false เสมอ) · แอปใหม่อ่าน express_delivery
+            'rider_delivery' => false,
+            'express_delivery' => app(ExpressDeliveryService::class)->offeredBy($store),
         ];
     }
 
@@ -188,7 +190,8 @@ class ShopPresenter
             'is_open' => $store->orderBlockReason() === null,
             'closed_reason' => $store->orderBlockReason(),
             'opening_hours' => \App\Support\Shop\StoreHours::normalize($store->opening_hours),
-            'rider_delivery' => $store->canUseRiderDelivery(),
+            'rider_delivery' => false,
+            'express_delivery' => app(ExpressDeliveryService::class)->offeredBy($store),
             // 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — คงคีย์ไว้ให้แอปรุ่นเก่า (false เสมอ ไม่โฆษณา COD บนหน้าร้าน)
             'cod_available' => false,
             // 🪪 (2026-10-04) เจ้าของร้านยืนยันตัวตนแล้ว (ป้ายทองข้างชื่อร้านในแอป) — คนละเรื่องกับ is_verified ของร้าน
@@ -547,6 +550,8 @@ class ShopPresenter
             'rider' => self::riderSummary($order),
             // 🏪 รับที่ร้าน: ที่อยู่ร้าน + รหัส/QR ที่ผู้ซื้อยื่นให้ร้าน (null = ไม่ได้เลือกรับที่ร้าน)
             'pickup' => self::buyerPickup($order),
+            // 📦 ส่งของด่วน: ขั้นตอน + ปุ่มเรียกคนส่ง + รหัสที่ยื่นให้ร้าน (null = ไม่ได้เลือกส่งของด่วน)
+            'express' => app(ExpressDeliveryService::class)->forBuyer($order),
             'can_cancel' => $canCancel,
             // กติกาตัดเวลา (2026-10-13): ชื่อเดียวกับออเดอร์ตลาดไทยพร้อม — แอปแสดงปุ่ม + เหตุผล (หาไรเดอร์ไม่ได้เกินเวลา)
             'buyer_can_cancel' => $canCancel,

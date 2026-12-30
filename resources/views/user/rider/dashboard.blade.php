@@ -258,6 +258,34 @@
         </p>
     </div>
 
+    {{-- ── 📦 งานส่งของด่วนของร้าน e-commerce (งานช่าง คนละส่วนกับงานไรเดอร์) ── --}}
+    @if($courier && ($courier['joined'] || $rider->status === 'approved'))
+        <section class="nvm-card nvm-alert {{ $courier['joined'] ? 'nvm-alert--ok' : 'nvm-alert--info' }}" aria-labelledby="nvm-rd-courier-h" data-tour="rider.dashboard.courier">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-bag"/></svg></span>
+            <div class="nvm-alert__txt">
+                <b id="nvm-rd-courier-h">{{ $courier['title'] }}</b>
+                <p>{{ $courier['text'] }}</p>
+                @if($courier['reason'])<p>{{ $courier['reason'] }}</p>@endif
+            </div>
+            @if($courier['joined'])
+                <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('provider.dashboard') }}">{{ $courier['open'] ? 'ดูงาน' : 'ไปเปิดรับงาน' }}</a>
+                <form method="POST" action="{{ route('user.rider.courier') }}" x-data="{ ask: false, sending: false }" x-on:submit="sending = true">
+                    @csrf
+                    <input type="hidden" name="join" value="0">
+                    <button type="button" class="nvm-btn nvm-btn--ghost nvm-btn--sm" x-show="! ask" x-on:click="ask = true">เลิกรับงานนี้</button>
+                    <button type="submit" class="nvm-btn nvm-btn--line nvm-btn--sm" x-show="ask" x-cloak :disabled="sending">ยืนยันเลิกรับ</button>
+                    <button type="button" class="nvm-btn nvm-btn--ghost nvm-btn--sm" x-show="ask" x-cloak x-on:click="ask = false">ยังไม่เลิก</button>
+                </form>
+            @elseif($courier['can_join'])
+                <form method="POST" action="{{ route('user.rider.courier') }}" x-data="{ sending: false }" x-on:submit="sending = true">
+                    @csrf
+                    <input type="hidden" name="join" value="1">
+                    <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--sm" :disabled="sending">รับงานส่งของด่วน</button>
+                </form>
+            @endif
+        </section>
+    @endif
+
     {{-- ── รับงานได้ในแอปเท่านั้น (2026-10-13) ─────────────────── --}}
     @include('user.rider.partials.app-only-banner')
 

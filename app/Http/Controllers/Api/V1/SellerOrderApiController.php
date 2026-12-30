@@ -260,7 +260,7 @@ class SellerOrderApiController extends Controller
             // 🛵 (2026-12-19) ร้านเลือกไรเดอร์: nearby = ยิงหาไรเดอร์ว่างใกล้ร้านทุกคน · rider = ให้สิทธิ์ไรเดอร์ที่เลือก (pick_rider_id) รับก่อน
             'rider_pick' => 'nullable|in:nearby,rider',
             'pick_rider_id' => 'nullable|required_if:rider_pick,rider|integer|min:1',
-            // 🏪 รับที่ร้าน: ข้อความจาก QR ของผู้ซื้อ (tp-pickup:{order_id}:{code}) หรือรหัส 6 หลักที่พิมพ์เอง
+            // 🏪 รับที่ร้าน/ส่งของด่วน: ข้อความจาก QR ของผู้ซื้อหรือคนส่ง (tp-pickup:{order_id}:{code}) หรือรหัส 6 หลักที่พิมพ์เอง
             'code' => 'required_if:action,pickup_complete|nullable|string|max:64',
         ] + ShopDeclineReasons::rules($request->input('action') === 'cancel'), [
             'package_size.in' => 'ขนาดของไม่ถูกต้อง',
@@ -269,7 +269,7 @@ class SellerOrderApiController extends Controller
             'package_weight_kg.*' => 'น้ำหนักต้องเป็นตัวเลข 0 – 500 กก.',
             'rider_pick.in' => 'รูปแบบการเรียกไรเดอร์ไม่ถูกต้อง',
             'pick_rider_id.required_if' => 'กรุณาเลือกไรเดอร์',
-            'code.required_if' => 'กรุณาสแกน QR หรือกรอกรหัสรับของ 6 หลักของลูกค้า',
+            'code.required_if' => 'กรุณาสแกน QR หรือกรอกรหัสรับของ 6 หลัก',
             'action.required' => 'กรุณาระบุคำสั่ง',
             'action.in' => 'คำสั่งไม่ถูกต้อง',
             'tracking_number.required_if' => 'กรุณากรอกหมายเลขพัสดุ',
@@ -874,6 +874,8 @@ class SellerOrderApiController extends Controller
             'customer_rider_lock' => app(\App\Services\Rider\CustomerRiderLockService::class)->presentFor($order, 'store'),
             // 🏪 รับที่ร้าน (ไม่มีรหัสของผู้ซื้อ — ร้านต้องได้จาก QR/การบอกของผู้ซื้อที่หน้าร้านเท่านั้น)
             'pickup' => ShopPresenter::sellerPickup($order),
+            // 📦 ส่งของด่วน: ขั้นตอน + คนส่งที่รับงาน (ไม่มีรหัสรับของเช่นกัน)
+            'express' => app(\App\Services\Shop\ExpressDeliveryService::class)->forSeller($order),
             'tracking_history' => $order->trackingHistory
                 ->filter(function (OrderTrackingHistory $h) use ($sellerId, $single) {
                     if ($single) {
