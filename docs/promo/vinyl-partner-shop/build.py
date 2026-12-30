@@ -33,7 +33,7 @@ MM = 96 / 25.4                                      # CSS px ต่อมิล�
 # ขนาด (มม.) · dpi ของไฟล์ JPG · ผังเป็นมิลลิเมตรทั้งหมด
 SIZES = {
     "100x50cm": dict(w=1000, h=500, dpi=120, foot=62, ph=462, edge=14,
-                     col=(296, 704), logo=370, chip=30, head=56, qr=100, row=True, cap=39, kanok=120),
+                     col=(296, 704), logo=370, chip=30, head=42, qr=100, row=True, cap=39, kanok=120),
     "200x80cm": dict(w=2000, h=800, dpi=100, foot=92, ph=752, edge=18,
                      col=(488, 1512), logo=700, chip=48, head=88, qr=168, row=True, cap=68, kanok=190),
     "300x100cm": dict(w=3000, h=1000, dpi=72, foot=112, ph=942, edge=30,
@@ -130,10 +130,13 @@ body{{font-family:A;color:#FDF9EE;position:relative;
 {body}
 <div class="foot"><span>thaiprompt.online</span><i></i><span>LINE {LINE_ID}</span></div>
 <script>
-document.querySelectorAll('[data-fit]').forEach(e => {{
-  let f = parseFloat(e.style.fontSize);
-  const box = e.parentElement.clientWidth;
-  while ((e.scrollWidth > e.clientWidth + 1 || e.offsetWidth > box) && f > 8) e.style.fontSize = (f -= 1) + 'mm';
+// ย่อข้อความหลังฟอนต์โหลดครบเท่านั้น: ถ้าวัดด้วยฟอนต์สำรองจะได้ขนาดผิด
+window.fitted = Promise.all([...document.fonts].map(f => f.load())).then(() => {{
+  document.querySelectorAll('[data-fit]').forEach(e => {{
+    let f = parseFloat(e.style.fontSize);
+    const box = e.parentElement.clientWidth;
+    while ((e.scrollWidth > e.clientWidth + 1 || e.offsetWidth > box) && f > 8) e.style.fontSize = (f -= 1) + 'mm';
+  }});
 }});
 </script>"""
 
@@ -182,7 +185,7 @@ def main():
             pg = browser.new_page(viewport={"width": round(s["w"] * MM), "height": round(s["h"] * MM)},
                                   device_scale_factor=s["dpi"] / 96)
             pg.set_content(doc, wait_until="load")
-            pg.evaluate("document.fonts.ready")
+            pg.evaluate("window.fitted")
             # ข้อความและ QR ต้องอยู่ห่างขอบบนอย่างน้อย 4% ของความสูง (เผื่อพับขอบ/ตาไก่) และไม่จมใต้แถบทอง
             top, bottom = pg.evaluate("""() => { const r = [...document.querySelectorAll('.col > *')].map(e => e.getBoundingClientRect());
                 return [Math.min(...r.map(x => x.top)), Math.max(...r.map(x => x.bottom))]; }""")
