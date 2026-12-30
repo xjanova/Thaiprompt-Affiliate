@@ -11,6 +11,7 @@
         'healthy' => ['is-success', 'ระบบทำงานปกติ'],
         'warning' => ['is-warning', 'มีบางส่วนต้องตรวจสอบ'],
         'critical' => ['is-danger', 'หลายส่วนมีปัญหา'],
+        'stale' => ['is-warning', 'ยังบอกไม่ได้ว่าระบบปกติไหม'],
         default => ['', 'ยังไม่มีสถิติระบบ'],
     };
 @endphp
@@ -31,7 +32,7 @@
         <div class="tr-alert {{ $healthTone }}">
             <i class="fas fa-heart-pulse" aria-hidden="true"></i>
             <div>
-                <strong>{{ $healthText }}</strong> · อัปเดตล่าสุด <span x-text="lastUpdate">{{ now()->format('H:i:s') }}</span>
+                <strong>{{ $healthText }}</strong> · อัปเดตล่าสุด <span x-text="lastUpdate">{{ $now?->recorded_at?->format('H:i:s') ?? '-' }}</span>
                 @if(!empty($health['issues']))
                     <ul>@foreach($health['issues'] as $issue)<li>{{ $issue }}</li>@endforeach</ul>
                 @endif
@@ -47,7 +48,7 @@
         <x-royal.stats :items="[
             ['label' => 'ผู้ใช้งานขณะนี้', 'value' => $live('active_users'), 'icon' => 'fa-users', 'note' => 'สูงสุด 24 ชม. '.number_format($summary['peak_users_24h'] ?? 0)],
             ['label' => 'คำขอต่อวินาที', 'value' => $live('request_rate', 1), 'icon' => 'fa-bolt', 'note' => 'สูงสุด 24 ชม. '.number_format($summary['peak_requests_24h'] ?? 0, 1)],
-            ['label' => 'ตอบสนองเฉลี่ย (ms)', 'value' => $live('avg_response_time'), 'icon' => 'fa-stopwatch', 'note' => 'P95 '.number_format($now->p95_response_time ?? 0).' ms'],
+            ['label' => 'ตอบสนองเฉลี่ย (ms)', 'value' => $live('avg_response_time'), 'icon' => 'fa-stopwatch', 'note' => $now?->p95_response_time === null ? 'ยังไม่มีข้อมูล P95' : 'P95 ไม่เกิน '.number_format($now->p95_response_time).' ms'],
             ['label' => 'CPU (%)', 'value' => $live('cpu_usage', 1), 'icon' => 'fa-microchip'],
         ]" />
 
@@ -174,7 +175,7 @@ function analyticsManager() {
         metrics: @json($summary['current'] ?? (object) []),
         loading: false,
         collecting: false,
-        lastUpdate: '{{ now()->format('H:i:s') }}',
+        lastUpdate: '{{ $now?->recorded_at?->format('H:i:s') ?? '-' }}',
         trafficPeriod: '24',
         perfPeriod: '24',
 
@@ -265,7 +266,7 @@ function analyticsManager() {
 
                 if (data.success) {
                     this.metrics = data.data.metrics || {};
-                    this.lastUpdate = new Date().toLocaleTimeString('th-TH');
+                    this.lastUpdate = this.metrics.recorded_at ? new Date(this.metrics.recorded_at).toLocaleTimeString('th-TH') : '-';
                 }
             } catch (error) {
                 console.error('Failed to refresh metrics:', error);
