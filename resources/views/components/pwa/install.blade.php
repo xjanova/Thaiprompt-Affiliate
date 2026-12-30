@@ -66,14 +66,24 @@
         function remember() {
             try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {}
         }
+        // ปุ่มลอยน้อง Eve อยู่มุมเดียวกัน — ยกขึ้นเหนือแถบระหว่างที่แถบโชว์ ไม่งั้นบังปุ่ม "ติดตั้ง"
+        function liftEve() {
+            var eve = document.querySelector('.eve-w');
+            var lift = 0;
+            if (eve && !el.hidden) {
+                lift = (parseFloat(getComputedStyle(el).bottom) || 0) + el.offsetHeight + 12 - (parseFloat(getComputedStyle(eve).bottom) || 0);
+            }
+            document.documentElement.style.setProperty('--tp-pwa-lift', Math.max(0, Math.round(lift)) + 'px');
+        }
         function show(mode) {
             el.setAttribute('data-mode', mode);
             el.hidden = false;
+            liftEve();
             window.requestAnimationFrame(function () { el.classList.add('is-in'); });
         }
         function hide(rememberIt) {
             el.classList.remove('is-in');
-            window.setTimeout(function () { el.hidden = true; }, 250);
+            window.setTimeout(function () { el.hidden = true; liftEve(); }, 250);
             if (rememberIt) { remember(); }
         }
         function install() {
@@ -88,6 +98,7 @@
         }
 
         window.tpPwaInstall = install;
+        window.addEventListener('resize', liftEve);
 
         window.addEventListener('beforeinstallprompt', function (e) {
             e.preventDefault();
