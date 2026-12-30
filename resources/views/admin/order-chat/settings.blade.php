@@ -1,6 +1,6 @@
 {{--
     แอดมิน: ตั้งค่าแชท + โทรในระบบระหว่างออเดอร์ (admin.order-chat.settings)
-    ตัวแปร: values (OrderChatSettings::all()), mediaDisk (r2|local), turnConfigured, stats
+    ตัวแปร: values (OrderChatSettings::all()), mediaDisk (r2|local), ownRelay, cloudflareTurn, stats
 --}}
 @extends('layouts.admin-royal')
 
@@ -64,8 +64,16 @@
                     <x-royal.alert :tone="$mediaDisk === 'r2' ? 'success' : 'warning'" :title="'ที่เก็บไฟล์: '.($mediaDisk === 'r2' ? 'Cloudflare R2 (ส่วนตัว)' : 'ดิสก์ของเซิร์ฟเวอร์')">
                         <span class="tr-hint">ตั้ง ORDER_CHAT_R2_BUCKET ใน .env เพื่อย้ายไป R2 · ลิงก์เปิดไฟล์ลงชื่อ อายุ {{ (int) config('order_chat.media.url_ttl_minutes', 60) }} นาที</span>
                     </x-royal.alert>
-                    <x-royal.alert :tone="$turnConfigured ? 'success' : 'warning'" :title="'ตัวช่วยต่อสาย: '.($turnConfigured ? 'STUN + Cloudflare TURN' : 'STUN อย่างเดียว')">
-                        <span class="tr-hint">{{ $turnConfigured ? 'โทรติดได้แทบทุกเครือข่าย' : 'บางเครือข่ายมือถืออาจโทรไม่ติด — ตั้ง CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_KEY_API_TOKEN' }}</span>
+                    @php
+                        [$relayTone, $relayTitle, $relayHint] = match (true) {
+                            $ownRelay && $cloudflareTurn => ['success', 'รีเลย์ของเรา + Cloudflare สำรอง', 'โทรติดได้แทบทุกเครือข่าย และยังโทรได้เมื่อรีเลย์ของเราหยุด'],
+                            $ownRelay => ['warning', 'รีเลย์ของเรา (ยังไม่มีสำรอง)', 'รีเลย์ของเราหยุดเมื่อไร บางเครือข่ายมือถืออาจโทรไม่ติด — ตั้ง CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_KEY_API_TOKEN เป็นทางสำรอง'],
+                            $cloudflareTurn => ['success', 'Cloudflare TURN', 'โทรติดได้แทบทุกเครือข่าย — ตั้ง ORDER_CALL_TURN_URLS + ORDER_CALL_TURN_SECRET เพื่อใช้รีเลย์ของเราก่อน'],
+                            default => ['warning', 'STUN อย่างเดียว', 'บางเครือข่ายมือถืออาจโทรไม่ติด — ตั้ง ORDER_CALL_TURN_URLS + ORDER_CALL_TURN_SECRET (รีเลย์ของเรา) และ CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_KEY_API_TOKEN (สำรอง)'],
+                        };
+                    @endphp
+                    <x-royal.alert :tone="$relayTone" :title="'ตัวช่วยต่อสาย: '.$relayTitle">
+                        <span class="tr-hint">{{ $relayHint }}</span>
                     </x-royal.alert>
                 </div>
             </x-royal.section>

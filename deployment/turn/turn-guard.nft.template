@@ -1,0 +1,25 @@
+#!/usr/sbin/nft -f
+# ด่านชั้น kernel ของ coturn: แม้ coturn ตรวจที่อยู่ปลายทางพลาด แพ็กเก็ตก็ออกไปไหนไม่ได้
+# ใช้เฉพาะโปรเซสของผู้ใช้ turnserver ไม่แตะบริการอื่นในเครื่อง
+table inet turn_guard
+delete table inet turn_guard
+
+table inet turn_guard {
+    chain output {
+        type filter hook output priority -10; policy accept;
+        # เข้าด่านเฉพาะแพ็กเก็ตของ coturn (แพ็กเก็ตที่ kernel ส่งเองไม่มีเจ้าของ จึงไม่เข้าเงื่อนไขนี้และผ่านตามปกติ)
+        meta skuid "turnserver" jump turn
+    }
+
+    chain turn {
+        # ตอบผู้ใช้ ผ่านตัวส่งต่อพอร์ตเท่านั้น
+        ip saddr __VM_IP__ ip daddr __FORWARDER_IP__ udp sport __TURN_PORT__ accept
+        ip saddr __VM_IP__ ip daddr __FORWARDER_IP__ tcp sport __TURN_PORT__ accept
+
+        # รีเลย์ถึงรีเลย์ในเครื่องเดียวกัน (ทั้งสองฝั่งของสายใช้รีเลย์เรา)
+        ip saddr __VM_IP__ ip daddr __VM_IP__ udp sport __RELAY_MIN__-__RELAY_MAX__ udp dport __RELAY_MIN__-__RELAY_MAX__ accept
+
+        # นอกนั้นทิ้งหมด ทั้งวงใน อินเทอร์เน็ต และ IPv6
+        counter drop
+    }
+}

@@ -31,7 +31,7 @@ use Tests\TestCase;
  * - ห้องอ่านอย่างเดียวหลังออเดอร์จบเกิน N ชั่วโมง
  * - ไฟล์: ตรวจชนิดจากเนื้อไฟล์ · เสียงต้องมีความยาว · ลิงก์เปิดไฟล์ต้องลงชื่อ
  * - สาย: ringing → accepted → ended (+ บันทึกในแชท) · ห้องละสายเดียว · ไม่รับ = missed · คู่ที่บล็อกกันโทรไม่ได้ (แต่ยังแชทได้)
- * - ICE: ไม่ตั้ง TURN / Cloudflare ล่ม = STUN อย่างเดียว
+ * - ICE: รีเลย์ของเรามาก่อน Cloudflare เสมอ · ทางไหนล่มอีกทางยังใช้ได้ · ไม่ตั้งเลย = STUN อย่างเดียว
  */
 #[Group('order-chat')]
 class OrderChatTest extends TestCase
@@ -52,6 +52,8 @@ class OrderChatTest extends TestCase
             'order_chat.media.driver' => 'local',
             'order_chat.calls.cloudflare_turn.key_id' => null,
             'order_chat.calls.cloudflare_turn.api_token' => null,
+            'order_chat.calls.own_turn.urls' => [],
+            'order_chat.calls.own_turn.secret' => null,
         ]);
         Setting::set('rider.require_deposit', '0', 'boolean', 'rider');
         app(OrderChatSettings::class)->forget();
@@ -569,5 +571,114 @@ class OrderChatTest extends TestCase
         Http::assertSent(fn ($request) => $request->url() === 'https://rtc.live.cloudflare.com/v1/turn/keys/key123/credentials/generate-ice-servers'
             && $request->hasHeader('Authorization', 'Bearer secret-token')
             && is_int($request['ttl']));
+    }
+
+    public function test_own_relay_comes_first_with_short_lived_signed_credential(): void
+    {
+        ['order' => $order, 'buyer' => $buyer] = $this->activeFreshOrder();
+        Sanctum::actingAs($buyer);
+        $this->useOwnRelay();
+        Http::fake();
+
+        $before = now()->getTimestamp();
+        $response = $this->getJson($this->url($order, '/ice-servers'))->assertOk()->assertJsonPath('data.turn', true);
+        $servers = $response->json('data.ice_servers');
+
+        $this->assertSame(['turn:relay.example.com:3478?transport=udp', 'turn:relay.example.com:3478?transport=tcp'], $servers[0]['urls']);
+        [$expires, $who] = explode(':', $servers[0]['username']);
+        $this->assertSame('u'.$buyer->id, $who);
+        // อายุต้องยาวกว่าสายที่นานที่สุด แต่ไม่ใช่บัตรผ่านถาวร
+        $maxCall = app(OrderChatSettings::class)->maxCallMinutes() * 60;
+        $this->assertGreaterThan($before + $maxCall, (int) $expires);
+        $this->assertLessThanOrEqual(now()->getTimestamp() + max(600, $maxCall + 900), (int) $expires);
+        // ลายเซ็นต้องตรงกับที่ coturn คำนวณ (use-auth-secret)
+        $this->assertSame(base64_encode(hash_hmac('sha1', $servers[0]['username'], 'relay-secret', true)), $servers[0]['credential']);
+        // ความลับร่วมต้องไม่หลุดไปกับคำตอบ และไม่ต้องเรียกใครข้างนอก
+        $this->assertStringNotContainsString('relay-secret', $response->getContent());
+        Http::assertNothingSent();
+        // STUN ยังอยู่ท้ายรายการ
+        $this->assertSame('stun:stun.cloudflare.com:3478', end($servers)['urls'][0]);
+    }
+
+    public function test_cloudflare_stays_behind_own_relay_as_backup(): void
+    {
+        ['buyer' => $buyer] = $this->activeFreshOrder();
+        $this->useOwnRelay();
+        config([
+            'order_chat.calls.cloudflare_turn.key_id' => 'key123',
+            'order_chat.calls.cloudflare_turn.api_token' => 'secret-token',
+        ]);
+
+        // Cloudflare ล่ม = ยังมีรีเลย์ของเรา
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['rtc.live.cloudflare.com/*' => Http::response(['error' => 'x'], 500)]);
+        $result = app(TurnCredentialService::class)->iceServersFor((int) $buyer->id);
+        $this->assertTrue($result['turn']);
+        $this->assertStringStartsWith('turn:relay.example.com', $result['ice_servers'][0]['urls'][0]);
+        $this->assertStringStartsWith('stun:', $result['ice_servers'][1]['urls'][0]);
+
+        // ทั้งสองทางใช้ได้ = ของเราก่อน แล้วตามด้วย Cloudflare
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['rtc.live.cloudflare.com/*' => Http::response(['iceServers' => [
+            ['urls' => ['stun:stun.cloudflare.com:3478']],
+            ['urls' => ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:3478?transport=tcp', 'turns:turn.cloudflare.com:443?transport=tcp'],
+                'username' => 'u-abc', 'credential' => 'c-xyz'],
+        ]], 201)]);
+        $servers = app(TurnCredentialService::class)->iceServersFor((int) $buyer->id)['ice_servers'];
+        $this->assertStringStartsWith('turn:relay.example.com', $servers[0]['urls'][0]);
+        $this->assertSame(['stun:stun.cloudflare.com:3478'], $servers[1]['urls']);
+        $this->assertSame('u-abc', $servers[2]['username']);
+        // ทาง UDP ของ Cloudflare มี IPv6 เบราว์เซอร์จะเลือกก่อนรีเลย์เรา จึงเสนอแค่ทาง TLS
+        $this->assertSame(['turns:turn.cloudflare.com:443?transport=tcp'], $servers[2]['urls']);
+        $this->assertCount(4, $servers);
+
+        // ปิดรีเลย์เรา = Cloudflare กลับมาครบทุกทาง (ค่าที่จำไว้ต้องไม่ถูกตัดติดไปด้วย)
+        config(['order_chat.calls.own_turn.secret' => null]);
+        $servers = app(TurnCredentialService::class)->iceServersFor((int) $buyer->id)['ice_servers'];
+        $this->assertCount(3, $servers[1]['urls']);
+    }
+
+    public function test_own_relay_is_skipped_when_half_configured_or_url_is_malformed(): void
+    {
+        ['buyer' => $buyer] = $this->activeFreshOrder();
+        $service = app(TurnCredentialService::class);
+
+        // มีที่อยู่แต่ไม่มีความลับ = ห้ามแจกบัตรผ่านที่เซ็นด้วยค่าว่าง
+        config(['order_chat.calls.own_turn.urls' => ['turn:relay.example.com:3478'], 'order_chat.calls.own_turn.secret' => '']);
+        $this->assertFalse($service->ownRelayConfigured());
+        $this->assertFalse($service->iceServersFor((int) $buyer->id)['turn']);
+
+        // ที่อยู่ผิดรูปแบบตัวเดียวทำให้เบราว์เซอร์สร้างสายไม่ได้ จึงต้องถูกตัดทิ้ง
+        config([
+            'order_chat.calls.own_turn.urls' => ['https://relay.example.com', 'relay.example.com:3478', 'turn:relay.example.com:3478?transport=udp'],
+            'order_chat.calls.own_turn.secret' => 'relay-secret',
+        ]);
+        $this->assertSame(['turn:relay.example.com:3478?transport=udp'], $service->iceServersFor((int) $buyer->id)['ice_servers'][0]['urls']);
+    }
+
+    public function test_admin_page_says_which_relays_are_ready(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $cloudflare = ['order_chat.calls.cloudflare_turn.key_id' => 'key123', 'order_chat.calls.cloudflare_turn.api_token' => 'secret-token'];
+
+        $this->get(route('admin.order-chat.settings'))->assertOk()->assertSee('ตัวช่วยต่อสาย: STUN อย่างเดียว');
+
+        config($cloudflare);
+        $this->get(route('admin.order-chat.settings'))->assertOk()->assertSee('ตัวช่วยต่อสาย: Cloudflare TURN');
+
+        $this->useOwnRelay();
+        $this->get(route('admin.order-chat.settings'))->assertOk()->assertSee('ตัวช่วยต่อสาย: รีเลย์ของเรา + Cloudflare สำรอง')
+            ->assertDontSee('relay-secret')->assertDontSee('secret-token');
+
+        config(array_fill_keys(array_keys($cloudflare), null));
+        $this->get(route('admin.order-chat.settings'))->assertOk()->assertSee('ตัวช่วยต่อสาย: รีเลย์ของเรา (ยังไม่มีสำรอง)');
+    }
+
+    private function useOwnRelay(): void
+    {
+        config([
+            'order_chat.calls.own_turn.urls' => ['turn:relay.example.com:3478?transport=udp', 'turn:relay.example.com:3478?transport=tcp'],
+            'order_chat.calls.own_turn.secret' => 'relay-secret',
+        ]);
     }
 }
