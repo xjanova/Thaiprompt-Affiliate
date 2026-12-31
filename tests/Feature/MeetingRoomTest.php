@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\LineOaSetting;
+use App\Models\MeetingLimit;
 use App\Models\MeetingParticipant;
 use App\Models\MeetingRoom;
 use App\Models\Setting;
@@ -100,6 +101,8 @@ class MeetingRoomTest extends TestCase
 
     public function test_member_joins_and_the_relay_pass_follows_the_room_rules(): void
     {
+        // ฐานจาก schema:dump ของ CI เริ่มต้นโดยยังไม่มีแถวตั้งค่า
+        MeetingLimit::query()->whereKey(1)->delete();
         $room = $this->room();
         $this->actingAs($this->member)->get('/meeting/'.$room->code)->assertOk()->assertSee('data-theme="pavilion"', false);
 
@@ -112,9 +115,18 @@ class MeetingRoomTest extends TestCase
         $grant = $this->grant($this->postJson("/meeting/{$room->code}/join")->json('token'));
         $this->assertFalse($grant['canPublish']);
 
-        $host = $this->grant($this->actingAs($this->host)->postJson("/meeting/{$room->code}/join")->json('token'));
+        $pass = $this->actingAs($this->host)->postJson("/meeting/{$room->code}/join")->assertOk()->json();
+        $host = $this->grant($pass['token']);
         $this->assertContains('screen_share_audio', $host['canPublishSources']);
+        $this->assertSame('open', $room->fresh()->status);
+        $this->assertNull($room->fresh()->started_at);
+        $this->assertFalse($room->participants()->whereNotNull('joined_at')->exists());
+
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['*GetParticipant' => Http::response(['identity' => $pass['identity'], 'state' => 'ACTIVE'])]);
+        $this->postJson("/meeting/{$room->code}/connected")->assertOk()->assertJson(['confirmed' => true]);
         $this->assertSame('live', $room->fresh()->status);
+        $this->assertNotNull($room->participants()->where('role', 'host')->first()->joined_at);
     }
 
     public function test_waiting_room_deny_and_removed_people_need_approval(): void

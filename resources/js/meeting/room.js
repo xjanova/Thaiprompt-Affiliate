@@ -32,6 +32,10 @@ const meter = new SoundMeter();
 let micTest = null;
 // จอที่เลือกแล้วแต่ยังไม่ส่ง เพราะไม่มีเสียงคลิปติดมาด้วย
 let pendingShare = null;
+let publishingStream = null;
+const shareTracks = (me) => [...me.trackPublications.values()]
+    .filter(p => p.source === Track.Source.ScreenShare || p.source === Track.Source.ScreenShareAudio)
+    .map(p => p.track).filter(Boolean);
 let micTrack = null;
 let micSince = 0;
 let micHeard = false;
@@ -177,7 +181,7 @@ document.addEventListener('alpine:init', () => {
             // ปิดแท็บระหว่างบันทึก = ถามก่อน (ถ้าปิดจริง ส่วนที่บันทึกแล้วยังกู้ได้จากหน้านี้)
             window.addEventListener('beforeunload', (e) => { if (recorder || this.saving) { e.preventDefault(); e.returnValue = ''; } });
             // ออกจากห้องเมื่อหน้าปิดจริงเท่านั้น — กดยกเลิกในหน้าต่างถามด้านบน ต้องยังอยู่ในห้องและบันทึกต่อ
-            window.addEventListener('pagehide', () => { this.releaseFile(true); room?.disconnect(); });
+            window.addEventListener('pagehide', () => { this.cancelShare(true); room?.disconnect(); });
             this.$watch('theme', (now, was) => { if (now !== was && !this.calm) this.$nextTick(() => flash(part('wave'), part('scene'))); });
             this.$watch('modal', (now) => { if (now !== 'nosound') { stopStream(pendingShare); pendingShare = null; } });
             this.$watch('phase', (now) => { if (now === 'room') this.$nextTick(() => flash(part('wave'), part('scene'))); else tileMotion.detach(); });
@@ -375,6 +379,7 @@ document.addEventListener('alpine:init', () => {
             if (!this._retries) this.quiet = second;
             this.phase = 'room';
             this._retries = 0;
+            this.confirmConnection(next);
             this.applyState(parse(next.metadata));
             this.readPermissions();
             this.refresh();
@@ -389,6 +394,15 @@ document.addEventListener('alpine:init', () => {
             if (this.wantCam && this.can.cam) await this.setCam(true);
             if (this.moderator) this.pollWaiting();
             this.tick();
+        },
+
+        async confirmConnection(here) {
+            // สัญญาณอาจต่อได้ก่อนรีเลย์รายงาน ACTIVE เล็กน้อย ไม่รอจนไมค์/กล้องเปิด
+            for (let attempt = 0; room === here && attempt < 5; attempt++) {
+                const result = await api('/connected', { device: deviceId }).catch(() => null);
+                if (result?.confirmed || room !== here) return;
+                await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+            }
         },
 
         wire(r) {
@@ -432,8 +446,9 @@ document.addEventListener('alpine:init', () => {
 
         async onDrop(reason) {
             room = null;
-            this.releaseFile(true);
+            this.cancelShare();
             this.sharing = false;
+            this.sharer = null;
             this.holdRec();
             const R = DisconnectReason;
             const ends = {
@@ -462,6 +477,7 @@ document.addEventListener('alpine:init', () => {
             } catch { this.onDrop(-1); }
         },
         leaveTo(gone) {
+            this.cancelShare(true);
             this.finishRec();
             this.toastText = '';
             clearTimeout(this._poll);
@@ -544,7 +560,7 @@ document.addEventListener('alpine:init', () => {
             if (tell && next.mic !== this.can.mic) this.toast(next.mic ? 'คุณเปิดไมค์พูดได้แล้ว กดปุ่มไมค์ได้เลย' : 'หัวห้องปิดสิทธิ์เปิดไมค์ กดยกมือเพื่อขอพูด');
             else if (tell && next.share && !this.can.share) this.toast('หัวห้องให้คุณแชร์หน้าจอได้แล้ว');
             if (!next.share && this.can.share) {
-                if (this.presenting) this.stopShare();
+                this.stopShare();
                 if (['share', 'nosound'].includes(this.modal)) this.modal = '';
             }
             this.can = next;
@@ -568,7 +584,9 @@ document.addEventListener('alpine:init', () => {
                 const camPub = p.getTrackPublication(Track.Source.Camera);
                 const sharePub = p.getTrackPublication(Track.Source.ScreenShare);
                 const me = p === room.localParticipant;
-                if (sharePub && (me || sharePub.isSubscribed)) sharer = { id: p.identity, name: p.name, me, sound: !!p.getTrackPublication(Track.Source.ScreenShareAudio) };
+                if (sharePub && (me || (!sharer?.me && sharePub.isSubscribed))) {
+                    sharer = { id: p.identity, name: p.name, me, sound: !!p.getTrackPublication(Track.Source.ScreenShareAudio) };
+                }
                 return {
                     id: tileOf(p.identity), src: p.identity, pid: personOf(p.identity), name: p.name || 'สมาชิก', avatar: meta.avatar || '', role: meta.role || 'member', me,
                     mic: p.isMicrophoneEnabled, cam: !!camPub?.track && !camPub.isMuted, speaking: speaking.has(p.identity) && p.isMicrophoneEnabled,
@@ -721,6 +739,7 @@ document.addEventListener('alpine:init', () => {
          */
         async shareScreen(kind) {
             if (!room || !this.can.share || this.fileBusy || this.publishing) return;
+            const version = this.shareVersion;
             const clip = kind === 'clip';
             const { width, height, frameRate } = (clip ? ScreenSharePresets.h720fps30 : ScreenSharePresets.h1080fps15).resolution;
             const controller = window.CaptureController ? new CaptureController() : undefined;
@@ -744,7 +763,7 @@ document.addEventListener('alpine:init', () => {
             const silent = clip && !stream.getAudioTracks().length;
             // ไม่มีเสียง = อยู่หน้านี้ต่อเพื่อให้เห็นคำถาม (แชร์ทั้งจอไม่มีการสลับหน้า จึงตั้งค่านี้ไม่ได้)
             try { controller?.setFocusBehavior(silent ? 'no-focus-change' : 'focus-captured-surface'); } catch { /* แชร์ทั้งจอ */ }
-            if (!room) { stopStream(stream); return; }
+            if (!room || !this.can.share || version !== this.shareVersion) { stopStream(stream); return; }
             if (silent) { this.modal = 'nosound'; pendingShare = stream; return; }
             await this.publishShare(stream, clip);
         },
@@ -757,39 +776,54 @@ document.addEventListener('alpine:init', () => {
         async publishShare(stream, clip) {
             if (!room || !this.can.share || this.publishing) { stopStream(stream); return false; }
             this.publishing = true;
+            publishingStream = stream;
+            const version = this.shareVersion;
             const me = room.localParticipant;
+            const cancelled = () => version !== this.shareVersion || me !== room?.localParticipant || !this.can.share;
             const [video] = stream.getVideoTracks();
             const [audio] = stream.getAudioTracks();
             video.contentHint = clip ? 'motion' : 'detail';
             // เปลี่ยนจอระหว่างแชร์: ส่งจอใหม่ให้ถึงก่อนแล้วค่อยถอนจอเก่า คนดูจึงไม่เห็นหน้าห้องเด้งกลับมาแวบหนึ่ง
-            const shared = () => [...me.trackPublications.values()].filter((p) => p.source === Track.Source.ScreenShare || p.source === Track.Source.ScreenShareAudio).map((p) => p.track);
-            const old = shared();
-            const drop = (tracks) => me.unpublishTracks(tracks.filter(Boolean));
+            const old = shareTracks(me);
             try {
                 const results = await Promise.allSettled([
                     me.publishTrack(video, { source: Track.Source.ScreenShare, screenShareEncoding: (clip ? ScreenSharePresets.h720fps30 : ScreenSharePresets.h1080fps15).encoding }),
                     audio && me.publishTrack(audio, { source: Track.Source.ScreenShareAudio, audioPreset: AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true }),
                 ]);
-                if (results.some(r => r.status === 'rejected') || me !== room?.localParticipant || !this.can.share) throw new Error();
-                await drop(old);
+                if (cancelled() || results.some(r => r.status === 'rejected')) throw new Error();
+                await me.unpublishTracks(old);
+                if (cancelled()) throw new Error();
                 this.releaseFile();
                 return true;
             } catch {
                 // จอเก่ายังแชร์ต่อได้ตามเดิม ถอนเฉพาะจอใหม่ที่ส่งไม่ครบ
-                await drop(shared().filter((t) => !old.includes(t))).catch(() => {});
                 stopStream(stream);
-                this.toast('แชร์หน้าจอไม่สำเร็จ ลองใหม่อีกครั้ง');
+                await me.unpublishTracks(shareTracks(me).filter(t => !old.includes(t))).catch(() => {});
+                if (!cancelled()) this.toast('แชร์หน้าจอไม่สำเร็จ ลองใหม่อีกครั้ง');
                 return false;
             } finally {
+                publishingStream = null;
                 this.publishing = false;
                 this.refresh();
             }
         },
         setClipVolume() { room?.remoteParticipants.forEach((p) => p.getTrackPublication(Track.Source.ScreenShareAudio)?.track?.setVolume(Number(this.clipVolume))); },
         publishing: false,
+        shareVersion: 0,
+        cancelShare(clear = false) {
+            // ยกเลิกตั้งแต่ตอนเลือกหน้าจอ/เตรียมเสียง จนถึงช่วงรอรีเลย์รับแทร็กใหม่
+            this.shareVersion++;
+            stopStream(pendingShare);
+            pendingShare = null;
+            stopStream(publishingStream);
+            this.releaseFile(clear);
+        },
         async stopShare() {
-            this.releaseFile();
-            try { await room?.localParticipant.setScreenShareEnabled(false); }
+            this.cancelShare();
+            const me = room?.localParticipant;
+            if (!me) return;
+            try { await me.unpublishTracks(shareTracks(me)); }
+            catch { this.toast('หยุดแชร์ไม่สำเร็จ ลองอีกครั้ง'); }
             finally { this.refresh(); }
         },
         async pick(kind) {

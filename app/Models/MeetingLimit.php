@@ -14,7 +14,15 @@ class MeetingLimit extends Model
 
     public static function current(bool $lock = false): self
     {
-        return static::query()->when($lock, fn ($q) => $q->lockForUpdate())->findOrFail(1);
+        $limit = static::query()->when($lock, fn ($q) => $q->lockForUpdate())->find(1);
+        if ($limit) {
+            return $limit;
+        }
+
+        // ฐานที่สร้างจาก schema dump มีตารางแต่ไม่มีแถวตั้งค่าจาก migration
+        static::query()->insertOrIgnore(['id' => 1]);
+
+        return static::query()->lockForUpdate()->findOrFail(1);
     }
 
     public function people(): int

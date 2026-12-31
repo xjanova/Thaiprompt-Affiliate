@@ -12,6 +12,12 @@ function paint(target, source) {
     ctx.drawImage(source, (target.width - w * scale) / 2, (target.height - h * scale) / 2, w * scale, h * scale);
 }
 
+function thumbnail(source) {
+    const thumb = canvas(192, 108);
+    paint(thumb, source);
+    return thumb.toDataURL('image/jpeg', .8);
+}
+
 function dispose(item) {
     item.removed = true;
     item.viewer?.destroy();
@@ -122,10 +128,8 @@ export function presentation() {
                     try {
                         await prepare(item);
                         if (item.removed) return;
-                        const thumb = canvas(192, 108);
-                        paint(thumb, item.source);
                         row.pages = item.pages || 0;
-                        row.thumb = thumb.toDataURL('image/jpeg', .8);
+                        row.thumb = thumbnail(item.source);
                     } catch (e) {
                         row.error = /[ก-๙]/.test(e?.message || '') ? e.message : 'เปิดไม่ได้ ตรวจชนิดไฟล์หรือใช้ไฟล์อื่น';
                         if (!item.removed) dispose(item);
@@ -145,14 +149,18 @@ export function presentation() {
 
         async presentFile(id) {
             const item = items.get(id);
-            if (this.fileBusy || !this.can.share || !item || item.removed) return;
+            if (this.fileBusy || this.publishing || !this.can.share || !item || item.removed) return;
             if (this.presenting?.id === id) { this.modal = ''; return; }
             this.fileBusy = true;
+            const version = this.shareVersion;
             let next;
             try {
                 next = start(item);
                 await next.ready;
-                if (!await this.publishShare(next.stream, !!item.video)) { next.stop(); return; }
+                if (version !== this.shareVersion || !await this.publishShare(next.stream, !!item.video) || version !== this.shareVersion) {
+                    next.stop();
+                    return;
+                }
                 active = next;
                 this.presenting = {
                     id, name: item.file.name, kind: item.kind, page: item.page || 1, pages: item.pages || 0,
@@ -167,26 +175,28 @@ export function presentation() {
                         this.presenting.paused = v.paused;
                     };
                     v.ontimeupdate = v.onpause = v.onplay = update;
-                    await v.play().catch(() => this.toast('กดเล่นเพื่อเริ่มวิดีโอ'));
+                    await v.play().catch(() => { if (active === next) this.toast('กดเล่นเพื่อเริ่มวิดีโอ'); });
                 }
             } catch {
                 next?.stop();
-                this.toast('นำเสนอไม่ได้ ลองเปิดด้วย Chrome บนคอมพิวเตอร์');
+                if (version === this.shareVersion) this.toast('นำเสนอไม่ได้ ลองเปิดด้วย Chrome บนคอมพิวเตอร์');
             } finally { this.fileBusy = false; }
         },
 
         async turnFile(delta) {
             const item = items.get(this.presenting?.id);
+            const session = active;
             const page = this.presenting?.page + delta;
             if (this.slideBusy || !item?.viewer || page < 1 || page > item.pages) return;
             this.slideBusy = true;
             try {
                 const next = canvas(1600, 900);
                 await item.viewer.renderSlide(page - 1, next);
-                if (item.id !== this.presenting?.id) return;
+                if (active !== session || item.id !== this.presenting?.id) return;
                 item.source = next;
                 item.page = this.presenting.page = page;
                 active.draw();
+                this.tray.find(row => row.id === item.id).thumb = thumbnail(next);
             } catch { this.toast('เปิดสไลด์หน้านี้ไม่ได้'); }
             finally { this.slideBusy = false; }
         },

@@ -4,7 +4,7 @@
         <div class="mt-present-line">
             <b class="truncate" x-text="presenting?.name"></b>
             <button type="button" class="mt-act small" @click="modal = 'share'">เปลี่ยนไฟล์</button>
-            <button type="button" class="mt-act small danger" :disabled="fileBusy" @click="stopShare()">หยุดแชร์</button>
+            <button type="button" class="mt-act small danger" @click="stopShare()">หยุดแชร์</button>
         </div>
         <div class="mt-present-line" x-show="presenting?.pages">
             <button type="button" class="mt-act small" :disabled="slideBusy || presenting?.page <= 1" @click="turnFile(-1)">‹ ย้อนกลับ</button>

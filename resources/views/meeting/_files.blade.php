@@ -23,5 +23,5 @@
             </li>
         </template>
     </ul>
-    <button type="button" class="mt-act danger w-full mt-2" x-show="presenting" :disabled="fileBusy" @click="stopShare(); modal = ''">หยุดนำเสนอ</button>
+    <button type="button" class="mt-act danger w-full mt-2" x-show="presenting" @click="stopShare(); modal = ''">หยุดนำเสนอ</button>
 </section>

@@ -29,7 +29,7 @@ class MeetingControlController extends Controller
         return view('meeting.control', [
             'limit' => MeetingLimit::current(),
             'rooms' => MeetingRoom::with('host')->where('status', '!=', MeetingRoom::STATUS_ENDED)
-                ->orderByRaw("case when status = 'live' then 0 else 1 end")
+                ->orderByRaw("case status when 'closing' then 0 when 'live' then 1 else 2 end")
                 ->orderByDesc('id')->paginate(30),
         ]);
     }
@@ -54,7 +54,7 @@ class MeetingControlController extends Controller
         abort_if($room->isEnded(), 409, 'ห้องนี้ปิดแล้ว');
         $action = $request->validate(['action' => ['required', 'in:end,lock,unlock,mute']])['action'];
         if ($action === 'end') {
-            $notice = $meetings->end($room) ? 'ปิดห้องแล้ว' : 'ปิดลิงก์แล้ว แต่รีเลย์ไม่ยืนยันการตัดการเชื่อมต่อ';
+            $notice = $meetings->end($room) ? 'ปิดห้องแล้ว' : 'รีเลย์ยังไม่ยืนยันการปิดห้อง ระงับการเข้าใหม่แล้ว กรุณากดปิดห้องอีกครั้ง';
         } elseif ($action === 'mute') {
             try {
                 $notice = 'ปิดไมค์แล้ว '.$meetings->muteAll($room, true).' เครื่อง';

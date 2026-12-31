@@ -42,7 +42,7 @@ class MeetingController extends Controller
             'limit' => MeetingLimit::current(),
             'admin' => $request->user()->hasRole('super_admin'),
             'booking' => $request->validate(['day' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today']])['day'] ?? null,
-            'open' => (clone $mine)->where('status', '!=', MeetingRoom::STATUS_ENDED)->latest('id')->limit(50)->get(),
+            'open' => (clone $mine)->where('status', '!=', MeetingRoom::STATUS_ENDED)->latest('id')->paginate(20)->withQueryString(),
             'ended' => (clone $mine)->where('status', MeetingRoom::STATUS_ENDED)->withCount([
                 'participants as joined_count' => fn ($q) => $q->whereNotNull('joined_at'),
             ])->latest('ended_at')->limit(10)->get(),
@@ -124,6 +124,10 @@ class MeetingController extends Controller
         if (MeetingLimit::current()->paused) {
             return response()->json(['state' => 'error', 'message' => 'ผู้ดูแลพักการเข้าห้องชั่วคราว'], 409);
         }
+        if ($room->isClosing() || $room->bookingExpired()) {
+            return response()->json(['state' => 'error', 'message' => $room->isClosing()
+                ? 'กำลังปิดห้องนี้' : 'เลยวันจองแล้ว กรุณาจองห้องใหม่'], 409);
+        }
         if ($room->duration_minutes && $room->starts_at?->isFuture()) {
             return response()->json(['state' => 'error', 'message' => 'ยังไม่ถึงเวลานัด '.$room->starts_at->format('d/m/Y H:i').' น.'], 409);
         }
@@ -138,13 +142,8 @@ class MeetingController extends Controller
             return response()->json(['state' => $participant->state]);
         }
 
-        $device = $this->device($request);
-        if (! $this->meetings->makeSeat($room, $participant, $device)) {
-            return response()->json(['state' => 'error', 'message' => 'ไอดีนี้เข้าห้องครบ '.MeetingService::MAX_DEVICES.' เครื่องแล้ว ออกจากเครื่องอื่นก่อน'], 409);
-        }
-
         try {
-            $pass = $this->meetings->pass($room, $participant, $request->user(), $device);
+            $pass = $this->meetings->pass($room, $participant, $request->user(), $this->device($request));
         } catch (HttpExceptionInterface $e) {
             return response()->json(['state' => 'error', 'message' => $e->getMessage()], $e->getStatusCode());
         } catch (Throwable $e) {
@@ -154,6 +153,15 @@ class MeetingController extends Controller
         }
 
         return response()->json(['state' => 'admitted', 'role' => $participant->role, 'room' => $room->fresh()->sharedState()] + $pass);
+    }
+
+    /** เรียกหลังเชื่อมต่อสำเร็จ ตรวจเครื่องที่เข้ากับรีเลย์ก่อนลงเวลา */
+    public function connected(Request $request, MeetingRoom $room): JsonResponse
+    {
+        $person = $this->meetings->participantFor($room, $request->user());
+        abort_unless($person && $person->state === MeetingParticipant::ADMITTED && $person->seat_until, 403);
+
+        return response()->json(['confirmed' => $this->meetings->confirmConnection($room, $person, $this->device($request))]);
     }
 
     /** ยกมือ / เอามือลง */
@@ -321,8 +329,11 @@ class MeetingController extends Controller
     public function end(Request $request, MeetingRoom $room): JsonResponse|RedirectResponse
     {
         abort_unless($this->moderatorOf($request, $room, true)->role === 'host', 403, 'เฉพาะหัวห้องจบประชุมได้');
-        if (! $room->isEnded()) {
-            $this->meetings->end($room);
+        if (! $room->isEnded() && ! $this->meetings->end($room)) {
+            $message = 'รีเลย์ยังไม่ยืนยันการปิดห้อง ระงับการเข้าใหม่แล้ว กรุณากดปิดห้องอีกครั้ง';
+
+            return $request->expectsJson() ? response()->json(['message' => $message], 503)
+                : back()->withErrors(['end' => $message]);
         }
 
         return $request->expectsJson() ? response()->json(['ok' => true]) : redirect()->route('meeting.index');

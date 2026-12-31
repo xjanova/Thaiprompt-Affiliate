@@ -30,7 +30,7 @@ class MeetingCalendarController extends Controller
         $limit = MeetingLimit::current();
         // ไม่ส่งรหัสเข้าห้อง ลิงก์ รายชื่อทีม หรือหัวข้อส่วนตัวให้ปฏิทินรวม
         $rooms = MeetingRoom::scheduledBetween($first, $first->addMonth())
-            ->get(['host_id', 'starts_at', 'created_at', 'duration_minutes', 'status'])
+            ->get(['host_id', 'starts_at', 'started_at', 'created_at', 'duration_minutes', 'status'])
             ->groupBy(fn ($room) => ($room->starts_at ?? $room->created_at)->toDateString());
         $agenda = $rooms->get($day->toDateString(), collect())->sortBy(fn ($room) => $room->starts_at ?? $room->created_at);
         $hosts = User::whereKey($agenda->pluck('host_id')->unique()->all())->get()->keyBy('id');
@@ -40,7 +40,12 @@ class MeetingCalendarController extends Controller
             return [
                 'host' => ($host = $hosts->get($room->host_id)) ? $meetings->displayName($host) : 'สมาชิก',
                 'time' => $start->format('H:i').' – '.$start->copy()->addMinutes($room->duration_minutes ?? 60)->format('H:i'),
-                'status' => $room->isEnded() ? 'จบแล้ว' : ($room->status === MeetingRoom::STATUS_LIVE ? 'เปิดแล้ว' : 'จองแล้ว'),
+                'status' => match ($room->status) {
+                    MeetingRoom::STATUS_ENDED => 'จบแล้ว',
+                    MeetingRoom::STATUS_CLOSING => 'กำลังปิดห้อง',
+                    MeetingRoom::STATUS_LIVE => 'เปิดแล้ว',
+                    default => $room->bookingExpired() ? 'เลยวันจอง' : 'จองแล้ว',
+                },
             ];
         });
 
@@ -54,7 +59,8 @@ class MeetingCalendarController extends Controller
     private function team(Request $request, MeetingRoom $room, ConsumerTreeReadService $tree): Builder
     {
         $host = $request->user();
-        abort_unless($host->id === $room->host_id && ! $host->blocked_at && ! $room->isEnded(), 403);
+        abort_unless($host->id === $room->host_id && ! $host->blocked_at && ! $room->isEnded()
+            && ! $room->isClosing() && ! $room->bookingExpired(), 403);
         $me = $host->mlmMembers()->first();
         $ids = $me ? array_merge(...array_values($tree->downlineLevels($me))) : [];
 
@@ -92,7 +98,7 @@ class MeetingCalendarController extends Controller
         $users = $recipients->pluck('user')->unique('id');
         DB::transaction(function () use ($room, $users, $notifications) {
             $current = MeetingRoom::lockForUpdate()->findOrFail($room->id);
-            abort_if($current->isEnded(), 409, 'ปิดห้องนี้แล้ว');
+            abort_if($current->isEnded() || $current->isClosing() || $current->bookingExpired(), 409, 'ลิงก์ห้องนี้ใช้ไม่ได้แล้ว');
             $message = $current->title.($current->starts_at ? ' • '.$current->starts_at->format('d/m/Y H:i').' น.' : '');
             foreach ($users as $user) {
                 $notifications->create($user, 'meeting_invite', 'คำเชิญประชุม', $message, ['meeting_room_id' => $current->id], $current->inviteUrl(), 'เข้าห้องประชุม');

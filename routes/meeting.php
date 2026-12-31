@@ -25,6 +25,7 @@ Route::middleware('auth')->prefix('meeting')->name('meeting.')->controller(Meeti
     Route::prefix('{room}')->where(['room' => '[a-z0-9]{6,16}'])->group(function () {
         Route::get('/', 'show')->name('show');
         Route::post('/join', 'join')->middleware('throttle:60,1,meeting-join')->name('join');
+        Route::post('/connected', 'connected')->middleware('throttle:60,1,meeting-connected')->name('connected');
         Route::post('/hand', 'hand')->middleware('throttle:30,1,meeting-hand')->name('hand');
         Route::get('/slides', 'slides')->name('slides');
         Route::get('/team', [MeetingCalendarController::class, 'teamList'])->middleware('throttle:60,1,meeting-team')->name('team');

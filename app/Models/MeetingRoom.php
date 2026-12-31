@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $host_id หัวห้อง
  * @property string $title ชื่อห้อง
  * @property \Carbon\Carbon|null $starts_at เวลานัด
- * @property string $status open · live · ended
+ * @property string $status open · live · closing · ended
  * @property string $theme royal · pavilion · market
  * @property bool $waiting_room ต้องรอหัวห้องอนุมัติก่อนเข้า
  * @property bool $mute_on_join ปิดไมค์ทุกคนตอนเข้าห้อง
@@ -33,6 +33,8 @@ class MeetingRoom extends Model
     public const STATUS_OPEN = 'open';
 
     public const STATUS_LIVE = 'live';
+
+    public const STATUS_CLOSING = 'closing';
 
     public const STATUS_ENDED = 'ended';
 
@@ -94,6 +96,18 @@ class MeetingRoom extends Model
     public function isEnded(): bool
     {
         return $this->status === self::STATUS_ENDED;
+    }
+
+    public function isClosing(): bool
+    {
+        return $this->status === self::STATUS_CLOSING;
+    }
+
+    /** ห้องที่เริ่มแล้วประชุมต่อข้ามคืนได้ ห้องทันทีใช้วันสร้างเหมือนในปฏิทิน */
+    public function bookingExpired(): bool
+    {
+        return $this->status === self::STATUS_OPEN && ! $this->started_at
+            && ($this->starts_at ?? $this->created_at)->isBefore(today());
     }
 
     /** นับห้องทันทีตามวันสร้าง ยกเลิกก่อนมีคนเข้าไม่กินโควตา */

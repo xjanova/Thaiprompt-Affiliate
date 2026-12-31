@@ -76,6 +76,7 @@
             <article class="flex flex-wrap gap-3 items-center py-4 border-b border-slate-300 dark:border-slate-700">
                 <div class="flex-1 min-w-48">
                     <strong class="break-words">{{ $room->title }}</strong>
+                    @if ($room->isClosing())<p class="text-red-600 dark:text-red-300">รอรีเลย์ยืนยันการปิดห้อง · ไม่รับคนเพิ่ม</p>@endif
                     <p class="text-sm opacity-80">{{ $room->host?->name }} · {{ ($room->starts_at ?? $room->created_at)->format('d/m/Y H:i') }} น.</p>
                 </div>
                 <div class="text-sm" x-data="{ code: {{ Js::from($room->code) }} }">
@@ -88,7 +89,7 @@
                     @csrf
                     <button name="action" class="{{ $button }}" value="{{ $room->locked ? 'unlock' : 'lock' }}">{{ $room->locked ? 'ปลดล็อก' : 'ล็อกห้อง' }}</button>
                     <button name="action" class="{{ $button }}" value="mute" onclick="return confirm('ปิดไมค์สมาชิกในห้องนี้?')">ปิดไมค์สมาชิก</button>
-                    <button name="action" class="{{ $button }} text-red-600 dark:text-red-300" value="end" onclick="return confirm('จบการประชุมทุกเครื่องและยกเลิกลิงก์นี้?')">ปิดห้อง</button>
+                    <button name="action" class="{{ $button }} text-red-600 dark:text-red-300" value="end" onclick="return confirm('จบการประชุมทุกเครื่องและยกเลิกลิงก์นี้?')">{{ $room->isClosing() ? 'ลองปิดห้องอีกครั้ง' : 'ปิดห้อง' }}</button>
                 </form>
             </article>
         @empty

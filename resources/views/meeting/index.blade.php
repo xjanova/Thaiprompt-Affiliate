@@ -38,6 +38,7 @@
     @endunless
 
     @foreach ($open as $room)
+        @php($available = ! $room->isClosing() && ! $room->bookingExpired())
         <article class="{{ $card }} p-5 {{ session('created') === $room->code ? 'ring-2 ring-amber-500' : '' }}">
             @if (session('created') === $room->code)
                 <p class="mb-3 font-semibold text-green-700 dark:text-green-300">สร้างห้องแล้ว คัดลอกลิงก์ส่งให้ทีมงานได้เลย</p>
@@ -47,20 +48,29 @@
                 <div class="min-w-0 flex-1">
                     <h3 class="font-bold text-gray-900 dark:text-white truncate">{{ $room->title }}</h3>
                     <p class="text-sm text-gray-600 dark:text-gray-400">
-                        {{ $room->starts_at ? 'นัด '.$room->starts_at->locale('th')->translatedFormat('j M').' '.$room->starts_at->format('H:i').' น.' : 'เปิดเข้าได้ทันที' }}{{ $room->status === 'live' ? ' · กำลังประชุม' : '' }}
+                        @if ($available)
+                            {{ $room->starts_at ? 'นัด '.$room->starts_at->locale('th')->translatedFormat('j M').' '.$room->starts_at->format('H:i').' น.' : 'เปิดเข้าได้ทันที' }}{{ $room->status === 'live' ? ' · กำลังประชุม' : '' }}
+                        @else
+                            {{ $room->isClosing() ? 'รีเลย์ยังไม่ยืนยันการปิดห้อง' : 'เลยวันจองแล้ว กรุณาจองห้องใหม่' }}
+                        @endif
                     </p>
                 </div>
             </div>
-            <p class="mt-3 px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-900 text-sm text-gray-700 dark:text-gray-300 break-all select-all">{{ $room->inviteUrl() }}</p>
+            @if ($available)
+                <p class="mt-3 px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-900 text-sm text-gray-700 dark:text-gray-300 break-all select-all">{{ $room->inviteUrl() }}</p>
+            @endif
             <div class="mt-3 flex flex-wrap gap-2" @if ($loop->first) data-tour="network.meeting-rooms.room" @endif>
+                @if ($available)
                 <a href="{{ route('meeting.show', $room) }}" class="{{ $gold }} flex-1 sm:flex-none">เข้าห้อง</a>
                 <button type="button" class="{{ $ghost }} flex-1 sm:flex-none" @click="copy({{ Js::from($room->code) }}, {{ Js::from('ห้องประชุม '.$room->title."\n".($room->starts_at ? $room->starts_at->locale('th')->translatedFormat('j M').' '.$room->starts_at->format('H:i')." น.\n" : '').$room->inviteUrl()) }})"><span x-text="copied === {{ Js::from($room->code) }} ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์เชิญ'">คัดลอกลิงก์เชิญ</span></button>
                 <a href="https://line.me/R/msg/text/?{{ rawurlencode('ห้องประชุม '.$room->title."\n".$room->inviteUrl()) }}" target="_blank" rel="noopener" class="{{ $ghost }} flex-1 sm:flex-none">ส่งใน LINE</a>
-                <form method="POST" action="{{ route('meeting.end', $room) }}" onsubmit="return confirm('จบและปิดห้องนี้? ลิงก์เดิมจะใช้ไม่ได้อีก')" class="flex-1 sm:flex-none">@csrf<button class="{{ $ghost }} w-full text-red-600 dark:text-red-300">ปิดห้อง</button></form>
+                @endif
+                <form method="POST" action="{{ route('meeting.end', $room) }}" onsubmit="return confirm('จบและปิดห้องนี้? ลิงก์เดิมจะใช้ไม่ได้อีก')" class="flex-1 sm:flex-none">@csrf<button class="{{ $ghost }} w-full text-red-600 dark:text-red-300">{{ $room->isClosing() ? 'ลองปิดห้องอีกครั้ง' : 'ปิดห้อง' }}</button></form>
             </div>
-            @include('meeting._team')
+            @includeWhen($available, 'meeting._team')
         </article>
     @endforeach
+    {{ $open->links() }}
 
     <form id="book" method="POST" action="{{ route('meeting.store') }}" class="{{ $card }} p-5 space-y-5 scroll-mt-20" x-data="{ sending: false }" @submit="sending = true">
         @csrf
