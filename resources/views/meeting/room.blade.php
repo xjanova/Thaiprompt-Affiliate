@@ -159,7 +159,10 @@
                     <template x-if="focus === 'share' && !sharer.me">
                         <video autoplay playsinline muted x-effect="bind($el, sharer.id, 'share')"></video>
                     </template>
-                    <template x-if="focus === 'share' && sharer.me">
+                    <template x-if="focus === 'share' && sharer.me && presenting">
+                        @include('meeting._presenting')
+                    </template>
+                    <template x-if="focus === 'share' && sharer.me && !presenting">
                         <div class="mt-sharecard">
                             <p class="mt-title !text-xl !whitespace-normal text-center">คุณกำลังแชร์หน้าจออยู่</p>
                             <div class="mt-soundrow">
@@ -173,7 +176,7 @@
                                 <button type="button" class="mt-act small" :class="!mic && 'primary'" @click="setMic(!mic)" x-text="mic ? 'ปิดไมค์' : 'เปิดไมค์'"></button>
                             </div>
                             <div class="flex flex-wrap justify-center gap-3">
-                                <button type="button" class="mt-act" @click="modal = 'share'">เปลี่ยนจอ</button>
+                                <button type="button" class="mt-act primary" @click="modal = 'share'">เลือกไฟล์หรือเปลี่ยนจอ</button>
                                 <button type="button" class="mt-act danger" @click="stopShare()">หยุดแชร์</button>
                             </div>
                         </div>
@@ -326,6 +329,7 @@
             {{-- แชร์ --}}
             <div x-show="modal === 'share'">
                 <h2 class="mt-title mb-3">แชร์ให้ทุกคนดู</h2>
+                @include('meeting._files')
                 <template x-if="canShareScreen">
                     <div>
                         <button type="button" class="mt-choice primary" @click="shareScreen('clip')">
@@ -341,10 +345,10 @@
                             <div class="who"><b>ไมค์ของคุณปิดอยู่</b></div>
                             <button type="button" class="mt-act small" @click="setMic(true)">เปิดไมค์</button>
                         </div>
-                        <button type="button" class="mt-act danger w-full mt-3" x-show="sharing" @click="stopShare(); modal = ''">หยุดแชร์หน้าจอ</button>
+                        <button type="button" class="mt-act danger w-full mt-3" x-show="sharing && !presenting" @click="stopShare(); modal = ''">หยุดแชร์หน้าจอ</button>
                     </div>
                 </template>
-                <template x-if="!canShareScreen"><p class="mt-sub">เครื่องนี้แชร์หน้าจอไม่ได้ ใช้คอมพิวเตอร์ หรือเปิดสไลด์ PDF แทน</p></template>
+                <template x-if="!canShareScreen"><p class="mt-sub" x-text="supportsFiles ? 'เครื่องนี้นำเสนอจากไฟล์ได้ แต่แชร์ทั้งจอไม่ได้' : 'เครื่องนี้ไม่รองรับการแชร์จอ ใช้ Chrome บนคอมพิวเตอร์'"></p></template>
                 <div x-show="moderator" class="mt-4 pt-4 border-t border-current/20">
                     <h3 class="font-semibold mb-2">สไลด์ PDF</h3>
                     <template x-if="state.slides">
@@ -354,7 +358,7 @@
                         </div>
                     </template>
                     <label class="mt-act w-full" :class="uploading && 'opacity-60'"><span x-text="uploading ? 'กำลังส่งไฟล์…' : (state.slides ? 'เปลี่ยนไฟล์ PDF' : 'เลือกไฟล์ PDF')"></span><input type="file" accept="application/pdf" class="sr-only" @change="upload($event)" :disabled="uploading"></label>
-                    <p class="mt-sub mt-2" x-text="'ไฟล์ PowerPoint ให้บันทึกเป็น PDF ก่อน ขนาดไม่เกิน ' + boot.slidesMaxMb + ' MB'"></p>
+                    <p class="mt-sub mt-2" x-text="'PDF ไม่เกิน ' + boot.slidesMaxMb + ' MB · ไฟล์ .ppt รุ่นเก่าให้บันทึกเป็น .pptx หรือ PDF ก่อน'"></p>
                 </div>
             </div>
 

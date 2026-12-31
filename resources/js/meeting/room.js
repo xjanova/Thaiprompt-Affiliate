@@ -9,6 +9,7 @@ import {
     AudioPresets, DisconnectReason, Room, RoomEvent, ScreenSharePresets, Track, VideoPresets,
 } from 'livekit-client';
 import { SlideDeck } from './slides.js';
+import { presentation } from './presentation.js';
 import { TileMotion, flash, reveal, settle } from './motion.js';
 import { SoundMeter } from './sound.js';
 import { MeetingRecorder, canRecord } from './recorder.js';
@@ -97,6 +98,7 @@ function mediaError(e, what) {
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('meetingRoom', () => ({
+        ...presentation(),
         boot,
         reactions: REACTIONS,
         phase: boot.ended ? 'gone' : 'lobby',
@@ -175,7 +177,7 @@ document.addEventListener('alpine:init', () => {
             // ปิดแท็บระหว่างบันทึก = ถามก่อน (ถ้าปิดจริง ส่วนที่บันทึกแล้วยังกู้ได้จากหน้านี้)
             window.addEventListener('beforeunload', (e) => { if (recorder || this.saving) { e.preventDefault(); e.returnValue = ''; } });
             // ออกจากห้องเมื่อหน้าปิดจริงเท่านั้น — กดยกเลิกในหน้าต่างถามด้านบน ต้องยังอยู่ในห้องและบันทึกต่อ
-            window.addEventListener('pagehide', () => { room?.disconnect(); });
+            window.addEventListener('pagehide', () => { this.releaseFile(true); room?.disconnect(); });
             this.$watch('theme', (now, was) => { if (now !== was && !this.calm) this.$nextTick(() => flash(part('wave'), part('scene'))); });
             this.$watch('modal', (now) => { if (now !== 'nosound') { stopStream(pendingShare); pendingShare = null; } });
             this.$watch('phase', (now) => { if (now === 'room') this.$nextTick(() => flash(part('wave'), part('scene'))); else tileMotion.detach(); });
@@ -430,6 +432,7 @@ document.addEventListener('alpine:init', () => {
 
         async onDrop(reason) {
             room = null;
+            this.releaseFile(true);
             this.sharing = false;
             this.holdRec();
             const R = DisconnectReason;
@@ -540,6 +543,10 @@ document.addEventListener('alpine:init', () => {
             const next = { mic: has(SRC.mic), cam: has(SRC.camera), share: has(SRC.share), chat: p.canPublishData };
             if (tell && next.mic !== this.can.mic) this.toast(next.mic ? 'คุณเปิดไมค์พูดได้แล้ว กดปุ่มไมค์ได้เลย' : 'หัวห้องปิดสิทธิ์เปิดไมค์ กดยกมือเพื่อขอพูด');
             else if (tell && next.share && !this.can.share) this.toast('หัวห้องให้คุณแชร์หน้าจอได้แล้ว');
+            if (!next.share && this.can.share) {
+                if (this.presenting) this.stopShare();
+                if (['share', 'nosound'].includes(this.modal)) this.modal = '';
+            }
             this.can = next;
             this.refresh();
         },
@@ -713,7 +720,7 @@ document.addEventListener('alpine:init', () => {
          * เลือกจอก่อนค่อยส่ง จึงถามได้ทันทีเมื่อลืมเปิดสวิตช์แชร์เสียง
          */
         async shareScreen(kind) {
-            if (!room || !this.can.share) return;
+            if (!room || !this.can.share || this.fileBusy || this.publishing) return;
             const clip = kind === 'clip';
             const { width, height, frameRate } = (clip ? ScreenSharePresets.h720fps30 : ScreenSharePresets.h1080fps15).resolution;
             const controller = window.CaptureController ? new CaptureController() : undefined;
@@ -748,6 +755,8 @@ document.addEventListener('alpine:init', () => {
             if (stream?.active) await this.publishShare(stream, true);
         },
         async publishShare(stream, clip) {
+            if (!room || !this.can.share || this.publishing) { stopStream(stream); return false; }
+            this.publishing = true;
             const me = room.localParticipant;
             const [video] = stream.getVideoTracks();
             const [audio] = stream.getAudioTracks();
@@ -757,21 +766,32 @@ document.addEventListener('alpine:init', () => {
             const old = shared();
             const drop = (tracks) => me.unpublishTracks(tracks.filter(Boolean));
             try {
-                await Promise.all([
+                const results = await Promise.allSettled([
                     me.publishTrack(video, { source: Track.Source.ScreenShare, screenShareEncoding: (clip ? ScreenSharePresets.h720fps30 : ScreenSharePresets.h1080fps15).encoding }),
                     audio && me.publishTrack(audio, { source: Track.Source.ScreenShareAudio, audioPreset: AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true }),
                 ]);
+                if (results.some(r => r.status === 'rejected') || me !== room?.localParticipant || !this.can.share) throw new Error();
                 await drop(old);
+                this.releaseFile();
+                return true;
             } catch {
                 // จอเก่ายังแชร์ต่อได้ตามเดิม ถอนเฉพาะจอใหม่ที่ส่งไม่ครบ
                 await drop(shared().filter((t) => !old.includes(t))).catch(() => {});
                 stopStream(stream);
                 this.toast('แชร์หน้าจอไม่สำเร็จ ลองใหม่อีกครั้ง');
+                return false;
+            } finally {
+                this.publishing = false;
+                this.refresh();
             }
-            this.refresh();
         },
         setClipVolume() { room?.remoteParticipants.forEach((p) => p.getTrackPublication(Track.Source.ScreenShareAudio)?.track?.setVolume(Number(this.clipVolume))); },
-        async stopShare() { await room?.localParticipant.setScreenShareEnabled(false); this.refresh(); },
+        publishing: false,
+        async stopShare() {
+            this.releaseFile();
+            try { await room?.localParticipant.setScreenShareEnabled(false); }
+            finally { this.refresh(); }
+        },
         async pick(kind) {
             if (kind === 'audioinput' && this.testing) { this.stopMicTest(); await this.testMic(); return; }
             try { await room?.switchActiveDevice(kind, this.picked[kind]); } catch { this.toast('เปลี่ยนอุปกรณ์ไม่สำเร็จ'); }
@@ -1074,9 +1094,13 @@ document.addEventListener('alpine:init', () => {
             this._paging = setTimeout(async () => { this._paging = null; try { await api('/update', { slides_page: this.page }); } catch { /* หน้าถัดไปจะส่งใหม่เอง */ } }, 500);
         },
         keys(e) {
-            if (this.phase !== 'room' || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !this.moderator || this.focus !== 'slides') return;
-            if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); this.turn(1); }
-            if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); this.turn(-1); }
+            if (this.phase !== 'room' || this.modal || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+            const file = this.presenting?.pages && this.sharer?.me;
+            if (!file && (!this.moderator || this.focus !== 'slides')) return;
+            const delta = ['ArrowRight', 'PageDown'].includes(e.key) ? 1 : ['ArrowLeft', 'PageUp'].includes(e.key) ? -1 : 0;
+            if (!delta) return;
+            e.preventDefault();
+            if (file) this.turnFile(delta); else this.turn(delta);
         },
         async upload(e) {
             const file = e.target.files[0];
@@ -1112,6 +1136,14 @@ document.addEventListener('alpine:init', () => {
         async pollWaiting() {
             clearTimeout(this._poll);
             if (!this.moderator || this.phase !== 'room') return;
+            if (room && Date.now() >= (this._nextQuality || 0)) {
+                this._nextQuality = Date.now() + 30000;
+                const quality = [room.localParticipant, ...room.remoteParticipants.values()].map(p => p.connectionQuality);
+                api('/quality', {
+                    good: quality.filter(q => q === 'excellent' || q === 'good').length,
+                    poor: quality.filter(q => q === 'poor' || q === 'lost').length,
+                }).catch(() => {});
+            }
             try {
                 const list = (await api('/waiting', null, 'GET')).waiting || [];
                 if (list.length > this.waiting.length) this.toast(`มีคนรอเข้าห้อง ${list.length} คน`);

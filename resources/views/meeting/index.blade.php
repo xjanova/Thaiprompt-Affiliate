@@ -25,6 +25,13 @@
         <img src="{{ asset('images/meeting/hero.webp') }}" alt="" class="block w-full h-40 sm:h-56 object-cover">
         <h1 class="absolute left-4 bottom-4 rounded-xl bg-slate-950/70 px-4 py-2 text-2xl font-bold !text-white">ห้องประชุม</h1>
     </header>
+    <nav class="flex gap-2 flex-wrap">
+        <a href="{{ route('meeting.calendar') }}" class="{{ $ghost }}">เปิดปฏิทินห้องประชุม</a>
+        <a href="#book" class="{{ $gold }}">จองหรือเปิดห้อง</a>
+        @if ($admin)<a href="{{ route('meeting.control') }}" class="{{ $ghost }}">จัดการทุกห้องและรีเลย์</a>@endif
+    </nav>
+    @if (session('notice'))<p role="status" class="text-emerald-700 dark:text-emerald-300">{{ session('notice') }}</p>@endif
+    @if ($errors->any())<p role="alert" class="text-red-700 dark:text-red-300">{{ $errors->first() }}</p>@endif
 
     @unless ($ready)
         <p class="rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-200 px-4 py-3">ระบบประชุมยังไม่พร้อมใช้งาน สร้างห้องไว้ก่อนได้ แต่ยังเข้าห้องไม่ได้</p>
@@ -51,23 +58,33 @@
                 <a href="https://line.me/R/msg/text/?{{ rawurlencode('ห้องประชุม '.$room->title."\n".$room->inviteUrl()) }}" target="_blank" rel="noopener" class="{{ $ghost }} flex-1 sm:flex-none">ส่งใน LINE</a>
                 <form method="POST" action="{{ route('meeting.end', $room) }}" onsubmit="return confirm('จบและปิดห้องนี้? ลิงก์เดิมจะใช้ไม่ได้อีก')" class="flex-1 sm:flex-none">@csrf<button class="{{ $ghost }} w-full text-red-600 dark:text-red-300">ปิดห้อง</button></form>
             </div>
+            @include('meeting._team')
         </article>
     @endforeach
 
-    <form method="POST" action="{{ route('meeting.store') }}" class="{{ $card }} p-5 space-y-5" x-data="{ sending: false }" @submit="sending = true">
+    <form id="book" method="POST" action="{{ route('meeting.store') }}" class="{{ $card }} p-5 space-y-5 scroll-mt-20" x-data="{ sending: false }" @submit="sending = true">
         @csrf
         <h2 class="text-lg font-bold text-gray-900 dark:text-white">สร้างห้องใหม่</h2>
+        <p class="text-sm text-gray-600 dark:text-gray-300">วันละ {{ $limit->daily_rooms }} ห้อง รวมทุกทีม · ห้องละ {{ $limit->people() }} คน รวมผู้จัด · ปฏิทินจะแสดงชื่อผู้จัดและเวลา</p>
         <div class="grid gap-4 md:grid-cols-[2fr_1fr]" data-tour="network.meeting-rooms.name">
             <label class="block"><span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ชื่อห้อง</span>
                 <input type="text" name="title" maxlength="120" required value="{{ old('title') }}" placeholder="เช่น ประชุมทีมประจำสัปดาห์" class="{{ $input }}">
                 @error('title')<span class="text-sm text-red-600 dark:text-red-300">{{ $message }}</span>@enderror
             </label>
-            <label class="block"><span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">วันเวลานัด (ไม่ใส่ก็ได้)</span>
-                <input type="datetime-local" name="starts_at" value="{{ old('starts_at') }}" class="{{ $input }}">
+            <label class="block"><span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">วันเวลานัด (ไทย) · เว้นว่างเพื่อเปิดทันที</span>
+                <input type="datetime-local" name="starts_at" min="{{ now()->format('Y-m-d\TH:i') }}" value="{{ old('starts_at', $booking ? $booking.'T'.($booking === today()->toDateString() ? min(now()->addMinutes(15), today()->endOfDay())->format('H:i') : '09:00') : '') }}" class="{{ $input }}">
                 @error('starts_at')<span class="text-sm text-red-600 dark:text-red-300">{{ $message }}</span>@enderror
             </label>
         </div>
 
+        <div class="grid gap-4 sm:grid-cols-2 text-sm text-gray-700 dark:text-gray-300">
+            <label>ระยะเวลาที่คาดไว้ (นาที)
+                <input class="{{ $input }}" type="number" name="duration_minutes" min="15" max="720" required value="{{ old('duration_minutes', 60) }}">
+            </label>
+            <label>คาดว่าจะเข้าร่วมกี่คน รวมผู้จัด
+                <input class="{{ $input }}" type="number" name="expected_people" min="1" max="{{ $limit->people() }}" required value="{{ old('expected_people', min(10, $limit->people())) }}">
+            </label>
+        </div>
         <fieldset data-tour="network.meeting-rooms.theme">
             <legend class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">ธีมห้อง เปลี่ยนได้ตลอดระหว่างประชุม</legend>
             <div class="grid grid-cols-3 gap-3">

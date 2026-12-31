@@ -230,6 +230,24 @@
 .mt-choice.primary { background: var(--accent-grad); color: var(--accent-ink); border-color: transparent; }
 .mt-choice b { display: block; font-size: 16px; }
 .mt-choice small { display: block; font-size: 13px; opacity: .85; }
+.mt-tray { border: 1px dashed var(--line-2); padding: 12px; border-radius: 14px; }
+.mt-tray:focus-within { border-color: var(--accent); }
+.mt-filelist { max-height: 36dvh; overflow: auto; }
+.mt-filelist li { display: flex; align-items: center; margin-top: 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+.mt-filelist li.live, .mt-filelist li:hover { border-color: var(--accent); }
+.mt-filepick { flex: 1; min-width: 0; display: grid; grid-template-columns: 20% 1fr auto; align-items: center; gap: 9px; text-align: left; font-size: 14px; padding: 9px 0 9px 9px; }
+.mt-filepick small { color: var(--ink-2); }
+.mt-filepick b { color: var(--accent); font-size: 13px; }
+.mt-filepick:disabled, .mt-filedrop:disabled { opacity: .55; }
+.mt-filedrop { width: 36px; height: 42px; font-size: 21px; }
+.mt-thumb { display: block; background: var(--line); overflow: hidden; aspect-ratio: 16 / 9; border-radius: 5px; }
+.mt-thumb img { width: 100%; }
+.mt-present { width: 100%; height: 100%; display: flex; flex-direction: column; }
+.mt-present > video { flex: 1; min-height: 0; }
+.mt-present-controls { background: var(--panel); padding: 6px 10px; display: grid; gap: 4px; }
+.mt-present-line { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
+.mt-present-line button { flex-shrink: 0; }
+.mt-present-line b { margin-right: auto; }
 .mt-volume { display: flex; align-items: center; gap: 8px; padding: 0 10px; min-height: 42px; }
 .mt-volume input { width: 110px; accent-color: var(--accent); }
 .mt-toast.is-key { background: var(--accent-grad); color: var(--accent-ink); font-weight: 700; font-size: 16px; padding: 14px 22px; }

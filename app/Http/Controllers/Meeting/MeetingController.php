@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Meeting;
 
 use App\Http\Controllers\Controller;
+use App\Models\MeetingLimit;
 use App\Models\MeetingParticipant;
 use App\Models\MeetingRoom;
 use App\Services\Meeting\LiveKitClient;
@@ -11,10 +12,12 @@ use App\Services\Meeting\MeetingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
@@ -36,6 +39,9 @@ class MeetingController extends Controller
         $mine = MeetingRoom::where('host_id', $request->user()->id);
 
         return view('meeting.index', [
+            'limit' => MeetingLimit::current(),
+            'admin' => $request->user()->hasRole('super_admin'),
+            'booking' => $request->validate(['day' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today']])['day'] ?? null,
             'open' => (clone $mine)->where('status', '!=', MeetingRoom::STATUS_ENDED)->latest('id')->limit(50)->get(),
             'ended' => (clone $mine)->where('status', MeetingRoom::STATUS_ENDED)->withCount([
                 'participants as joined_count' => fn ($q) => $q->whereNotNull('joined_at'),
@@ -51,17 +57,22 @@ class MeetingController extends Controller
 
         $data = $request->validate([
             'title' => ['required', 'string', 'max:120'],
-            'starts_at' => ['nullable', 'date'],
+            'starts_at' => ['nullable', 'date_format:Y-m-d\TH:i', 'after_or_equal:'.now()->startOfMinute()->toDateTimeString(), 'before:2038-01-01'],
+            'duration_minutes' => ['nullable', 'integer', 'between:15,720'],
+            'expected_people' => ['nullable', 'integer', 'between:1,10000'],
             'theme' => ['required', Rule::in(array_keys(MeetingRoom::THEMES))],
         ], [
             'title.required' => 'ใส่ชื่อห้องประชุมก่อน',
             'title.max' => 'ชื่อห้องยาวเกิน 120 ตัวอักษร',
-            'starts_at.date' => 'วันเวลานัดไม่ถูกต้อง',
+            'starts_at.date_format' => 'วันเวลานัดไม่ถูกต้อง',
+            'starts_at.after_or_equal' => 'เลือกเวลาตั้งแต่ตอนนี้เป็นต้นไป',
+            'starts_at.before' => 'เลือกวันนัดก่อนปี 2038',
         ]);
         foreach (['waiting_room', 'mute_on_join', 'allow_unmute', 'allow_share', 'multi_device'] as $key) {
             $data[$key] = $request->boolean($key);
         }
 
+        $data['duration_minutes'] ??= 60;
         $room = $this->meetings->create($request->user(), $data);
 
         return redirect()->route('meeting.index')->with('created', $room->code);
@@ -110,6 +121,13 @@ class MeetingController extends Controller
             return response()->json(['state' => $this->meetings->participantFor($room, $request->user())?->state ?? 'denied']);
         }
 
+        if (MeetingLimit::current()->paused) {
+            return response()->json(['state' => 'error', 'message' => 'ผู้ดูแลพักการเข้าห้องชั่วคราว'], 409);
+        }
+        if ($room->duration_minutes && $room->starts_at?->isFuture()) {
+            return response()->json(['state' => 'error', 'message' => 'ยังไม่ถึงเวลานัด '.$room->starts_at->format('d/m/Y H:i').' น.'], 409);
+        }
+
         $participant = $request->boolean('poll')
             ? $this->meetings->participantFor($room, $request->user())
             : $this->meetings->ask($room, $request->user());
@@ -127,6 +145,8 @@ class MeetingController extends Controller
 
         try {
             $pass = $this->meetings->pass($room, $participant, $request->user(), $device);
+        } catch (HttpExceptionInterface $e) {
+            return response()->json(['state' => 'error', 'message' => $e->getMessage()], $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -161,6 +181,19 @@ class MeetingController extends Controller
     }
 
     // ── คำสั่งของหัวห้องและผู้ช่วย ──────────────────────────────
+
+    /** สรุปคุณภาพจาก LiveKit ที่เครื่องผู้ดูแลห้องเห็น ไม่เก็บรายชื่อหรือค่ารายเครื่อง */
+    public function quality(Request $request, MeetingRoom $room): JsonResponse
+    {
+        $this->moderatorOf($request, $room);
+        $counts = $request->validate([
+            'good' => ['required', 'integer', 'between:0,40000'],
+            'poor' => ['required', 'integer', 'between:0,40000'],
+        ]);
+        Cache::put('meeting.quality.'.$room->code, $counts, 75);
+
+        return response()->json(['ok' => true]);
+    }
 
     /** คนที่รออนุมัติอยู่ */
     public function waiting(Request $request, MeetingRoom $room): JsonResponse

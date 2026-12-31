@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -47,7 +49,7 @@ class MeetingRoom extends Model
     ];
 
     protected $fillable = [
-        'code', 'host_id', 'title', 'starts_at', 'status', 'theme',
+        'code', 'host_id', 'title', 'starts_at', 'status', 'theme', 'duration_minutes', 'expected_people',
         'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked', 'multi_device', 'spotlight',
         'slides_path', 'slides_name', 'slides_page', 'slides_showing', 'started_at', 'ended_at',
     ];
@@ -92,6 +94,16 @@ class MeetingRoom extends Model
     public function isEnded(): bool
     {
         return $this->status === self::STATUS_ENDED;
+    }
+
+    /** นับห้องทันทีตามวันสร้าง ยกเลิกก่อนมีคนเข้าไม่กินโควตา */
+    public function scopeScheduledBetween(Builder $query, CarbonInterface $from, CarbonInterface $until): Builder
+    {
+        return $query->where(fn ($q) => $q->where('status', '!=', self::STATUS_ENDED)
+            ->orWhereNotNull('started_at')
+            ->orWhereHas('participants', fn ($p) => $p->whereNotNull('joined_at')))
+            ->where(fn ($q) => $q->where(fn ($booked) => $booked->where('starts_at', '>=', $from)->where('starts_at', '<', $until))
+                ->orWhere(fn ($instant) => $instant->whereNull('starts_at')->where('created_at', '>=', $from)->where('created_at', '<', $until)));
     }
 
     /** ชื่อห้องบนรีเลย์ */
