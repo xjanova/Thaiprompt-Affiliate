@@ -6,21 +6,34 @@
  *   /meeting/{code}     ลิงก์เชิญ = หน้าห้อง (สมาชิกที่ล็อกอินแล้ว)
  */
 
+use App\Http\Controllers\Meeting\MeetingCalendarController;
+use App\Http\Controllers\Meeting\MeetingControlController;
 use App\Http\Controllers\Meeting\MeetingController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->prefix('meeting')->name('meeting.')->controller(MeetingController::class)->group(function () {
     Route::get('/', 'index')->name('index');
     Route::post('/', 'store')->middleware('throttle:20,1,meeting-create')->name('store');
+    Route::get('/calendar', [MeetingCalendarController::class, 'calendar'])->name('calendar');
+    Route::prefix('control')->middleware('throttle:60,1,meeting-control')->controller(MeetingControlController::class)->group(function () {
+        Route::get('/', 'index')->name('control');
+        Route::get('/status', 'status')->name('control.status');
+        Route::post('/settings', 'settings')->name('control.settings');
+        Route::post('/rooms/{room}', 'manage')->name('control.manage');
+    });
 
     Route::prefix('{room}')->where(['room' => '[a-z0-9]{6,16}'])->group(function () {
         Route::get('/', 'show')->name('show');
         Route::post('/join', 'join')->middleware('throttle:60,1,meeting-join')->name('join');
+        Route::post('/connected', 'connected')->middleware('throttle:60,1,meeting-connected')->name('connected');
         Route::post('/hand', 'hand')->middleware('throttle:30,1,meeting-hand')->name('hand');
         Route::get('/slides', 'slides')->name('slides');
+        Route::get('/team', [MeetingCalendarController::class, 'teamList'])->middleware('throttle:60,1,meeting-team')->name('team');
+        Route::post('/invite', [MeetingCalendarController::class, 'invite'])->middleware('throttle:5,1,meeting-invite')->name('invite');
 
         Route::middleware('throttle:240,1,meeting-host')->group(function () {
             Route::get('/waiting', 'waiting')->name('waiting');
+            Route::post('/quality', 'quality')->name('quality');
             Route::post('/update', 'update')->name('update');
             Route::post('/record', 'record')->name('record');
             Route::post('/admit', 'admit')->name('admit');

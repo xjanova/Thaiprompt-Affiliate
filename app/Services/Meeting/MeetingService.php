@@ -2,12 +2,16 @@
 
 namespace App\Services\Meeting;
 
+use App\Models\MeetingLimit;
 use App\Models\MeetingParticipant;
 use App\Models\MeetingRoom;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
@@ -20,19 +24,34 @@ class MeetingService
     /** หนึ่งไอดีเปิดห้องพร้อมกันได้มากสุดกี่เครื่อง (กันคนเดียวกินที่ทั้งห้อง) */
     public const MAX_DEVICES = 4;
 
+    // อายุบัตรครั้งแรกต้องเท่ากับช่วงที่กันเก้าอี้ให้เครื่องที่กำลังเชื่อมต่อ
+    private const SEAT_SECONDS = 90;
+
     public function __construct(private readonly LiveKitClient $relay) {}
 
     /** @param array<string, mixed> $data */
     public function create(User $host, array $data): MeetingRoom
     {
-        $room = MeetingRoom::create(array_merge($data, [
-            'code' => $this->newCode(),
-            'host_id' => $host->id,
-            'status' => MeetingRoom::STATUS_OPEN,
-        ]));
-        $room->participants()->create(['user_id' => $host->id, 'role' => 'host', 'state' => MeetingParticipant::ADMITTED]);
+        return DB::transaction(function () use ($host, $data) {
+            // ทั้งการจองและการแก้โควตาใช้แถวเดียวกัน กันการจองช่องสุดท้ายพร้อมกัน
+            $limit = MeetingLimit::current(true);
+            $day = CarbonImmutable::parse($data['starts_at'] ?? null)->startOfDay();
+            if (MeetingRoom::scheduledBetween($day, $day->addDay())->count() >= $limit->daily_rooms) {
+                throw ValidationException::withMessages(['starts_at' => 'วันนี้เต็มแล้ว เลือกวันอื่นในปฏิทิน']);
+            }
+            if (($data['expected_people'] ?? 1) > $limit->people()) {
+                throw ValidationException::withMessages(['expected_people' => 'รองรับได้สูงสุด '.$limit->people().' คนต่อห้อง']);
+            }
 
-        return $room;
+            $room = MeetingRoom::create(array_merge($data, [
+                'code' => $this->newCode(),
+                'host_id' => $host->id,
+                'status' => MeetingRoom::STATUS_OPEN,
+            ]));
+            $room->participants()->create(['user_id' => $host->id, 'role' => 'host', 'state' => MeetingParticipant::ADMITTED]);
+
+            return $room;
+        });
     }
 
     public function participantFor(MeetingRoom $room, User $user): ?MeetingParticipant
@@ -59,40 +78,57 @@ class MeetingService
     }
 
     /**
-     * เตรียมที่ให้เครื่องนี้ก่อนออกบัตร: ห้องที่ให้เข้าทีละเครื่อง = เครื่องเก่าของไอดีนี้ออกไป
-     *
-     * @return bool false = ไอดีนี้เข้าครบจำนวนเครื่องแล้ว
-     */
-    public function makeSeat(MeetingRoom $room, MeetingParticipant $participant, ?string $device): bool
-    {
-        // เข้าครั้งแรกของห้องนี้ ยังไม่มีเครื่องอื่นแน่นอน
-        if (! $participant->joined_at) {
-            return true;
-        }
-        $others = array_values(array_diff($this->devicesOf($room, $participant), [$participant->identity($device)]));
-        if (! $room->multi_device) {
-            $this->kick($room, $others);
-
-            return true;
-        }
-
-        return count($others) < self::MAX_DEVICES;
-    }
-
-    /**
      * บัตรเข้าห้องของผู้ที่ได้รับอนุญาตแล้ว
      *
      * @return array{url: string, token: string, identity: string}
      */
     public function pass(MeetingRoom $room, MeetingParticipant $participant, User $user, ?string $device = null): array
     {
-        $this->ensureRelayRoom($room);
+        [$room, $until] = DB::transaction(function () use ($room, $participant, $device) {
+            $current = MeetingRoom::lockForUpdate()->findOrFail($room->id);
+            $participant->refresh();
+            abort_if($current->isEnded() || $current->isClosing() || $participant->state !== MeetingParticipant::ADMITTED, 409, 'เข้าห้องนี้ไม่ได้แล้ว');
+            abort_if($current->starts_at?->isFuture(), 409, 'ยังไม่ถึงเวลานัด');
+            abort_if($current->bookingExpired(), 409, 'เลยวันจองแล้ว กรุณาจองห้องใหม่');
+            $limit = MeetingLimit::current();
+            abort_if($limit->paused, 409, 'ผู้ดูแลพักการเข้าห้องชั่วคราว');
+            // ห้ามสร้างห้องเมื่อเลยวันจอง แม้ฐานข้อมูลจะค้างสถานะ live
+            if (! $current->pastBookingDay()) {
+                $this->ensureRelayRoom($current, $limit->people());
+            }
+            $online = $this->online($current, true);
+            $active = $this->activeIds($online);
+            abort_if($current->bookingExpired($active !== []), 409, 'เลยวันจองและไม่มีผู้ประชุมอยู่แล้ว กรุณาจองห้องใหม่');
+            if ($active && ! $current->started_at) {
+                $this->recordAttendance($current, $active);
+            }
+            $devices = collect(array_column($online, 'identity'))
+                ->groupBy(fn (string $identity) => MeetingParticipant::idFromIdentity($identity))->forget(0);
+            if (! $devices->has($participant->id)) {
+                // กันที่ผู้จัดเมื่อรับแขก แต่ผู้จัดที่ยังไม่ได้เข้าต้องผ่านเพดานใหม่ด้วย
+                $reserved = $current->participants()->whereKeyNot($participant->id)
+                    ->where(fn ($q) => $q->where('seat_until', '>', now())->orWhere('role', 'host'))->pluck('id');
+                abort_if($devices->keys()->merge($reserved)->unique()->count() >= $limit->people(), 409, 'ห้องเต็มแล้ว ลองเข้ามาใหม่เมื่อมีที่ว่าง');
+            } else {
+                $others = $devices->get($participant->id)->diff([$participant->identity($device)])->values()->all();
+                if (! $current->multi_device) {
+                    $this->kick($current, $others);
+                } else {
+                    abort_if(count($others) >= self::MAX_DEVICES, 409, 'ไอดีนี้เข้าห้องครบ '.self::MAX_DEVICES.' เครื่องแล้ว ออกจากเครื่องอื่นก่อน');
+                }
+            }
 
-        if ($room->status === MeetingRoom::STATUS_OPEN && $participant->isModerator()) {
-            $room->update(['status' => MeetingRoom::STATUS_LIVE, 'started_at' => $room->started_at ?? now()]);
-        }
-        $participant->forceFill(['joined_at' => $participant->joined_at ?? now()])->save();
+            $until = now()->addSeconds(self::SEAT_SECONDS);
+            if (! $current->pastBookingDay()) {
+                $until = $until->min(($current->starts_at ?? $current->created_at)->copy()->startOfDay()->addDay());
+            }
+            $participant->forceFill(['seat_until' => $until])->save();
 
+            return [$current, $until];
+        });
+
+        $ttl = $until->timestamp - now()->timestamp;
+        abort_if($ttl <= 0, 409, 'หมดเวลาเข้าห้องแล้ว');
         $grant = array_merge(['roomJoin' => true, 'room' => $room->relayName()], $this->permissions($room, $participant));
 
         return [
@@ -104,8 +140,98 @@ class MeetingService
                     'role' => $participant->role,
                     'avatar' => $user->profile_picture_url,
                 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            ]),
+            ], $ttl),
         ];
+    }
+
+    public function confirmConnection(MeetingRoom $room, MeetingParticipant $person, ?string $device): bool
+    {
+        if ($room->isEnded()) {
+            return false;
+        }
+        if ($person->joined_at && $room->started_at) {
+            return true;
+        }
+        $identity = $person->identity($device);
+        try {
+            $peer = $this->relay->call('GetParticipant', $room->relayName(), [
+                'room' => $room->relayName(), 'identity' => $identity,
+            ]);
+        } catch (Throwable $e) {
+            if ($e->getCode() !== 404) {
+                report($e);
+            }
+
+            return false;
+        }
+        if (($peer['identity'] ?? null) !== $identity || ! $this->isActive($peer)) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($room, $person) {
+            $current = MeetingRoom::lockForUpdate()->findOrFail($room->id);
+            if ($current->isEnded()) {
+                return false;
+            }
+            $this->recordAttendance($current, [$person->id]);
+
+            return true;
+        });
+    }
+
+    /** LiveKit รายงานสถานะเป็นชื่อ enum หรือเลขตามรูปแบบ JSON ของรีเลย์ */
+    private function isActive(array $peer): bool
+    {
+        return in_array($peer['state'] ?? null, ['ACTIVE', 2, '2'], true);
+    }
+
+    /** @return array<int, int> */
+    private function activeIds(array $online): array
+    {
+        $active = array_filter($online, fn ($peer) => $this->isActive($peer));
+
+        return array_filter(array_map([MeetingParticipant::class, 'idFromIdentity'], array_column($active, 'identity')));
+    }
+
+    /** null หมายถึงตรวจไม่ได้ แยกจากห้องว่างที่รีเลย์ยืนยันแล้ว */
+    public function hasActiveParticipants(MeetingRoom $room): ?bool
+    {
+        if (! $this->relay->configured()) {
+            return null;
+        }
+        try {
+            return $this->activeIds($this->online($room, true)) !== [];
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
+    /** สำรองกรณีเบราว์เซอร์ส่งคำยืนยันไม่สำเร็จ ใช้เฉพาะสถานะที่รีเลย์ยืนยัน */
+    public function reconcileAttendance(MeetingRoom $room): void
+    {
+        if (! $room->participants()->whereNotNull('seat_until')->whereNull('joined_at')->exists()) {
+            return;
+        }
+        $ids = $this->activeIds($this->online($room));
+        if ($ids) {
+            DB::transaction(function () use ($room, $ids) {
+                $current = MeetingRoom::lockForUpdate()->findOrFail($room->id);
+                if (! $current->isEnded()) {
+                    $this->recordAttendance($current, $ids);
+                }
+            });
+        }
+    }
+
+    /** @param array<int, int> $ids */
+    private function recordAttendance(MeetingRoom $room, array $ids): void
+    {
+        $joined = $room->participants()->whereKey($ids)->whereNull('joined_at')->update(['joined_at' => now()]);
+        if ($joined && ! $room->started_at) {
+            $room->update(['started_at' => now(), 'status' => $room->isClosing() ? MeetingRoom::STATUS_CLOSING : MeetingRoom::STATUS_LIVE]);
+        }
     }
 
     /**
@@ -193,11 +319,11 @@ class MeetingService
     }
 
     /** ปิดไมค์ทุกคนตอนนี้ ยกเว้นหัวห้องและผู้ช่วย — คืนจำนวนไมค์ที่ปิด */
-    public function muteAll(MeetingRoom $room): int
+    public function muteAll(MeetingRoom $room, bool $strict = false): int
     {
         $moderators = $room->participants()->whereIn('role', ['host', 'cohost'])->pluck('id')->all();
         $bodies = [];
-        foreach ($this->online($room) as $person) {
+        foreach ($this->online($room, $strict) as $person) {
             if (! in_array(MeetingParticipant::idFromIdentity($person['identity'] ?? ''), $moderators, true)) {
                 array_push($bodies, ...$this->muteBodies($room, $person));
             }
@@ -262,7 +388,7 @@ class MeetingService
     /** เชิญออกจากห้อง (ทุกเครื่องของคนนั้น) */
     public function remove(MeetingRoom $room, MeetingParticipant $target): void
     {
-        $target->update(['state' => MeetingParticipant::REMOVED, 'mic_allowed' => null, 'share_allowed' => null]);
+        $target->forceFill(['state' => MeetingParticipant::REMOVED, 'mic_allowed' => null, 'share_allowed' => null, 'seat_until' => null])->save();
         $this->kick($room, $this->devicesOf($room, $target));
     }
 
@@ -298,17 +424,38 @@ class MeetingService
     }
 
     /** จบประชุม: ปิดห้องบนรีเลย์ ทุกคนหลุดพร้อมกัน แล้วลบไฟล์สไลด์ */
-    public function end(MeetingRoom $room): void
+    public function end(MeetingRoom $room): bool
     {
-        $slides = $room->slides_path;
-        $room->update([
-            'status' => MeetingRoom::STATUS_ENDED, 'ended_at' => now(),
-            'slides_path' => null, 'slides_name' => null, 'slides_showing' => false,
-        ]);
-        $this->quietly(fn () => $this->relay->call('DeleteRoom', $room->relayName(), ['room' => $room->relayName()]));
+        [$closed, $slides] = DB::transaction(function () use ($room) {
+            $current = MeetingRoom::lockForUpdate()->findOrFail($room->id);
+            if ($current->isEnded()) {
+                return [true, null];
+            }
+
+            // เจ้าของอาจกดปิดทันที ก่อนเบราว์เซอร์ส่งคำยืนยันเข้าใช้งาน
+            $issued = $current->status !== MeetingRoom::STATUS_OPEN || $current->started_at || $current->participants()
+                ->where(fn ($q) => $q->whereNotNull('seat_until')->orWhereNotNull('joined_at'))->exists();
+            if ($issued && ! $current->started_at) {
+                $this->recordAttendance($current, $this->activeIds($this->online($current)));
+            }
+            if ($issued && ! $this->quietly(fn () => $this->relay->call('DeleteRoom', $current->relayName(), ['room' => $current->relayName()]))) {
+                $current->update(['status' => MeetingRoom::STATUS_CLOSING]);
+
+                return [false, null];
+            }
+            $slides = $current->slides_path;
+            $current->update([
+                'status' => MeetingRoom::STATUS_ENDED, 'ended_at' => now(),
+                'slides_path' => null, 'slides_name' => null, 'slides_showing' => false,
+            ]);
+
+            return [true, $slides];
+        });
         if ($slides) {
             Storage::disk('local')->delete($slides);
         }
+
+        return $closed;
     }
 
     /**
@@ -316,11 +463,15 @@ class MeetingService
      *
      * @return array<int, array<string, mixed>>
      */
-    public function online(MeetingRoom $room): array
+    public function online(MeetingRoom $room, bool $strict = false): array
     {
         try {
             return $this->relay->call('ListParticipants', $room->relayName(), ['room' => $room->relayName()])['participants'] ?? [];
         } catch (Throwable $e) {
+            if ($strict) {
+                throw $e;
+            }
+
             return [];
         }
     }
@@ -390,13 +541,13 @@ class MeetingService
         )));
     }
 
-    private function ensureRelayRoom(MeetingRoom $room): void
+    private function ensureRelayRoom(MeetingRoom $room, int $people): void
     {
         $this->relay->call('CreateRoom', $room->relayName(), [
             'name' => $room->relayName(),
             'empty_timeout' => 600,
             'departure_timeout' => 60,
-            'max_participants' => (int) config('meeting.max_participants'),
+            'max_participants' => $people * self::MAX_DEVICES,
             'metadata' => (string) json_encode($room->sharedState(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         ]);
     }
@@ -436,16 +587,17 @@ class MeetingService
         ];
     }
 
-    private function quietly(callable $do): void
+    private function quietly(callable $do): bool
     {
         try {
             $do();
         } catch (Throwable $e) {
-            // ห้องยังไม่เปิดบนรีเลย์ (404) เป็นเรื่องปกติ
-            if ($e->getCode() !== 404) {
-                Log::warning('meeting relay: '.$e->getMessage());
-            }
+            Log::warning('meeting relay: '.$e->getMessage());
+
+            return false;
         }
+
+        return true;
     }
 
     private function newCode(): string

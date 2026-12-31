@@ -1,11 +1,18 @@
 {
+  "__commonjsHelpers-Cpj98o6Y.js": {
+    "file": "assets/_commonjsHelpers-Cpj98o6Y.js",
+    "name": "_commonjsHelpers"
+  },
   "_module.esm-iQWME055.js": {
     "file": "assets/module.esm-iQWME055.js",
     "name": "module.esm"
   },
-  "_pusher-BMDC-VYJ.js": {
-    "file": "assets/pusher-BMDC-VYJ.js",
-    "name": "pusher"
+  "_pusher-e9YNXZz6.js": {
+    "file": "assets/pusher-e9YNXZz6.js",
+    "name": "pusher",
+    "imports": [
+      "__commonjsHelpers-Cpj98o6Y.js"
+    ]
   },
   "_zone-shared-P0qYfUbk.js": {
     "file": "assets/zone-shared-P0qYfUbk.js",
@@ -16,6 +23,15 @@
     "name": "pdf",
     "src": "node_modules/pdfjs-dist/legacy/build/pdf.mjs",
     "isDynamicEntry": true
+  },
+  "node_modules/pptxviewjs/dist/PptxViewJS.es.js": {
+    "file": "assets/PptxViewJS.es-BrYGSqtA.js",
+    "name": "PptxViewJS.es",
+    "src": "node_modules/pptxviewjs/dist/PptxViewJS.es.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "__commonjsHelpers-Cpj98o6Y.js"
+    ]
   },
   "resources/css/admin-royal-skin.css": {
     "file": "assets/admin-royal-skin-C_5Huipe.css",
@@ -33,12 +49,12 @@
     "isEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-BZNyrYCc.css",
+    "file": "assets/app-CkmoInxz.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/css/meeting.css": {
-    "file": "assets/meeting-DVfs3qPV.css",
+    "file": "assets/meeting-TSUYc7eW.css",
     "src": "resources/css/meeting.css",
     "isEntry": true
   },
@@ -62,25 +78,27 @@
     ]
   },
   "resources/js/echo-setup.js": {
-    "file": "assets/echo-setup-1GDG0REj.js",
+    "file": "assets/echo-setup-lOV9p592.js",
     "name": "echo-setup",
     "src": "resources/js/echo-setup.js",
     "isEntry": true,
     "imports": [
-      "_pusher-BMDC-VYJ.js"
+      "_pusher-e9YNXZz6.js",
+      "__commonjsHelpers-Cpj98o6Y.js"
     ]
   },
   "resources/js/echo.js": {
-    "file": "assets/echo-H7-MItBm.js",
+    "file": "assets/echo-DYty8y-y.js",
     "name": "echo",
     "src": "resources/js/echo.js",
     "isEntry": true,
     "imports": [
-      "_pusher-BMDC-VYJ.js"
+      "_pusher-e9YNXZz6.js",
+      "__commonjsHelpers-Cpj98o6Y.js"
     ]
   },
   "resources/js/meeting/room.js": {
-    "file": "assets/room-C7_glz4d.js",
+    "file": "assets/room-QtLOrsKF.js",
     "name": "room",
     "src": "resources/js/meeting/room.js",
     "isEntry": true,
@@ -88,7 +106,8 @@
       "_module.esm-iQWME055.js"
     ],
     "dynamicImports": [
-      "node_modules/pdfjs-dist/legacy/build/pdf.mjs"
+      "node_modules/pdfjs-dist/legacy/build/pdf.mjs",
+      "node_modules/pptxviewjs/dist/PptxViewJS.es.js"
     ]
   },
   "resources/js/mlm-genealogy-v3.js": {

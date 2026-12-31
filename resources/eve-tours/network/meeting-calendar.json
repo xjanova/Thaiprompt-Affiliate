@@ -1,0 +1,23 @@
+{
+  "id": "network.meeting-calendar",
+  "group": "network",
+  "title": "ปฏิทินห้องประชุม",
+  "summary": "ดูวันว่างและตารางของผู้จัดประชุม",
+  "pages": { "web": ["meeting.calendar"], "app": [] },
+  "steps": [
+    {
+      "id": "month",
+      "title": "เลือกวันประชุม",
+      "body": "เลือกวันที่เพื่อดูว่าใครประชุมบ้าง ตัวเลขในช่องคือจำนวนห้องที่ใช้ไปเทียบกับโควตาของวันนั้น",
+      "target": { "web": "network.meeting-calendar.month" },
+      "action": "info"
+    },
+    {
+      "id": "day",
+      "title": "ดูเวลานัดและห้องว่าง",
+      "body": "ถ้าวันนั้นยังว่าง ผู้ที่มีสิทธิ์สร้างห้องกดจองได้เลย ผู้ร่วมประชุมเข้าจากลิงก์เชิญของผู้จัด",
+      "target": { "web": "network.meeting-calendar.day" },
+      "action": "info"
+    }
+  ]
+}

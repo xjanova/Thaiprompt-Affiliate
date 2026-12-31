@@ -25,12 +25,24 @@
         <img src="{{ asset('images/meeting/hero.webp') }}" alt="" class="block w-full h-40 sm:h-56 object-cover">
         <h1 class="absolute left-4 bottom-4 rounded-xl bg-slate-950/70 px-4 py-2 text-2xl font-bold !text-white">ห้องประชุม</h1>
     </header>
+    <nav class="flex gap-2 flex-wrap">
+        <a href="{{ route('meeting.calendar') }}" class="{{ $ghost }}">เปิดปฏิทินห้องประชุม</a>
+        <a href="#book" class="{{ $gold }}">จองหรือเปิดห้อง</a>
+        @if ($admin)<a href="{{ route('meeting.control') }}" class="{{ $ghost }}">จัดการทุกห้องและรีเลย์</a>@endif
+    </nav>
+    @if (session('notice'))<p role="status" class="text-emerald-700 dark:text-emerald-300">{{ session('notice') }}</p>@endif
+    @if ($errors->any())<p role="alert" class="text-red-700 dark:text-red-300">{{ $errors->first() }}</p>@endif
 
     @unless ($ready)
         <p class="rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-200 px-4 py-3">ระบบประชุมยังไม่พร้อมใช้งาน สร้างห้องไว้ก่อนได้ แต่ยังเข้าห้องไม่ได้</p>
     @endunless
 
     @foreach ($open as $room)
+        @php
+            $unverified = $room->status === 'live' && $room->pastBookingDay() && $relayRooms === null;
+            $occupied = ($relayRooms[$room->relayName()]['devices'] ?? 0) > 0;
+            $available = ! $room->isClosing() && ! $room->bookingExpired($occupied);
+        @endphp
         <article class="{{ $card }} p-5 {{ session('created') === $room->code ? 'ring-2 ring-amber-500' : '' }}">
             @if (session('created') === $room->code)
                 <p class="mb-3 font-semibold text-green-700 dark:text-green-300">สร้างห้องแล้ว คัดลอกลิงก์ส่งให้ทีมงานได้เลย</p>
@@ -40,34 +52,55 @@
                 <div class="min-w-0 flex-1">
                     <h3 class="font-bold text-gray-900 dark:text-white truncate">{{ $room->title }}</h3>
                     <p class="text-sm text-gray-600 dark:text-gray-400">
-                        {{ $room->starts_at ? 'นัด '.$room->starts_at->locale('th')->translatedFormat('j M').' '.$room->starts_at->format('H:i').' น.' : 'เปิดเข้าได้ทันที' }}{{ $room->status === 'live' ? ' · กำลังประชุม' : '' }}
+                        @if ($available)
+                            {{ $room->starts_at ? 'นัด '.$room->starts_at->locale('th')->translatedFormat('j M').' '.$room->starts_at->format('H:i').' น.' : 'เปิดเข้าได้ทันที' }}{{ $room->status === 'live' ? ' · กำลังประชุม' : '' }}
+                        @elseif ($unverified)
+                            ยังตรวจสถานะห้องข้ามวันไม่ได้ ลองโหลดหน้าใหม่อีกครั้ง
+                        @else
+                            {{ $room->isClosing() ? 'รีเลย์ยังไม่ยืนยันการปิดห้อง' : 'เลยวันจองแล้ว กรุณาจองห้องใหม่' }}
+                        @endif
                     </p>
                 </div>
             </div>
-            <p class="mt-3 px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-900 text-sm text-gray-700 dark:text-gray-300 break-all select-all">{{ $room->inviteUrl() }}</p>
+            @if ($available)
+                <p class="mt-3 px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-900 text-sm text-gray-700 dark:text-gray-300 break-all select-all">{{ $room->inviteUrl() }}</p>
+            @endif
             <div class="mt-3 flex flex-wrap gap-2" @if ($loop->first) data-tour="network.meeting-rooms.room" @endif>
+                @if ($available)
                 <a href="{{ route('meeting.show', $room) }}" class="{{ $gold }} flex-1 sm:flex-none">เข้าห้อง</a>
                 <button type="button" class="{{ $ghost }} flex-1 sm:flex-none" @click="copy({{ Js::from($room->code) }}, {{ Js::from('ห้องประชุม '.$room->title."\n".($room->starts_at ? $room->starts_at->locale('th')->translatedFormat('j M').' '.$room->starts_at->format('H:i')." น.\n" : '').$room->inviteUrl()) }})"><span x-text="copied === {{ Js::from($room->code) }} ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์เชิญ'">คัดลอกลิงก์เชิญ</span></button>
                 <a href="https://line.me/R/msg/text/?{{ rawurlencode('ห้องประชุม '.$room->title."\n".$room->inviteUrl()) }}" target="_blank" rel="noopener" class="{{ $ghost }} flex-1 sm:flex-none">ส่งใน LINE</a>
-                <form method="POST" action="{{ route('meeting.end', $room) }}" onsubmit="return confirm('จบและปิดห้องนี้? ลิงก์เดิมจะใช้ไม่ได้อีก')" class="flex-1 sm:flex-none">@csrf<button class="{{ $ghost }} w-full text-red-600 dark:text-red-300">ปิดห้อง</button></form>
+                @endif
+                <form method="POST" action="{{ route('meeting.end', $room) }}" onsubmit="return confirm('จบและปิดห้องนี้? ลิงก์เดิมจะใช้ไม่ได้อีก')" class="flex-1 sm:flex-none">@csrf<button class="{{ $ghost }} w-full text-red-600 dark:text-red-300">{{ $room->isClosing() ? 'ลองปิดห้องอีกครั้ง' : 'ปิดห้อง' }}</button></form>
             </div>
+            @includeWhen($available, 'meeting._team')
         </article>
     @endforeach
+    {{ $open->links() }}
 
-    <form method="POST" action="{{ route('meeting.store') }}" class="{{ $card }} p-5 space-y-5" x-data="{ sending: false }" @submit="sending = true">
+    <form id="book" method="POST" action="{{ route('meeting.store') }}" class="{{ $card }} p-5 space-y-5 scroll-mt-20" x-data="{ sending: false }" @submit="sending = true">
         @csrf
         <h2 class="text-lg font-bold text-gray-900 dark:text-white">สร้างห้องใหม่</h2>
+        <p class="text-sm text-gray-600 dark:text-gray-300">วันละ {{ $limit->daily_rooms }} ห้อง รวมทุกทีม · ห้องละ {{ $limit->people() }} คน รวมผู้จัด · ปฏิทินจะแสดงชื่อผู้จัดและเวลา</p>
         <div class="grid gap-4 md:grid-cols-[2fr_1fr]" data-tour="network.meeting-rooms.name">
             <label class="block"><span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ชื่อห้อง</span>
                 <input type="text" name="title" maxlength="120" required value="{{ old('title') }}" placeholder="เช่น ประชุมทีมประจำสัปดาห์" class="{{ $input }}">
                 @error('title')<span class="text-sm text-red-600 dark:text-red-300">{{ $message }}</span>@enderror
             </label>
-            <label class="block"><span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">วันเวลานัด (ไม่ใส่ก็ได้)</span>
-                <input type="datetime-local" name="starts_at" value="{{ old('starts_at') }}" class="{{ $input }}">
+            <label class="block"><span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">วันเวลานัด (ไทย) · เว้นว่างเพื่อเปิดทันที</span>
+                <input type="datetime-local" name="starts_at" min="{{ now()->format('Y-m-d\TH:i') }}" value="{{ old('starts_at', $booking ? $booking.'T'.($booking === today()->toDateString() ? min(now()->addMinutes(15), today()->endOfDay())->format('H:i') : '09:00') : '') }}" class="{{ $input }}">
                 @error('starts_at')<span class="text-sm text-red-600 dark:text-red-300">{{ $message }}</span>@enderror
             </label>
         </div>
 
+        <div class="grid gap-4 sm:grid-cols-2 text-sm text-gray-700 dark:text-gray-300">
+            <label>ระยะเวลาที่คาดไว้ (นาที)
+                <input class="{{ $input }}" type="number" name="duration_minutes" min="15" max="720" required value="{{ old('duration_minutes', 60) }}">
+            </label>
+            <label>คาดว่าจะเข้าร่วมกี่คน รวมผู้จัด
+                <input class="{{ $input }}" type="number" name="expected_people" min="1" max="{{ $limit->people() }}" required value="{{ old('expected_people', min(10, $limit->people())) }}">
+            </label>
+        </div>
         <fieldset data-tour="network.meeting-rooms.theme">
             <legend class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">ธีมห้อง เปลี่ยนได้ตลอดระหว่างประชุม</legend>
             <div class="grid grid-cols-3 gap-3">

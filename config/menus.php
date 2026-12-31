@@ -66,6 +66,15 @@ return [
 
         // 🎥 ห้องประชุมออนไลน์ (2026-12-30)
         [
+            'id' => 'meeting-calendar',
+            'section' => 'daily',
+            'label' => 'ปฏิทินห้องประชุม',
+            'icon' => 'fas fa-calendar-days',
+            'route' => 'meeting.calendar',
+            'order' => 98,
+            'permissions' => [],
+        ],
+        [
             'id' => 'meeting-rooms',
             'section' => 'daily',
             'label' => 'ห้องประชุม',
@@ -1371,6 +1380,14 @@ return [
         ],
 
         // 🎥 ห้องประชุม (2026-12-30) — เปิดห้องได้เฉพาะผู้ดูแลระบบสูงสุด CEO และผู้จัดการเขตที่อนุมัติแล้ว คนอื่นเข้าด้วยลิงก์เชิญ
+        [
+            'id' => 'meeting-calendar',
+            'label' => 'ปฏิทินห้องประชุม',
+            'icon' => '📅',
+            'route' => 'meeting.calendar',
+            'order' => 12,
+            'permissions' => [],
+        ],
         [
             'id' => 'meeting-rooms',
             'label' => 'ห้องประชุม',
