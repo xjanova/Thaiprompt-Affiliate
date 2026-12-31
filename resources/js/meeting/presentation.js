@@ -63,7 +63,7 @@ async function prepare(item) {
 }
 
 // กระดานเดียวต่อการส่งหนึ่งครั้ง วาดแยกจากหน้าควบคุมเพื่อไม่ให้ปุ่ม/ชื่อไฟล์ติดไปด้วย
-function start(item) {
+function start(item, quiet) {
     const video = item.video;
     const board = video ? canvas(1280, 720) : canvas(1600, 900);
     const stream = board.captureStream(video ? 30 : 5);
@@ -81,14 +81,18 @@ function start(item) {
             if (!item.audio) {
                 item.audio = new AudioContext();
                 item.node = item.audio.createMediaElementSource(video);
-                item.node.connect(item.audio.destination);
+                // ปิดเฉพาะลำโพงของเครื่องนี้ได้ โดยไม่ลดเสียงที่ส่งเข้าห้อง
+                item.monitor = item.audio.createGain();
+                item.node.connect(item.monitor);
+                item.monitor.connect(item.audio.destination);
             }
+            item.monitor.gain.value = quiet ? 0 : 1;
             const output = item.audio.createMediaStreamDestination();
             item.node.connect(output);
             stream.addTrack(output.stream.getAudioTracks()[0]);
             video.currentTime = 0;
             const ready = item.audio.resume();
-            return { stream, ready, draw, stop() { item.node.disconnect(output); stop(); } };
+            return { stream, ready, draw, monitor: item.monitor, stop() { item.node.disconnect(output); stop(); } };
         }
         return { stream, draw, stop };
     } catch (e) {
@@ -155,7 +159,7 @@ export function presentation() {
             const version = this.shareVersion;
             let next;
             try {
-                next = start(item);
+                next = start(item, this.quiet);
                 await next.ready;
                 if (version !== this.shareVersion || !await this.publishShare(next.stream, !!item.video) || version !== this.shareVersion) {
                     next.stop();
@@ -168,6 +172,7 @@ export function presentation() {
                 };
                 this.modal = '';
                 if (item.video) {
+                    this.applyFileSound();
                     const v = item.video;
                     const update = () => {
                         if (active !== next) return;
@@ -199,6 +204,10 @@ export function presentation() {
                 this.tray.find(row => row.id === item.id).thumb = thumbnail(next);
             } catch { this.toast('เปิดสไลด์หน้านี้ไม่ได้'); }
             finally { this.slideBusy = false; }
+        },
+
+        applyFileSound() {
+            if (active?.monitor) active.monitor.gain.value = this.quiet ? 0 : 1;
         },
 
         playFile(time) {

@@ -83,7 +83,7 @@ class MeetingCalendarController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function invite(Request $request, MeetingRoom $room, ConsumerTreeReadService $tree, NotificationService $notifications): RedirectResponse
+    public function invite(Request $request, MeetingRoom $room, ConsumerTreeReadService $tree, NotificationService $notifications, MeetingService $meetings): RedirectResponse
     {
         $team = $this->team($request, $room, $tree);
         $ids = $request->validate([
@@ -96,9 +96,13 @@ class MeetingCalendarController extends Controller
         }
 
         $users = $recipients->pluck('user')->unique('id');
-        DB::transaction(function () use ($room, $users, $notifications) {
+        $active = $room->pastBookingDay() ? $meetings->hasActiveParticipants($room) : null;
+        DB::transaction(function () use ($room, $users, $notifications, $active) {
             $current = MeetingRoom::lockForUpdate()->findOrFail($room->id);
-            abort_if($current->isEnded() || $current->isClosing() || $current->bookingExpired(), 409, 'ลิงก์ห้องนี้ใช้ไม่ได้แล้ว');
+            abort_if($current->isEnded() || $current->isClosing() || $current->bookingExpired($active), 409, 'ลิงก์ห้องนี้ใช้ไม่ได้แล้ว');
+            if ($current->pastBookingDay() && $active === null) {
+                throw ValidationException::withMessages(['members' => 'ตรวจสถานะห้องไม่ได้ ยังไม่ได้ส่งคำเชิญ ลองใหม่อีกครั้ง']);
+            }
             $message = $current->title.($current->starts_at ? ' • '.$current->starts_at->format('d/m/Y H:i').' น.' : '');
             foreach ($users as $user) {
                 $notifications->create($user, 'meeting_invite', 'คำเชิญประชุม', $message, ['meeting_room_id' => $current->id], $current->inviteUrl(), 'เข้าห้องประชุม');

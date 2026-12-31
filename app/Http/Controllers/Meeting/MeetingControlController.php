@@ -77,20 +77,20 @@ class MeetingControlController extends Controller
         $now = CarbonImmutable::now();
         $status = [
             'checked' => $now->format('H:i:s'), 'capacity' => $limit->relay_devices, 'paused' => $limit->paused,
-            'forecast' => $this->forecast($now, $limit), 'rooms' => [], 'online' => false,
+            'rooms' => [], 'online' => false,
             'problem' => 'ยังไม่ได้ตั้งค่า LiveKit',
         ];
 
         if ($relay->configured()) {
             try {
                 $start = microtime(true);
-                $rows = $relay->call('ListRooms', '', ['names' => []])['rooms'] ?? [];
+                $rows = $relay->roomStats();
                 $byRoom = $quality = [];
                 $devices = $publishers = 0;
-                foreach ($rows as $row) {
-                    $devices += $count = (int) ($row['num_participants'] ?? $row['numParticipants'] ?? 0);
-                    $publishers += (int) ($row['num_publishers'] ?? $row['numPublishers'] ?? 0);
-                    if (preg_match('/^meet-([a-z0-9]{6,16})$/D', $row['name'] ?? '', $match)) {
+                foreach ($rows as $name => $row) {
+                    $devices += $count = $row['devices'];
+                    $publishers += $row['publishers'];
+                    if (preg_match('/^meet-([a-z0-9]{6,16})$/D', $name, $match)) {
                         $code = $match[1];
                         $byRoom[$code] = $count;
                         if ($count && ($report = Cache::get('meeting.quality.'.$code))) {
@@ -110,19 +110,24 @@ class MeetingControlController extends Controller
             }
         }
 
+        $status['forecast'] = $this->forecast($now, $limit, $status['online'] ? $status['rooms'] : null);
+
         return response()->json($status)->header('Cache-Control', 'private, no-store');
     }
 
     /** หาจุดสูงสุดของจำนวนคนที่คาดไว้ในช่วงนัดซ้อนกัน โดยไม่นับช่วงที่จบตรงกับเวลาเริ่ม */
-    private function forecast(CarbonImmutable $now, MeetingLimit $limit): array
+    private function forecast(CarbonImmutable $now, MeetingLimit $limit, ?array $occupancy): array
     {
         $until = $now->addDay();
         $changes = [];
         $unknown = 0;
         $rooms = MeetingRoom::scheduledBetween($now->subHours(12), $until)
-            ->where('status', '!=', MeetingRoom::STATUS_ENDED)
-            ->get(['starts_at', 'created_at', 'duration_minutes', 'expected_people']);
+            ->whereIn('status', [MeetingRoom::STATUS_OPEN, MeetingRoom::STATUS_LIVE])
+            ->get(['code', 'status', 'starts_at', 'created_at', 'duration_minutes', 'expected_people']);
         foreach ($rooms as $room) {
+            if ($room->bookingExpired($occupancy === null ? null : ($occupancy[$room->code] ?? 0) > 0)) {
+                continue;
+            }
             $start = ($room->starts_at ?? $room->created_at)->toImmutable();
             $end = $start->addMinutes($room->duration_minutes ?? 60);
             if ($end <= $now) {

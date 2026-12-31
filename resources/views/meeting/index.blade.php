@@ -38,7 +38,11 @@
     @endunless
 
     @foreach ($open as $room)
-        @php($available = ! $room->isClosing() && ! $room->bookingExpired())
+        @php
+            $unverified = $room->status === 'live' && $room->pastBookingDay() && $relayRooms === null;
+            $occupied = ($relayRooms[$room->relayName()]['devices'] ?? 0) > 0;
+            $available = ! $room->isClosing() && ! $room->bookingExpired($occupied);
+        @endphp
         <article class="{{ $card }} p-5 {{ session('created') === $room->code ? 'ring-2 ring-amber-500' : '' }}">
             @if (session('created') === $room->code)
                 <p class="mb-3 font-semibold text-green-700 dark:text-green-300">สร้างห้องแล้ว คัดลอกลิงก์ส่งให้ทีมงานได้เลย</p>
@@ -50,6 +54,8 @@
                     <p class="text-sm text-gray-600 dark:text-gray-400">
                         @if ($available)
                             {{ $room->starts_at ? 'นัด '.$room->starts_at->locale('th')->translatedFormat('j M').' '.$room->starts_at->format('H:i').' น.' : 'เปิดเข้าได้ทันที' }}{{ $room->status === 'live' ? ' · กำลังประชุม' : '' }}
+                        @elseif ($unverified)
+                            ยังตรวจสถานะห้องข้ามวันไม่ได้ ลองโหลดหน้าใหม่อีกครั้ง
                         @else
                             {{ $room->isClosing() ? 'รีเลย์ยังไม่ยืนยันการปิดห้อง' : 'เลยวันจองแล้ว กรุณาจองห้องใหม่' }}
                         @endif

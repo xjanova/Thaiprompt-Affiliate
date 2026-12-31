@@ -22,6 +22,7 @@ const SRC = { camera: 1, mic: 2, share: 3 };
 
 // ตัวห้องและแทร็กอยู่นอก Alpine — ถ้าห่อด้วย proxy แล้ว WebRTC จะพัง
 let room = null;
+let confirmedRoom = null;
 let preview = null;
 let wakeLock = null;
 const deck = new SlideDeck();
@@ -36,6 +37,39 @@ let publishingStream = null;
 const shareTracks = (me) => [...me.trackPublications.values()]
     .filter(p => p.source === Track.Source.ScreenShare || p.source === Track.Source.ScreenShareAudio)
     .map(p => p.track).filter(Boolean);
+
+// ลำดับการประกาศจอ ไม่ขึ้นกับลำดับผู้เข้าห้องหรือความเร็วในการรับแทร็ก
+const shareOrder = new WeakMap();
+let shareSequence = 0;
+function noteShare(pub) {
+    if (pub?.source === Track.Source.ScreenShare && !shareOrder.has(pub)) shareOrder.set(pub, ++shareSequence);
+}
+
+function chooseShare(participants) {
+    let selected = null;
+    for (const person of participants) {
+        const me = person === participants[0];
+        for (const pub of person.videoTrackPublications.values()) {
+            if (pub.source !== Track.Source.ScreenShare || !pub.track || pub.isMuted || (!me && !pub.isSubscribed)) continue;
+            // จอที่มีอยู่แล้วเมื่อเข้าห้องไม่มีเหตุการณ์ TrackPublished ให้ใช้เวลาของรีเลย์
+            const order = shareOrder.get(pub) || 0;
+            const time = Number(pub.trackInfo?.version?.unixMicro) || Number(pub.trackName?.match(/^mt-share-(\d+)/)?.[1] || 0) * 1000;
+            if (selected && (order < selected.order || (order === selected.order && time < selected.time))) continue;
+            selected = { person, me, pub, order, time };
+        }
+        if (selected?.me) break;
+    }
+    if (!selected) return null;
+    const { person, me, pub } = selected;
+    // ตอนเปลี่ยนไฟล์คนเดียวกันมีแทร็กเก่าและใหม่ซ้อนกัน จับคู่เสียงตามชื่อชุดที่ส่ง
+    const paired = pub.trackName?.startsWith('mt-share-');
+    const audio = [...person.audioTrackPublications.values()].find(a => a.source === Track.Source.ScreenShareAudio
+        && a.track && !a.isMuted && (me || a.isSubscribed)
+        && (paired ? a.trackName === pub.trackName : !a.trackName?.startsWith('mt-share-')));
+    return { id: person.identity, name: person.name, me, videoSid: pub.trackSid, audioSid: audio?.trackSid, sound: !!audio };
+}
+
+const selectedAudio = (pub, sharer) => pub.source !== Track.Source.ScreenShareAudio || pub.trackSid === sharer?.audioSid;
 let micTrack = null;
 let micSince = 0;
 let micHeard = false;
@@ -70,10 +104,11 @@ const deviceId = (() => {
 const parse = (raw) => { try { return JSON.parse(raw || '{}'); } catch { return {}; } };
 const mobile = () => window.matchMedia('(max-width: 860px)').matches;
 
-async function api(path, body, method = 'POST') {
+async function api(path, body, method = 'POST', signal) {
     const isForm = body instanceof FormData;
     const res = await fetch(boot.base + path, {
         method,
+        signal,
         credentials: 'same-origin',
         headers: {
             Accept: 'application/json',
@@ -396,12 +431,15 @@ document.addEventListener('alpine:init', () => {
             this.tick();
         },
 
-        async confirmConnection(here) {
-            // สัญญาณอาจต่อได้ก่อนรีเลย์รายงาน ACTIVE เล็กน้อย ไม่รอจนไมค์/กล้องเปิด
-            for (let attempt = 0; room === here && attempt < 5; attempt++) {
-                const result = await api('/connected', { device: deviceId }).catch(() => null);
-                if (result?.confirmed || room !== here) return;
-                await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+        async confirmConnection(here, delay = 1000) {
+            if (!here || room !== here || confirmedRoom === here) return;
+            // รีเลย์อาจยังไม่รายงาน ACTIVE หรือ API อาจขาดช่วง ลองต่อจนกว่าจะยืนยันหรือออกจากห้อง
+            const signal = AbortSignal.timeout?.(delay ? 12000 : 2500);
+            const result = await api('/connected', { device: deviceId }, 'POST', signal).catch(() => null);
+            if (room !== here) return;
+            if (result?.confirmed) confirmedRoom = here;
+            if (delay && confirmedRoom !== here) {
+                this._confirm = setTimeout(() => this.confirmConnection(here, Math.min(30000, delay * 2)), delay);
             }
         },
 
@@ -411,9 +449,14 @@ document.addEventListener('alpine:init', () => {
                 RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished,
                 RoomEvent.ParticipantAttributesChanged, RoomEvent.ParticipantMetadataChanged, RoomEvent.ParticipantNameChanged,
                 RoomEvent.TrackStreamStateChanged].forEach((ev) => r.on(ev, again));
+            r.on(RoomEvent.TrackPublished, noteShare);
+            r.on(RoomEvent.LocalTrackPublished, noteShare);
             r.on(RoomEvent.TrackSubscribed, (track) => {
-                if (track.kind === Track.Kind.Audio) part('audio').appendChild(track.attach());
-                if (track.source === Track.Source.ScreenShareAudio) track.setVolume(Number(this.clipVolume));
+                if (track.kind === Track.Kind.Audio) {
+                    const el = track.attach();
+                    el.muted = this.quiet || track.source === Track.Source.ScreenShareAudio;
+                    part('audio').appendChild(el);
+                }
                 this.applySound();
                 this.refresh();
             });
@@ -446,6 +489,8 @@ document.addEventListener('alpine:init', () => {
 
         async onDrop(reason) {
             room = null;
+            confirmedRoom = null;
+            clearTimeout(this._confirm);
             this.cancelShare();
             this.sharing = false;
             this.sharer = null;
@@ -507,7 +552,12 @@ document.addEventListener('alpine:init', () => {
             slots = [];
         },
         back() { this.wantMic = this.moderator || (!this.state.mute_on_join && this.state.allow_unmute); this._retries = 0; this.phase = 'lobby'; this.lobbyError = ''; },
-        async leave() { this.modal = ''; await this.finishRec(); await room?.disconnect(); },
+        async leave() {
+            this.modal = '';
+            const here = room;
+            await Promise.all([this.finishRec(), this.confirmConnection(here, 0)]);
+            if (room === here) await here?.disconnect();
+        },
         async endForAll() {
             this.modal = '';
             await this.finishRec();
@@ -578,15 +628,12 @@ document.addEventListener('alpine:init', () => {
             if (!room) return;
             const all = [room.localParticipant, ...room.remoteParticipants.values()];
             const speaking = new Set(this.speakers);
-            let sharer = null;
+            const sharer = chooseShare(all);
             const devices = all.map((p) => {
                 const meta = parse(p.metadata);
                 const camPub = p.getTrackPublication(Track.Source.Camera);
                 const sharePub = p.getTrackPublication(Track.Source.ScreenShare);
                 const me = p === room.localParticipant;
-                if (sharePub && (me || (!sharer?.me && sharePub.isSubscribed))) {
-                    sharer = { id: p.identity, name: p.name, me, sound: !!p.getTrackPublication(Track.Source.ScreenShareAudio) };
-                }
                 return {
                     id: tileOf(p.identity), src: p.identity, pid: personOf(p.identity), name: p.name || 'สมาชิก', avatar: meta.avatar || '', role: meta.role || 'member', me,
                     mic: p.isMicrophoneEnabled, cam: !!camPub?.track && !camPub.isMuted, speaking: speaking.has(p.identity) && p.isMicrophoneEnabled,
@@ -670,10 +717,13 @@ document.addEventListener('alpine:init', () => {
         },
         /** เสียงที่เครื่องนี้เล่น: เครื่องเงียบ = ไม่เล่นอะไรเลย · ไมค์จากเครื่องอื่นของตัวเองไม่เล่น (วนเข้าไมค์แล้วหอน) นอกจากสั่งเปิดฟัง */
         applySound() {
+            this.applyFileSound();
             if (!room) return;
             const mine = personOf(room.localParticipant.identity);
             room.remoteParticipants.forEach((p) => p.audioTrackPublications.forEach((pub) => {
-                const off = this.quiet || (!this.hearOwn && pub.source === Track.Source.Microphone && personOf(p.identity) === mine);
+                const off = this.quiet || !selectedAudio(pub, this.sharer)
+                    || (!this.hearOwn && pub.source === Track.Source.Microphone && personOf(p.identity) === mine);
+                if (pub.source === Track.Source.ScreenShareAudio) pub.track?.setVolume(off ? 0 : Number(this.clipVolume));
                 pub.track?.attachedElements.forEach((el) => { if (el.muted !== off) el.muted = off; });
             }));
         },
@@ -685,7 +735,8 @@ document.addEventListener('alpine:init', () => {
         /** ต่อภาพเข้าช่องวิดีโอ (เรียกซ้ำได้) */
         bind(el, id, source) {
             const p = room && (room.localParticipant.identity === id ? room.localParticipant : room.remoteParticipants.get(id));
-            const track = p?.getTrackPublication(source === 'share' ? Track.Source.ScreenShare : Track.Source.Camera)?.track;
+            const track = source === 'share' ? p?.trackPublications.get(this.sharer?.videoSid)?.track
+                : p?.getTrackPublication(Track.Source.Camera)?.track;
             if (el._track === track) return;
             el._track?.detach(el);
             el._track = track;
@@ -785,10 +836,11 @@ document.addEventListener('alpine:init', () => {
             video.contentHint = clip ? 'motion' : 'detail';
             // เปลี่ยนจอระหว่างแชร์: ส่งจอใหม่ให้ถึงก่อนแล้วค่อยถอนจอเก่า คนดูจึงไม่เห็นหน้าห้องเด้งกลับมาแวบหนึ่ง
             const old = shareTracks(me);
+            const name = 'mt-share-' + Date.now();
             try {
                 const results = await Promise.allSettled([
-                    me.publishTrack(video, { source: Track.Source.ScreenShare, screenShareEncoding: (clip ? ScreenSharePresets.h720fps30 : ScreenSharePresets.h1080fps15).encoding }),
-                    audio && me.publishTrack(audio, { source: Track.Source.ScreenShareAudio, audioPreset: AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true }),
+                    me.publishTrack(video, { name, source: Track.Source.ScreenShare, screenShareEncoding: (clip ? ScreenSharePresets.h720fps30 : ScreenSharePresets.h1080fps15).encoding }),
+                    audio && me.publishTrack(audio, { name, source: Track.Source.ScreenShareAudio, audioPreset: AudioPresets.musicHighQualityStereo, dtx: false, red: false, forceStereo: true }),
                 ]);
                 if (cancelled() || results.some(r => r.status === 'rejected')) throw new Error();
                 await me.unpublishTracks(old);
@@ -807,7 +859,7 @@ document.addEventListener('alpine:init', () => {
                 this.refresh();
             }
         },
-        setClipVolume() { room?.remoteParticipants.forEach((p) => p.getTrackPublication(Track.Source.ScreenShareAudio)?.track?.setVolume(Number(this.clipVolume))); },
+        setClipVolume() { this.applySound(); },
         publishing: false,
         shareVersion: 0,
         cancelShare(clear = false) {
@@ -895,9 +947,10 @@ document.addEventListener('alpine:init', () => {
             const focus = this.focus;
             return {
                 theme: this.theme, title: this.state.title, focus, tiles: this.tiles.map(card),
-                big: focus === 'share' ? video(this.sharer.id, Track.Source.ScreenShare) : (this.big ? card(this.big) : null),
+                big: focus === 'share' ? who(this.sharer.id)?.trackPublications.get(this.sharer.videoSid)?.track : (this.big ? card(this.big) : null),
                 slide: focus === 'slides' && deck.ready ? deck.still(Math.min(this.page, this.pages || 1)) : null,
-                sounds: room ? [room.localParticipant, ...room.remoteParticipants.values()].flatMap((p) => [...p.audioTrackPublications.values()].map((pub) => pub.track?.mediaStreamTrack)) : [],
+                sounds: room ? [room.localParticipant, ...room.remoteParticipants.values()].flatMap(p => [...p.audioTrackPublications.values()]
+                    .filter(pub => selectedAudio(pub, this.sharer)).map(pub => pub.track?.mediaStreamTrack)) : [],
             };
         },
         async startRec() {

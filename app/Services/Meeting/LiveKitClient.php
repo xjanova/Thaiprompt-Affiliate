@@ -56,12 +56,31 @@ class LiveKitClient
      */
     public function call(string $method, string $room, array $body): array
     {
-        $response = $this->request($room)->post($this->endpoint($method), $body);
-        if ($response->failed()) {
+        $response = $this->request($room)->withoutRedirecting()->post($this->endpoint($method), $body);
+        // เฉพาะ Twirp not_found ของรีเลย์จึงยืนยันได้ว่าห้องหายไปแล้ว
+        if ($response->status() === 404 && $response->json('code') === 'not_found'
+            && in_array($method, ['DeleteRoom', 'ListParticipants'], true)) {
+            return [];
+        }
+        if (! $response->successful() || ! is_array($response->json())) {
             throw new RuntimeException('LiveKit '.$method.' HTTP '.$response->status().' '.mb_substr((string) $response->json('msg'), 0, 120), $response->status());
         }
 
         return (array) $response->json();
+    }
+
+    /** @return array<string, array{devices: int, publishers: int}> สถิติแยกตามชื่อห้องบนรีเลย์ */
+    public function roomStats(array $names = []): array
+    {
+        $rooms = [];
+        foreach ($this->call('ListRooms', '', ['names' => $names])['rooms'] ?? [] as $row) {
+            $rooms[$row['name']] = [
+                'devices' => (int) ($row['num_participants'] ?? $row['numParticipants'] ?? 0),
+                'publishers' => (int) ($row['num_publishers'] ?? $row['numPublishers'] ?? 0),
+            ];
+        }
+
+        return $rooms;
     }
 
     /**

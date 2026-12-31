@@ -37,12 +37,26 @@ class MeetingController extends Controller
         abort_unless($this->access->canHost($request->user()), 403, 'เปิดห้องประชุมได้เฉพาะผู้ดูแลระบบสูงสุด CEO และผู้จัดการเขตที่อนุมัติแล้ว');
 
         $mine = MeetingRoom::where('host_id', $request->user()->id);
+        $open = (clone $mine)->where('status', '!=', MeetingRoom::STATUS_ENDED)->latest('id')->paginate(20)->withQueryString();
+        // ห้องข้ามวันอาจเหลือสถานะ live แม้ทุกคนออกไปแล้ว ตรวจพร้อมกันเฉพาะหน้าปัจจุบัน
+        $overnight = $open->getCollection()
+            ->filter(fn ($room) => $room->status === MeetingRoom::STATUS_LIVE && $room->pastBookingDay())
+            ->map(fn ($room) => $room->relayName())->values()->all();
+        $relayRooms = null;
+        if ($overnight && $this->relay->configured()) {
+            try {
+                $relayRooms = $this->relay->roomStats($overnight);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
 
         return view('meeting.index', [
             'limit' => MeetingLimit::current(),
             'admin' => $request->user()->hasRole('super_admin'),
             'booking' => $request->validate(['day' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today']])['day'] ?? null,
-            'open' => (clone $mine)->where('status', '!=', MeetingRoom::STATUS_ENDED)->latest('id')->paginate(20)->withQueryString(),
+            'open' => $open,
+            'relayRooms' => $relayRooms,
             'ended' => (clone $mine)->where('status', MeetingRoom::STATUS_ENDED)->withCount([
                 'participants as joined_count' => fn ($q) => $q->whereNotNull('joined_at'),
             ])->latest('ended_at')->limit(10)->get(),
@@ -128,7 +142,7 @@ class MeetingController extends Controller
             return response()->json(['state' => 'error', 'message' => $room->isClosing()
                 ? 'กำลังปิดห้องนี้' : 'เลยวันจองแล้ว กรุณาจองห้องใหม่'], 409);
         }
-        if ($room->duration_minutes && $room->starts_at?->isFuture()) {
+        if ($room->starts_at?->isFuture()) {
             return response()->json(['state' => 'error', 'message' => 'ยังไม่ถึงเวลานัด '.$room->starts_at->format('d/m/Y H:i').' น.'], 409);
         }
 
@@ -139,6 +153,14 @@ class MeetingController extends Controller
             return response()->json(['state' => 'denied']);
         }
         if ($participant->state !== MeetingParticipant::ADMITTED) {
+            if ($participant->state === MeetingParticipant::WAITING && $room->pastBookingDay()) {
+                $active = Cache::remember('meeting.overnight.'.$room->id, 5, fn () => $this->meetings->hasActiveParticipants($room));
+                if (! $active) {
+                    return response()->json(['state' => 'error', 'message' => $active === null
+                        ? 'ตรวจสถานะห้องไม่ได้ ลองใหม่อีกครั้ง' : 'เลยวันจองแล้ว กรุณาจองห้องใหม่'], $active === null ? 503 : 409);
+                }
+            }
+
             return response()->json(['state' => $participant->state]);
         }
 
@@ -199,6 +221,7 @@ class MeetingController extends Controller
             'poor' => ['required', 'integer', 'between:0,40000'],
         ]);
         Cache::put('meeting.quality.'.$room->code, $counts, 75);
+        $this->meetings->reconcileAttendance($room);
 
         return response()->json(['ok' => true]);
     }

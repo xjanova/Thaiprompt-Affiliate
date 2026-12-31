@@ -103,11 +103,15 @@ class MeetingRoom extends Model
         return $this->status === self::STATUS_CLOSING;
     }
 
-    /** ห้องที่เริ่มแล้วประชุมต่อข้ามคืนได้ ห้องทันทีใช้วันสร้างเหมือนในปฏิทิน */
-    public function bookingExpired(): bool
+    public function pastBookingDay(): bool
     {
-        return $this->status === self::STATUS_OPEN && ! $this->started_at
-            && ($this->starts_at ?? $this->created_at)->isBefore(today());
+        return ($this->starts_at ?? $this->created_at)->isBefore(today());
+    }
+
+    /** เมื่อยังไม่มีข้อมูลรีเลย์ ให้ตรวจห้อง live อีกครั้งก่อนออกบัตรข้ามวัน */
+    public function bookingExpired(?bool $occupied = null): bool
+    {
+        return $this->pastBookingDay() && ($this->status !== self::STATUS_LIVE || $occupied === false);
     }
 
     /** นับห้องทันทีตามวันสร้าง ยกเลิกก่อนมีคนเข้าไม่กินโควตา */
