@@ -8,6 +8,7 @@ use App\Models\FortuneReading;
 use App\Models\FortuneTellingSetting;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
+use App\Models\Product;
 use App\Models\SmsCheckerDevice;
 use App\Models\SmsPaymentNotification;
 use App\Models\UniquePaymentAmount;
@@ -18,7 +19,9 @@ use App\Services\Payment\CompanyBankAccount;
 use App\Services\Payment\PaymentService;
 use App\Services\PaymentGatewayService;
 use App\Services\SmsPaymentService;
+use App\Services\Wallet\WalletTopupPackageService;
 use App\Support\TransactionGuard;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -116,6 +119,50 @@ class SmsPaymentController extends Controller
     }
 
     /**
+     * แพ็กเกจเก่าเป็น order_payment และอาจอยู่รวมกับสินค้าอื่น
+     * ใช้ยอดที่เติมจริงก่อน ถ้าไม่มีประวัติ (ระบบเก่า) ใช้ยอดเฉพาะแพ็กเกจไม่เกินยอดบิล
+     * ถ้าเติมเต็มยอดออเดอร์ เศษสตางค์ที่ QR เพิ่มเพื่อจับคู่เป็นส่วนของบิลเติมเงินด้วย
+     * รวมใน subquery ต่อออเดอร์เพื่อไม่ให้บิลที่มีหลายรายการถูกนับซ้ำ
+     */
+    private function withTopupAmount(Builder $query): Builder
+    {
+        $least = $query->getConnection()->getDriverName() === 'sqlite' ? 'MIN' : 'LEAST';
+
+        return $query->selectRaw("
+            CASE
+                WHEN type = 'wallet_topup' THEN amount
+                WHEN type = 'order_payment' AND order_id IS NOT NULL THEN
+                    {$least}(amount, COALESCE(
+                        (SELECT CASE WHEN SUM(w.amount) >= o.total_amount THEN payment_transactions.amount ELSE SUM(w.amount) END
+                         FROM wallet_transactions w
+                         JOIN orders o ON o.id = w.reference_id
+                         WHERE w.reference_type = ? AND w.reference_id = payment_transactions.order_id
+                           AND w.status = 'completed' AND w.deleted_at IS NULL
+                         GROUP BY o.total_amount),
+                        (SELECT CASE WHEN SUM(i.total) >= o.total_amount THEN payment_transactions.amount ELSE SUM(i.total) END
+                         FROM order_items i
+                         JOIN orders o ON o.id = i.order_id
+                         JOIN products p ON p.id = i.product_id
+                         JOIN product_categories c ON c.id = p.category_id
+                         WHERE i.order_id = payment_transactions.order_id
+                           AND p.is_virtual = 1 AND c.slug = ?
+                         GROUP BY o.total_amount),
+                        0
+                    ))
+                ELSE 0
+            END AS sms_topup_amount
+        ", [WalletTopupPackageService::REFERENCE_TYPE, Product::WALLET_TOPUP_CATEGORY_SLUG]);
+    }
+
+    /** แยกประเภทสำหรับหน้ารายงานเท่านั้น ยอดและประเภทที่ใช้ตัดบิลยังคงเดิม */
+    private function reportingType(PaymentTransaction $txn, float $topup): string
+    {
+        return $txn->type === 'order_payment' && $topup > 0 && $topup >= (float) $txn->amount
+            ? 'wallet_topup'
+            : $txn->type;
+    }
+
+    /**
      * แปลง PaymentTransaction → RemoteOrderApproval format สำหรับ Android app
      *
      * Android app คาดหวัง format: id, approval_status, confidence,
@@ -135,11 +182,19 @@ class SmsPaymentController extends Controller
             default => 'pending_review',
         };
 
+        // เมื่อจับคู่หรืออนุมัติทีละบิล ยังไม่ได้เลือก sms_topup_amount เหมือนหน้ารายการ
+        $topup = $txn->sms_topup_amount;
+        if ($topup === null && $txn->type === 'order_payment' && $txn->order_id) {
+            $topup = $this->withTopupAmount(PaymentTransaction::whereKey($txn->id))->first()?->sms_topup_amount;
+        }
+        $topup = (float) ($topup ?? ($txn->type === 'wallet_topup' ? $txn->amount : 0));
+
         // ดึง order details (ต้องมี amount เสมอ ไม่ว่าจะมี order หรือไม่)
         // ใช้ transaction_id เป็น order_number หลัก เพื่อให้ Android ส่งกลับ approve ได้ถูกต้อง
         $orderDetails = [
             'order_number' => $txn->transaction_id,
-            'transaction_type' => $txn->type,
+            'transaction_type' => $this->reportingType($txn, $topup),
+            'topup_amount' => $topup,
             'product_name' => null,
             'product_details' => null,
             'quantity' => null,
@@ -1027,16 +1082,23 @@ class SmsPaymentController extends Controller
             });
         }
 
-        $paginated = $query->orderBy('created_at', 'desc')
+        $paginated = $this->withTopupAmount($query->select('payment_transactions.*'))
+            ->orderBy('created_at', 'desc')
             ->paginate($request->input('per_page', 20));
 
         // เติมประเภทให้บิลเก่าในมือถือที่อยู่นอกหน้าล่าสุด โดยจำกัดสิทธิ์ตามร้านเหมือนรายการบิล
         $transactionTypes = [];
+        $transactionTopups = [];
         $typeIds = $request->query('type_ids');
         if (is_string($typeIds) && preg_match('/\A[0-9]{1,10}(?:,[0-9]{1,10}){0,99}\z/', $typeIds)) {
             $history = PaymentTransaction::query();
             $this->applyStoreFilter($history, $device);
-            $transactionTypes = $history->whereIn('id', explode(',', $typeIds))->pluck('type', 'id')->all();
+            $history->whereIn('id', explode(',', $typeIds))->select('id', 'type', 'amount');
+            foreach ($this->withTopupAmount($history)->get() as $bill) {
+                $topup = (float) $bill->sms_topup_amount;
+                $transactionTypes[$bill->id] = $this->reportingType($bill, $topup);
+                $transactionTopups[$bill->id] = $topup;
+            }
         }
 
         // แปลง PaymentTransaction → RemoteOrderApproval format สำหรับ Android app
@@ -1174,6 +1236,7 @@ class SmsPaymentController extends Controller
             'data' => [
                 'data' => $orders,
                 'transaction_types' => (object) $transactionTypes,
+                'transaction_topup_amounts' => (object) $transactionTopups,
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
                 'total' => $paginated->total() + $fortuneReadings->count(),
@@ -2050,7 +2113,8 @@ class SmsPaymentController extends Controller
             $query->where('updated_at', '>', date('Y-m-d H:i:s', $sinceVersion / 1000));
         }
 
-        $transactions = $query->orderBy('updated_at', 'desc')
+        $transactions = $this->withTopupAmount($query->select('payment_transactions.*'))
+            ->orderBy('updated_at', 'desc')
             ->limit($request->input('limit', 100))
             ->get();
 
@@ -2498,11 +2562,12 @@ class SmsPaymentController extends Controller
         $manuallyApproved = max(0, $completedOrders - $autoApproved);
 
         // เติมกระเป๋าแยกจากรายได้ แม้ใช้ช่องทางธนาคารเดียวกับบิลสินค้า
-        $amounts = $baseQuery()->whereBetween('created_at', [$since, $today->copy()->endOfDay()])
+        $completed = $baseQuery()->whereBetween('created_at', [$since, $today->copy()->endOfDay()])
             ->where('status', 'completed')
+            ->select('created_at', 'amount');
+        $amounts = DB::query()->fromSub($this->withTopupAmount($completed), 'bills')
             ->selectRaw('DATE(created_at) as day_key')
-            ->selectRaw("SUM(CASE WHEN type = 'wallet_topup' THEN 0 ELSE amount END) as revenue")
-            ->selectRaw("SUM(CASE WHEN type = 'wallet_topup' THEN amount ELSE 0 END) as topup")
+            ->selectRaw('SUM(amount - sms_topup_amount) as revenue, SUM(sms_topup_amount) as topup')
             ->groupByRaw('DATE(created_at)')
             ->get()->keyBy('day_key');
 
