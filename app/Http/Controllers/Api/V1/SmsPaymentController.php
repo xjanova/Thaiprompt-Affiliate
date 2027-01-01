@@ -139,6 +139,7 @@ class SmsPaymentController extends Controller
         // ใช้ transaction_id เป็น order_number หลัก เพื่อให้ Android ส่งกลับ approve ได้ถูกต้อง
         $orderDetails = [
             'order_number' => $txn->transaction_id,
+            'transaction_type' => $txn->type,
             'product_name' => null,
             'product_details' => null,
             'quantity' => null,
@@ -502,6 +503,7 @@ class SmsPaymentController extends Controller
         // 🛑 (2026-05-06) Pay-Later removed — ไม่มี suffix "ดูก่อนจ่าย" + ไม่ส่ง flag
         $orderDetails = [
             'order_number' => $reading->bill_reference,
+            'transaction_type' => 'fortune_reading',
             'product_name' => $productName,
             'product_details' => $productDetails,
             'quantity' => 1,
@@ -1028,6 +1030,15 @@ class SmsPaymentController extends Controller
         $paginated = $query->orderBy('created_at', 'desc')
             ->paginate($request->input('per_page', 20));
 
+        // เติมประเภทให้บิลเก่าในมือถือที่อยู่นอกหน้าล่าสุด โดยจำกัดสิทธิ์ตามร้านเหมือนรายการบิล
+        $transactionTypes = [];
+        $typeIds = $request->query('type_ids');
+        if (is_string($typeIds) && preg_match('/\A[0-9]{1,10}(?:,[0-9]{1,10}){0,99}\z/', $typeIds)) {
+            $history = PaymentTransaction::query();
+            $this->applyStoreFilter($history, $device);
+            $transactionTypes = $history->whereIn('id', explode(',', $typeIds))->pluck('type', 'id')->all();
+        }
+
         // แปลง PaymentTransaction → RemoteOrderApproval format สำหรับ Android app
         $orders = collect($paginated->items())->map(function ($txn) {
             return $this->transformToOrderApproval($txn);
@@ -1162,6 +1173,7 @@ class SmsPaymentController extends Controller
             'success' => true,
             'data' => [
                 'data' => $orders,
+                'transaction_types' => (object) $transactionTypes,
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
                 'total' => $paginated->total() + $fortuneReadings->count(),
@@ -2457,8 +2469,9 @@ class SmsPaymentController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 401);
         }
 
-        $days = (int) $request->input('days', 7);
-        $since = now()->subDays($days)->startOfDay();
+        $days = max(1, (int) $request->input('days', 7));
+        $today = now()->startOfDay();
+        $since = $today->copy()->subDays($days - 1);
 
         // === Multi-Store Filtering (Strict Mode) ===
         // ทุก device เห็นเฉพาะ stats ของ store ตัวเองเท่านั้น
@@ -2484,32 +2497,35 @@ class SmsPaymentController extends Controller
             ->count();
         $manuallyApproved = max(0, $completedOrders - $autoApproved);
 
-        // ยอดรวม
-        $totalAmount = (float) $baseQuery()->where('created_at', '>=', $since)
+        // เติมกระเป๋าแยกจากรายได้ แม้ใช้ช่องทางธนาคารเดียวกับบิลสินค้า
+        $amounts = $baseQuery()->whereBetween('created_at', [$since, $today->copy()->endOfDay()])
             ->where('status', 'completed')
-            ->sum('amount');
+            ->selectRaw('DATE(created_at) as day_key')
+            ->selectRaw("SUM(CASE WHEN type = 'wallet_topup' THEN 0 ELSE amount END) as revenue")
+            ->selectRaw("SUM(CASE WHEN type = 'wallet_topup' THEN amount ELSE 0 END) as topup")
+            ->groupByRaw('DATE(created_at)')
+            ->get()->keyBy('day_key');
 
         // Daily breakdown
         $dailyBreakdown = [];
         for ($i = $days - 1; $i >= 0; $i--) {
-            $date = now()->subDays($i)->format('Y-m-d');
-            $dayStart = now()->subDays($i)->startOfDay();
-            $dayEnd = now()->subDays($i)->endOfDay();
+            $dayStart = $today->copy()->subDays($i);
+            $date = $dayStart->toDateString();
+            $dayEnd = $dayStart->copy()->endOfDay();
 
             $dayCount = $baseQuery()->whereBetween('created_at', [$dayStart, $dayEnd])->count();
             $dayApproved = $baseQuery()->whereBetween('created_at', [$dayStart, $dayEnd])
                 ->where('status', 'completed')->count();
             $dayRejected = $baseQuery()->whereBetween('created_at', [$dayStart, $dayEnd])
                 ->where('status', 'failed')->count();
-            $dayAmount = (float) $baseQuery()->whereBetween('created_at', [$dayStart, $dayEnd])
-                ->where('status', 'completed')->sum('amount');
 
             $dailyBreakdown[] = [
                 'date' => $date,
                 'count' => $dayCount,
                 'approved' => $dayApproved,
                 'rejected' => $dayRejected,
-                'amount' => $dayAmount,
+                'amount' => (float) ($amounts[$date]->revenue ?? 0),
+                'topup_amount' => (float) ($amounts[$date]->topup ?? 0),
             ];
         }
 
@@ -2522,7 +2538,8 @@ class SmsPaymentController extends Controller
                 'manually_approved' => $manuallyApproved,
                 'pending_review' => $pendingOrders,
                 'rejected' => $failedOrders,
-                'total_amount' => $totalAmount,
+                'total_amount' => round($amounts->sum('revenue'), 2),
+                'total_topup_amount' => round($amounts->sum('topup'), 2),
                 'daily_breakdown' => $dailyBreakdown,
             ],
         ]);
