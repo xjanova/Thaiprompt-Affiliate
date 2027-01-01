@@ -105,7 +105,10 @@ class RiderVehicleLessonsMigrationTest extends TestCase
         $lesson = $gate->lessons()->create(['title' => $source['title'], 'content' => $source['content'], 'type' => 'article', 'youtube_id' => '', 'is_active' => true]);
         $fresh = $lesson->content;
         $questions = (fn () => $this->gateQuestions())->call($photo);
-        $freshQuestions = $gate->questions()->orderBy('question')->get(['question', 'choices', 'correct_index', 'topic'])->toArray();
+        // ลำดับตัวเลือกสลับได้ เทียบชุดตัวเลือกกับข้อความของคำตอบที่ถูก
+        $bank = fn () => $gate->questions()->orderBy('question')->get()
+            ->map(fn ($q) => [$q->question, collect($q->choices)->sort()->values()->all(), $q->choices[$q->correct_index], $q->topic])->all();
+        $freshQuestions = $bank();
 
         foreach ((fn () => $this->gateLessons())->call($photo) as [, $old, $new]) {
             $this->assertStringContainsString($new, $lesson->content);
@@ -117,7 +120,7 @@ class RiderVehicleLessonsMigrationTest extends TestCase
         $this->runDataMigration(self::PHOTO_FILE);
 
         $this->assertSame($fresh, $lesson->fresh()->content);
-        $this->assertSame($freshQuestions, $gate->questions()->orderBy('question')->get(['question', 'choices', 'correct_index', 'topic'])->toArray());
+        $this->assertSame($freshQuestions, $bank());
     }
 
     public function test_lesson_rewritten_by_admin_is_left_alone(): void
