@@ -562,9 +562,24 @@ return [
                 ['label' => 'ติดตามงานสด', 'route' => 'admin.riders.monitor', 'icon' => 'fas fa-tower-broadcast', 'description' => 'งานรอไรเดอร์ + ไรเดอร์ออนไลน์บนแผนที่ รีเฟรชทุก 15 วินาที'],
                 ['label' => 'แผนที่ไรเดอร์', 'route' => 'admin.riders.map', 'icon' => 'fas fa-map-location-dot'],
                 ['label' => 'สถิติงาน', 'route' => 'admin.rider-jobs.statistics', 'icon' => 'fas fa-chart-line'],
-                ['label' => 'แชทและโทรระหว่างออเดอร์', 'route' => 'admin.order-chat.settings', 'icon' => 'fas fa-comments', 'description' => 'เปิด/ปิดแชท-โทรในระบบ วันเก็บรูป/เสียง เวลาโทรสูงสุด'],
                 ['label' => '---', 'route' => null],
                 ['label' => 'ตั้งค่าค่าส่ง', 'route' => 'admin.riders.settings', 'icon' => 'fas fa-gear', 'description' => 'ค่าส่ง ส่วนแบ่งไรเดอร์ การกระจายงาน COD GPS'],
+            ],
+        ],
+
+        // 📞 (2027-01-01) โทรและแชทในระบบ — ลูกค้า ร้าน ไรเดอร์ ช่าง
+        [
+            'id' => 'calls',
+            'section' => 'services',
+            'label' => 'โทรและแชทในระบบ',
+            'icon' => 'fas fa-phone-volume',
+            'route' => null,
+            'order' => 500.5,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'สถิติและสายสด', 'route' => 'admin.calls.index', 'icon' => 'fas fa-chart-line', 'description' => 'สายที่กำลังโทรอยู่ อัตรารับสาย ช่วงเวลาที่โทรมาก'],
+                ['label' => 'ประวัติการโทร', 'route' => 'admin.calls.history', 'icon' => 'fas fa-clock-rotate-left', 'description' => 'ค้นหาสายย้อนหลัง ใครโทรหาใคร คุยนานเท่าไร'],
+                ['label' => 'ตั้งค่าแชทและโทร', 'route' => 'admin.order-chat.settings', 'covers' => ['admin.order-chat.'], 'icon' => 'fas fa-gear', 'description' => 'เปิด/ปิดแชท-โทรในระบบ วันเก็บรูป/เสียง เวลาโทรสูงสุด'],
             ],
         ],
 
