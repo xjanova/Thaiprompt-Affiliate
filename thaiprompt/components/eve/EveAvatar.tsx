@@ -3,6 +3,7 @@
  *
  * crop = ซูมเฉพาะหน้าเป็นวงกลม (แบบเดียวกับการ์ดสอนบนเว็บ) · ไม่ crop = เต็มตัว
  * emotion: idle / talking (ปากขยับ) / thinking / happy · กะพริบตาเองทุก ~4.6 วิ
+ * happy เป็นท่าชั่วครู่ (ตาปิดโค้ง ปากอ้า): ครบ HAPPY_MS หรือพูดจบแล้ว = กลับหน้าปกติเอง ไม่ค้าง
  * เครื่องที่ตั้ง "ลดการเคลื่อนไหว" = ไม่กะพริบ ปากค้างท่าแง้ม (เหมือนเว็บ)
  */
 
@@ -27,6 +28,8 @@ const BODY = require('@/assets/images/eve/eve-body.webp');
 
 const BLINK_EVERY_MS = 4600;
 const BLINK_MS = 140;
+/** หน้าดีใจโชว์นานเท่านี้แล้วกลับหน้าปกติ (เท่ากับ HAPPY_MS ใน eve/widget.blade.php บนเว็บ) */
+const HAPPY_MS = 2600;
 
 export interface EveAvatarProps {
   size: number;
@@ -35,7 +38,25 @@ export interface EveAvatarProps {
   style?: StyleProp<ViewStyle>;
 }
 
-function EveAvatarBase({ size, crop = false, emotion = 'idle', style }: EveAvatarProps) {
+/** อารมณ์ที่วาดจริง — ผู้เรียกส่ง happy ค้างไว้ได้ หน้าไม่ค้างตาม */
+function useShownEmotion(asked: EveEmotion): EveEmotion {
+  const [last, setLast] = useState(asked);
+  const [happyOver, setHappyOver] = useState(false);
+  // ปรับตอนเรนเดอร์ (ไม่ใช่ใน effect) — พูดจบแล้วต้องไม่แวบเป็นหน้าดีใจก่อนกลับหน้าปกติ
+  if (last !== asked) {
+    setLast(asked);
+    setHappyOver(last === 'talking');
+  }
+  useEffect(() => {
+    if (asked !== 'happy' || happyOver) return undefined;
+    const timer = setTimeout(() => setHappyOver(true), HAPPY_MS);
+    return () => clearTimeout(timer);
+  }, [asked, happyOver]);
+  return asked === 'happy' && happyOver ? 'idle' : asked;
+}
+
+function EveAvatarBase({ size, crop = false, emotion: asked = 'idle', style }: EveAvatarProps) {
+  const emotion = useShownEmotion(asked);
   const clipId = `eve-mouth-${useId().replace(/[^\w-]/g, '')}`;
   const [reduced, setReduced] = useState(false);
   const [blinking, setBlinking] = useState(false);
