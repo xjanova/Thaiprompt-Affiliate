@@ -11,7 +11,6 @@
 @section('content')
 @include('admin.riders.partials.v4-kit')
 @php
-    $vehicleIcons = ['motorcycle' => 'fa-motorcycle', 'car' => 'fa-car', 'bicycle' => 'fa-bicycle', 'walk' => 'fa-person-walking'];
     $vehicleNames = \App\Services\RiderAccountService::VEHICLE_TYPES;
     $hasFilter = request()->hasAny(['search', 'status', 'availability', 'vehicle_type', 'needs_review']);
 @endphp
@@ -96,7 +95,7 @@
                                 <div><a href="tel:{{ $rider->phone }}" class="tr-link">{{ $rider->phone }}</a></div>
                                 <div class="text-xs text-tr-muted overflow-hidden text-ellipsis max-w-[220px] whitespace-nowrap">{{ $rider->user?->email ?? '-' }}</div>
                                 <div class="text-xs mt-1">
-                                    <i class="fas {{ $vehicleIcons[$rider->vehicle_type] ?? 'fa-question' }} text-tr-muted"></i>
+                                    <span aria-hidden="true">{{ $rider->vehicle_symbol }}</span>
                                     {{ $rider->vehicle_type_text }} @if ($rider->vehicle_plate)<span class="tr-num text-tr-muted">· {{ $rider->vehicle_plate }}</span>@endif
                                 </div>
                             </td>

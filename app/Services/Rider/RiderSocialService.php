@@ -453,6 +453,7 @@ class RiderSocialService
             // 🎓 ป้าย "ผ่านการอบรมไรเดอร์" (ยังไม่ผ่าน = null · รายการเรียก TrainingBadge::prime ไว้ก่อนแล้ว)
             'training_badge' => TrainingBadge::for((int) $rider->user_id, 'rider'),
             'vehicle_type' => $rider->vehicle_type,
+            'vehicle_symbol' => $rider->vehicle_symbol,
             'vehicle_label' => $this->vehicleLabel($rider),
             'plate_masked' => self::maskPlate($rider->vehicle_plate),
             // 📊 (2026-12-27) อัตรานำส่งสำเร็จ 6 เดือน (แคช 10 นาทีต่อคน)

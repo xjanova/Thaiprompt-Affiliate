@@ -198,7 +198,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::get('/rider/documents/file/{rider}/{type}', [\App\Http\Controllers\Api\V1\RiderApiController::class, 'documentFile'])
         ->middleware(['signed', 'throttle:60,1,api-rider-doc-file'])
         ->whereNumber('rider')
-        ->where('type', 'id_card|driver_license|vehicle_registration|profile')
+        ->where('type', 'id_card|driver_license|vehicle_registration|vehicle_tax|vehicle_insurance|profile')
         ->name('api.v1.rider.documents.file');
 
     // 🔒 (2026-10-29) รูปเอกสาร KYC แบบเดิมของตัวเอง (บัตร/คู่บัตร) — เปิดได้เฉพาะ signed URL อายุ 30 นาที

@@ -56,6 +56,8 @@ class RiderVehicleRequestTest extends TestCase
             'vehicle_type' => 'motorcycle',
             'vehicle_plate' => '1กข 1234',
             'vehicle_registration_image' => 'riders/old/reg.jpg',
+            'vehicle_insurance_image' => 'riders/old/insurance.jpg',
+            'vehicle_insurance_expires_at' => today()->addYear(),
             'driver_license_image' => 'riders/old/lic.jpg',
             'approved_at' => now(),
         ], $overrides))->save();
@@ -105,18 +107,23 @@ class RiderVehicleRequestTest extends TestCase
             ->assertJsonPath('data.types.walk.motor', false);
     }
 
-    public function test_request_needs_new_registration_then_admin_approves(): void
+    public function test_request_needs_insurance_and_accepts_tax_sticker_in_place_of_registration(): void
     {
         Http::fake();
         $rider = $this->makeRider();
         Storage::disk('local')->put('riders/old/reg.jpg', 'old');
         Sanctum::actingAs($rider->user);
 
-        $this->putJson('/api/v1/rider/profile', $this->newBike())->assertOk()
+        $electric = $this->newBike([
+            'vehicle_engine_type' => 'electric', 'vehicle_engine_cc' => null,
+            'vehicle_motor_kw' => 5, 'vehicle_fuel_type' => 'electricity',
+        ]);
+        $this->putJson('/api/v1/rider/profile', $electric)->assertOk()
             ->assertJsonPath('data.vehicle_requested', true)
-            ->assertJsonPath('data.rider.vehicle_request.documents_missing', ['vehicle_registration']);
+            ->assertJsonPath('data.rider.vehicle_symbol', '🏍️')
+            ->assertJsonPath('data.rider.vehicle_request.documents_missing', ['vehicle_registration', 'vehicle_insurance']);
         // กดซ้ำ = คำขอเดิม
-        $this->putJson('/api/v1/rider/profile', $this->newBike())->assertOk();
+        $this->putJson('/api/v1/rider/profile', $electric)->assertOk();
         $this->assertSame(1, RiderVehicleRequest::count());
 
         $request = RiderVehicleRequest::first();
@@ -124,24 +131,43 @@ class RiderVehicleRequestTest extends TestCase
         $this->actingAs($admin)->postJson(route('admin.riders.vehicle-request.approve', $request))
             ->assertStatus(422)->assertJsonPath('code', 'DOCUMENTS_INCOMPLETE');
 
-        // รูปทะเบียนของคันใหม่เข้าไปอยู่กับคำขอ ไม่ทับของคันเดิม และไม่ปิดรับงาน
+        // รูปป้ายภาษีและ พ.ร.บ. ของคันใหม่อยู่กับคำขอจนกว่าจะอนุมัติ
         Sanctum::actingAs($rider->user);
-        $this->postJson('/api/v1/rider/document', ['type' => 'vehicle_registration', 'image' => UploadedFile::fake()->image('new.jpg')])
-            ->assertOk()->assertJsonPath('data.vehicle_request.documents_missing', []);
+        $tax = ['type' => 'vehicle_tax', 'image' => UploadedFile::fake()->image('tax.jpg')];
+        $this->postJson('/api/v1/rider/document', $tax)->assertStatus(422)->assertJsonValidationErrors('expires_at');
+        $this->postJson('/api/v1/rider/document', $tax + ['expires_at' => today()->subDay()->toDateString()])
+            ->assertStatus(422)->assertJsonPath('code', 'INVALID_DOCUMENT_EXPIRY');
+        $expires = today()->addYear()->toDateString();
+        $this->postJson('/api/v1/rider/document', $tax + ['expires_at' => $expires])
+            ->assertOk()->assertJsonPath('data.vehicle_request.documents_missing', ['vehicle_insurance']);
+        $this->postJson('/api/v1/rider/document', [
+            'type' => 'vehicle_insurance', 'image' => UploadedFile::fake()->image('insurance.jpg'), 'expires_at' => $expires,
+        ])->assertOk()->assertJsonPath('data.vehicle_request.documents_missing', []);
         $this->assertSame('riders/old/reg.jpg', $rider->fresh()->vehicle_registration_image);
         $this->assertNull($rider->fresh()->onlineBlockReason());
-        $newPath = $request->fresh()->vehicle_registration_image;
+        $newPath = $request->fresh()->vehicle_tax_image;
 
         $this->actingAs($admin)->get(route('admin.riders.show', $rider))->assertOk()->assertSee('ขอเปลี่ยนรถ รออนุมัติ')->assertSee('2กค 5678');
         $this->actingAs($admin)->get(route('admin.riders.index', ['needs_review' => 1]))->assertOk()->assertSee('ขอเปลี่ยนรถ รออนุมัติ');
-        $this->actingAs($admin)->get(route('admin.riders.vehicle-request.document', [$request, 'vehicle_registration']))->assertOk();
+        $this->actingAs($admin)->get(route('admin.riders.vehicle-request.document', [$request, 'vehicle_tax']))->assertOk();
 
         $this->actingAs($admin)->postJson(route('admin.riders.vehicle-request.approve', $request))->assertOk();
 
         $fresh = $rider->fresh();
         $this->assertSame('2กค 5678', $fresh->vehicle_plate);
-        $this->assertSame(300, $fresh->vehicle_engine_cc);
-        $this->assertSame($newPath, $fresh->vehicle_registration_image);
+        $this->assertSame(5.0, (float) $fresh->vehicle_motor_kw);
+        $this->assertSame('🏍️⚡', $fresh->vehicle_symbol);
+        $this->assertNull($fresh->vehicle_registration_image);
+        $this->assertSame($newPath, $fresh->vehicle_tax_image);
+        $this->assertSame($expires, $fresh->vehicle_insurance_expires_at->toDateString());
+        $this->assertNull($fresh->onlineBlockReason());
+        $fresh->forceFill(['availability' => 'online', 'last_location_update' => now(), 'share_location_consent_at' => now()])->save();
+        $this->assertTrue(Rider::query()->availableForDelivery()->whereKey($fresh->id)->exists());
+        $fresh->forceFill(['vehicle_tax_expires_at' => today()->subDay()])->save();
+        $this->assertFalse(Rider::query()->availableForDelivery()->whereKey($fresh->id)->exists());
+        $this->assertSame('VEHICLE_DOCUMENTS_REQUIRED', $fresh->onlineBlockReason()['code']);
+        $fresh->forceFill(['vehicle_registration_image' => 'riders/reg.jpg', 'vehicle_insurance_expires_at' => today()->subDay()])->save();
+        $this->assertSame('VEHICLE_DOCUMENTS_REQUIRED', $fresh->onlineBlockReason()['code']);
         Storage::disk('local')->assertExists($newPath);
         Storage::disk('local')->assertMissing('riders/old/reg.jpg');
         $this->actingAs($admin)->postJson(route('admin.riders.vehicle-request.approve', $request))->assertStatus(409);

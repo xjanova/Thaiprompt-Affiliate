@@ -124,7 +124,10 @@ class RiderAdminWebTest extends TestCase
 
     public function test_approve_requires_documents_and_admin_views_them_through_private_route(): void
     {
-        $rider = $this->makeRider(['status' => 'pending', 'availability' => 'offline', 'pdpa_consent_at' => now()]);
+        $rider = $this->makeRider([
+            'status' => 'pending', 'availability' => 'offline', 'pdpa_consent_at' => now(),
+            'vehicle_registration_image' => null, 'vehicle_insurance_image' => null, 'vehicle_insurance_expires_at' => null,
+        ]);
 
         $this->actingAs($this->admin)
             ->postJson(route('admin.riders.approve', $rider))
@@ -133,10 +136,11 @@ class RiderAdminWebTest extends TestCase
         $this->assertSame('pending', $rider->fresh()->status);
 
         // ไรเดอร์อัปโหลดเอกสารครบจากหน้าเว็บ (private disk)
-        foreach (['id_card', 'driver_license', 'vehicle_registration', 'profile'] as $type) {
+        foreach (['id_card', 'driver_license', 'vehicle_tax', 'vehicle_insurance', 'profile'] as $type) {
             $this->actingAs($rider->user)
                 ->post(route('user.rider.documents.upload'), [
                     'document_type' => $type,
+                    'expires_at' => today()->addYear()->toDateString(),
                     'document' => UploadedFile::fake()->create($type.'.jpg', 100, 'image/jpeg'),
                 ], ['Accept' => 'application/json'])
                 ->assertOk()
@@ -149,6 +153,7 @@ class RiderAdminWebTest extends TestCase
 
         // เจ้าของเปิดเอกสารตัวเองได้ / แอดมินเปิดได้ / ผู้ใช้อื่นเปิดไม่ได้
         $this->actingAs($rider->user)->get(route('user.rider.documents.file', 'id_card'))->assertOk();
+        $this->actingAs($rider->user)->get(route('user.rider.documents.file', 'vehicle_tax'))->assertOk();
 
         $response = $this->actingAs($this->admin)->get(route('admin.riders.document', [$rider, 'driver_license']));
         $response->assertOk();
@@ -483,6 +488,9 @@ class RiderAdminWebTest extends TestCase
             'last_location_update' => now(),
             'share_location_consent_at' => now(),
             'approved_at' => now(),
+            'vehicle_registration_image' => 'riders/test/registration.jpg',
+            'vehicle_insurance_image' => 'riders/test/insurance.jpg',
+            'vehicle_insurance_expires_at' => today()->addYear(),
         ], $overrides))->save();
 
         $wallet = app(WalletService::class)->getOrCreateWallet($user);

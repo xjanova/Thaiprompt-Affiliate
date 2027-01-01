@@ -459,6 +459,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('assets/js/avatar-crop.js') }}" defer></script>
 @if($pwTurnstile)
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 @endif
@@ -474,8 +475,8 @@ document.addEventListener('alpine:init', () => {
         dirty: !! hasUnsaved,
         busy: false,
 
-        pickAvatar(e) {
-            const file = e.target.files[0];
+        async pickAvatar(e) {
+            let file = e.target.files[0];
             if (! file) return;
             if (! ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
                 window.showNotification('เลือกได้เฉพาะรูป JPG PNG GIF หรือ WebP', 'error');
@@ -484,6 +485,16 @@ document.addEventListener('alpine:init', () => {
             if (file.size > 5 * 1024 * 1024) {
                 window.showNotification('รูปใหญ่เกิน 5MB ลองย่อรูปหรือเลือกรูปอื่น', 'error');
                 return this.clearAvatar();
+            }
+            try {
+                file = await window.cropAvatarInput(e.target);
+            } catch {
+                window.showNotification('เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่', 'error');
+                file = null;
+            }
+            if (!file) {
+                this.preview = null;
+                return;
             }
             const reader = new FileReader();
             reader.onload = (ev) => { this.preview = ev.target.result; };

@@ -136,10 +136,12 @@ class RiderApiController extends Controller
 
             $data = $this->validateRiderInput($request, [
                 'type' => ['required', Rule::in(array_keys(RiderAccountService::DOCUMENT_TYPES))],
+                'expires_at' => ['nullable', 'required_if:type,vehicle_tax,vehicle_insurance', 'date_format:Y-m-d'],
+                'vehicle_target' => ['nullable', Rule::in(['current', 'pending'])],
                 'image' => ['required', 'file', 'mimes:jpeg,jpg,png,webp,heic,heif', 'max:10240'],
             ], [], ['image' => $file]);
 
-            $rider = $this->accounts->storeDocument($rider, $data['type'], $file);
+            $rider = $this->accounts->storeDocument($rider, $data['type'], $file, $data['expires_at'] ?? null, $data['vehicle_target'] ?? null);
 
             return $this->ok([
                 'type' => $data['type'],

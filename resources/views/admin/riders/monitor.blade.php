@@ -123,7 +123,7 @@
                             <span class="tr-num font-bold text-sm" x-text="'#' + job.job_number"></span>
                             <span class="tr-pill" :style="pill(job.status === 'picked_up' || job.status === 'delivering' ? 'violet' : 'info')" x-text="job.status_text"></span>
                         </div>
-                        <div class="text-xs mt-1"><i class="fas fa-motorcycle text-tr-muted w-3.5"></i> <span x-text="job.rider ? job.rider.full_name : 'ไม่มีไรเดอร์'"></span>
+                        <div class="text-xs mt-1"><span aria-hidden="true" x-text="job.rider?.vehicle_symbol"></span> <span x-text="job.rider ? job.rider.full_name : 'ไม่มีไรเดอร์'"></span>
                             <a x-show="job.rider && job.rider.phone" :href="job.rider ? 'tel:' + job.rider.phone : '#'" class="tr-link" @click.stop x-text="job.rider ? job.rider.phone : ''"></a>
                         </div>
                         <div class="flex flex-wrap gap-1 mt-1.5">
@@ -312,7 +312,7 @@
                     this.riderList().forEach((rider) => {
                         const lat = Number(rider.latitude), lng = Number(rider.longitude);
                         if (!W1Map.validPoint(lat, lng)) return;
-                        const m = L.marker([lat, lng], { icon: W1Map.pin(this.riderTone(rider), 'fa-motorcycle', { size: 30, pulse: rider.availability === 'online' && !rider.is_stale }), zIndexOffset: 300 });
+                        const m = L.marker([lat, lng], { icon: W1Map.pin(this.riderTone(rider), 'fa-motorcycle', { size: 30, symbol: rider.vehicle_symbol, pulse: rider.availability === 'online' && !rider.is_stale }), zIndexOffset: 300 });
                         m.bindPopup('<b>' + W1Map.esc(rider.full_name) + '</b><br>' + W1Map.esc(this.riderLabel(rider)) + '<br>' + W1Map.esc(this.ago(rider.last_location_update)) + '<br><a href="' + W1Map.esc(rider.url) + '">โปรไฟล์</a>');
                         m.addTo(this.layers);
                         add(lat, lng);

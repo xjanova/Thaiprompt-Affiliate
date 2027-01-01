@@ -49,6 +49,7 @@ export interface LiveMapMarker {
   latitude: number;
   longitude: number;
   kind: LiveMapMarkerKind;
+  vehicleSymbol?: string | null;
   /** ป้ายเล็กเหนือหมุด (ข้อความล้วน) */
   label?: string | null;
   /** รูปคน (https เท่านั้น) — แสดงเป็นหมุดรูปกลมขอบทองแทนไอคอน */
@@ -254,14 +255,17 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
       var wrap=document.createElement('div');wrap.className='lp';
       if(photo){var img=document.createElement('img');img.alt='';img.referrerPolicy='no-referrer';img.src=photo;img.onerror=function(){img.style.visibility='hidden';};wrap.appendChild(img);}
       else{var ph=document.createElement('div');ph.className='lp-ph';ph.innerHTML=ICONS.me;wrap.appendChild(ph);}
+      if(mk.vehicleSymbol){var vehicle=document.createElement('div');vehicle.className='lp-hearts';vehicle.style.left='100%';vehicle.textContent=mk.vehicleSymbol;wrap.appendChild(vehicle);}
       if(typeof mk.online==='boolean'){var d=document.createElement('div');d.className='lp-dot';d.style.background=mk.online?'${p.success}':'${p.muted}';wrap.appendChild(d);}
       if(typeof mk.hearts==='number'&&isFinite(mk.hearts)){var h=document.createElement('div');h.className='lp-hearts';h.innerHTML=ICONS.heart;h.appendChild(textEl(Math.max(0,Math.round(mk.hearts))));wrap.appendChild(h);}
       return L.divIcon({className:'',html:wrap,iconSize:[46,46],iconAnchor:[23,23],tooltipAnchor:[0,-23]});
     }
     var k=ICONS[mk.kind]&&mk.kind!=='heart'?mk.kind:'pin';
-    return L.divIcon({className:'',html:'<div class="lm lm-'+k+'">'+ICONS[k]+'</div>',iconSize:[36,36],iconAnchor:[18,18],tooltipAnchor:[0,-18]});
+    var pin=document.createElement('div');pin.className='lm lm-'+k;
+    if(mk.vehicleSymbol){pin.textContent=mk.vehicleSymbol;}else{pin.innerHTML=ICONS[k];}
+    return L.divIcon({className:'',html:pin,iconSize:[36,36],iconAnchor:[18,18],tooltipAnchor:[0,-18]});
   }
-  function sigOf(mk){return [mk.kind,mk.photo||'',mk.hearts==null?'':mk.hearts,mk.online==null?'':mk.online].join('|');}
+  function sigOf(mk){return [mk.kind,mk.vehicleSymbol||'',mk.photo||'',mk.hearts==null?'':mk.hearts,mk.online==null?'':mk.online].join('|');}
   function moveTo(m,lat,lng){
     var from=m.getLatLng();
     if(Math.abs(from.lat-lat)<1e-7&&Math.abs(from.lng-lng)<1e-7)return;
@@ -572,6 +576,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
       lat: Number(m.latitude.toFixed(6)),
       lng: Number(m.longitude.toFixed(6)),
       kind: m.kind,
+      vehicleSymbol: m.vehicleSymbol ?? null,
       label: m.label ? String(m.label).slice(0, 60) : null,
       photo: safePhotoUrl(m.photoUrl),
       hearts: typeof m.hearts === 'number' && Number.isFinite(m.hearts) ? Math.max(0, Math.round(m.hearts)) : null,

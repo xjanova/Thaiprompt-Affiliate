@@ -358,6 +358,7 @@ export interface StoreRiderCandidate {
   photo_url: string | null;
   verified: boolean;
   vehicle_label: string;
+  vehicle_symbol?: string | null;
   plate_masked: string | null;
   hearts_total: number;
   rating: number | null;

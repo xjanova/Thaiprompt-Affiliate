@@ -358,8 +358,8 @@ export const heartsToLock = (heartsFromMe: number | null | undefined, minHearts:
   Math.max(0, minHearts - Math.max(0, Math.round(heartsFromMe ?? 0)));
 
 /** ชื่อรถสั้นๆ ของไรเดอร์ */
-export const vehicleText = (rider: Pick<PersonCard, 'vehicle_label' | 'vehicle_type'>): string | null => {
-  if (rider.vehicle_label) return rider.vehicle_label;
+export const vehicleText = (rider: Pick<PersonCard, 'vehicle_label' | 'vehicle_type' | 'vehicle_symbol'>): string | null => {
+  if (rider.vehicle_label) return [rider.vehicle_symbol, rider.vehicle_label].filter(Boolean).join(' ');
   switch (rider.vehicle_type) {
     case 'motorcycle':
       return 'มอเตอร์ไซค์';

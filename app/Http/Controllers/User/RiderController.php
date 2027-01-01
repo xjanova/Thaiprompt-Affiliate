@@ -286,10 +286,12 @@ class RiderController extends Controller
 
             $data = $this->validateRiderInput($request, [
                 'document_type' => ['required', Rule::in(array_keys(RiderAccountService::DOCUMENT_TYPES))],
+                'expires_at' => ['nullable', 'required_if:document_type,vehicle_tax,vehicle_insurance', 'date_format:Y-m-d'],
+                'vehicle_target' => ['nullable', Rule::in(['current', 'pending'])],
                 'document' => ['required', 'file', 'mimes:jpeg,jpg,png,webp,heic,heif', 'max:10240'],
             ]);
 
-            $rider = $this->accounts->storeDocument($rider, $data['document_type'], $request->file('document'));
+            $rider = $this->accounts->storeDocument($rider, $data['document_type'], $request->file('document'), $data['expires_at'] ?? null, $data['vehicle_target'] ?? null);
 
             return [
                 'อัปโหลดเอกสารสำเร็จ',

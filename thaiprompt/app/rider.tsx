@@ -549,7 +549,7 @@ export default function RiderScreen() {
               <View style={styles.flex}>
                 <Text style={[typography.serif, { color: heroText }]}>{statusLook.title}</Text>
                 <Text style={[typography.caption, { color: heroSub }]}>
-                  {rider.vehicle_type_text}
+                  {[rider.vehicle_symbol, rider.vehicle_type_text].filter(Boolean).join(' ')}
                   {rider.vehicle_plate ? ` · ${rider.vehicle_plate}` : ''}
                 </Text>
               </View>

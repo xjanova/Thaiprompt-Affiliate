@@ -79,7 +79,7 @@ class StorePickDispatchModeTest extends TestCase
         $user = User::factory()->create();
         $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save();
 
-        $rider = Rider::create([
+        $rider = Rider::forceCreate([
             'user_id' => $user->id,
             'full_name' => 'ไรเดอร์ '.$user->id,
             'phone' => '08'.str_pad((string) $user->id, 8, '0', STR_PAD_LEFT),
@@ -92,6 +92,9 @@ class StorePickDispatchModeTest extends TestCase
             'last_location_update' => now(),
             'share_location_consent_at' => now(),
             'approved_at' => now(),
+            'vehicle_registration_image' => 'riders/test/registration.jpg',
+            'vehicle_insurance_image' => 'riders/test/insurance.jpg',
+            'vehicle_insurance_expires_at' => today()->addYear(),
         ]);
 
         app(WalletService::class)->getOrCreateWallet($user)->forceFill(['balance' => 500])->save();

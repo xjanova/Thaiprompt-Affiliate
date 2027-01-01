@@ -29,7 +29,7 @@ import { normalizeRiderHandoverData, withHandoverClock, type RiderHandoverData }
 export type RiderAccountStatus = 'pending' | 'approved' | 'rejected' | 'suspended' | 'inactive';
 export type RiderAvailability = 'online' | 'offline' | 'busy';
 export type RiderVehicleType = 'motorcycle' | 'car' | 'bicycle' | 'walk';
-export type RiderDocumentType = 'id_card' | 'driver_license' | 'vehicle_registration' | 'profile';
+export type RiderDocumentType = 'id_card' | 'driver_license' | 'vehicle_registration' | 'vehicle_tax' | 'vehicle_insurance' | 'profile';
 
 export type RiderJobStatus =
   | 'pending'
@@ -98,6 +98,7 @@ export interface RiderStatus {
   province: string | null;
   district: string | null;
   vehicle_type: RiderVehicleType;
+  vehicle_symbol?: string | null;
   vehicle_type_text: string;
   vehicle_plate: string | null;
   vehicle_brand: string | null;
@@ -317,7 +318,7 @@ export interface RiderDocumentUploadResponse {
 }
 
 export interface RiderDocumentsResponse {
-  documents: Array<{ type: RiderDocumentType; label: string; uploaded: boolean; required: boolean; url: string | null }>;
+  documents: Array<{ type: RiderDocumentType; label: string; uploaded: boolean; required: boolean; url: string | null; expires_at?: string | null }>;
   required: RiderDocumentType[];
   missing: RiderDocumentType[];
   complete: boolean;
@@ -737,10 +738,13 @@ export const registerRider = (body: RiderRegisterBody): Promise<ApiResult<RiderR
 /** POST /rider/document (multipart: type + image) — อัปซ้ำ = แทนไฟล์เดิม */
 export const uploadRiderDocument = (
   type: RiderDocumentType,
-  imageUri: string
+  imageUri: string,
+  options: { expiresAt?: string; vehicleTarget?: 'current' | 'pending' } = {},
 ): Promise<ApiResult<RiderDocumentUploadResponse>> => {
   const form = new FormData();
   form.append('type', type);
+  if (options.expiresAt) form.append('expires_at', options.expiresAt);
+  if (options.vehicleTarget) form.append('vehicle_target', options.vehicleTarget);
   form.append('image', fileFromUri(imageUri, type) as unknown as Blob);
   return apiUpload<RiderDocumentUploadResponse>('/rider/document', form);
 };

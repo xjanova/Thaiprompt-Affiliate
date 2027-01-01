@@ -102,7 +102,7 @@ class RiderApiTest extends TestCase
         $this->assertEqualsWithDelta(150.5, $data['wallet_balance'], 0.001);
         $this->assertTrue($data['can_accept_jobs']);
         $this->assertNull($data['block_reason']);
-        $this->assertSame(['id_card', 'driver_license', 'vehicle_registration', 'profile'], array_keys($data['documents']));
+        $this->assertSame(['id_card', 'driver_license', 'vehicle_registration', 'vehicle_tax', 'vehicle_insurance', 'profile'], array_keys($data['documents']));
         $this->assertArrayHasKey('location_consent', $data['permissions']);
         $this->assertArrayHasKey('verified', $data['kyc']);
     }
@@ -223,7 +223,7 @@ class RiderApiTest extends TestCase
             ->assertJsonPath('data.vehicle_requested', true)
             ->assertJsonPath('data.rider.vehicle_type', 'bicycle')
             ->assertJsonPath('data.rider.vehicle_request.status', 'pending')
-            ->assertJsonPath('data.rider.vehicle_request.documents_missing', ['vehicle_registration', 'driver_license'])
+            ->assertJsonPath('data.rider.vehicle_request.documents_missing', ['vehicle_registration', 'vehicle_insurance', 'driver_license'])
             ->assertJsonPath('data.rider.documents_pending_review', false);
 
         // เบอร์และความชอบงานบันทึกทันที · รถเดิมไม่เปลี่ยน และยังรับงานต่อได้ (เจ้าของตัดสิน 2026-12-28)
@@ -703,6 +703,9 @@ class RiderApiTest extends TestCase
             'last_location_update' => now(),
             'share_location_consent_at' => now(),
             'approved_at' => now(),
+            'vehicle_registration_image' => 'riders/test/registration.jpg',
+            'vehicle_insurance_image' => 'riders/test/insurance.jpg',
+            'vehicle_insurance_expires_at' => today()->addYear(),
         ], $overrides))->save();
 
         app(WalletService::class)->getOrCreateWallet($user);

@@ -160,6 +160,7 @@ class DeliveryTrackingService
             'rider' => $rider ? [
                 'name' => $rider->full_name,
                 'vehicle_type' => $rider->vehicle_type,
+                'vehicle_symbol' => $rider->vehicle_symbol,
                 'vehicle_type_text' => $rider->vehicle_type_text,
                 'vehicle_plate' => $rider->vehicle_plate,
                 'phone' => $rider->phone,

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Exceptions\RiderJobException;
+use App\Services\Rider\VehicleDocuments;
+use App\Services\Rider\VehicleSpec;
 use App\Services\Classroom\TrainingGate;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\Ekyc\EkycGate;
@@ -130,6 +132,8 @@ class Rider extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'vehicle_insurance_expires_at' => 'date',
+        'vehicle_tax_expires_at' => 'date',
         'hearts_count' => 'integer',  // ไรเดอร์รอบ 2
         'show_on_nearby' => 'boolean',  // ไรเดอร์รอบ 2
         'birth_date' => 'date',
@@ -294,6 +298,8 @@ class Rider extends Model
         $query->approved()
             ->whereNull('suspended_at')
             ->where('availability', 'online')
+            ->whereNull('documents_changed_at')
+            ->where(fn ($q) => VehicleDocuments::eligible($q))
             ->whereNotNull('share_location_consent_at')
             ->where('last_location_update', '>=', now()->subMinutes(max(1, $config->intSetting('rider.location_fresh_minutes'))))
             ->where(function ($q) {
@@ -412,13 +418,33 @@ class Rider extends Model
      */
     public function getVehicleTypeTextAttribute(): string
     {
-        return match ($this->vehicle_type) {
+        $type = match ($this->vehicle_type) {
             'motorcycle' => 'มอเตอร์ไซค์',
             'car' => 'รถยนต์',
             'bicycle' => 'จักรยาน',
             'walk' => 'เดินเท้า',
             default => 'ไม่ระบุ',
         };
+
+        return $this->isElectricVehicle() ? $type.'ไฟฟ้า' : $type;
+    }
+
+    public function getVehicleSymbolAttribute(): string
+    {
+        $symbol = match ($this->vehicle_type) {
+            'motorcycle' => '🏍️',
+            'car' => '🚗',
+            'bicycle' => '🚲',
+            'walk' => '🚶',
+            default => '📍',
+        };
+
+        return $symbol.($this->isElectricVehicle() ? '⚡' : '');
+    }
+
+    private function isElectricVehicle(): bool
+    {
+        return VehicleSpec::isMotor($this->vehicle_type) && $this->vehicle_engine_type === 'electric';
     }
 
     /**
@@ -539,6 +565,10 @@ class Rider extends Model
         // (กันเปลี่ยนเป็นมอเตอร์ไซค์โดยไม่มีใบขับขี่ หรือเปลี่ยนรูปบัตรเป็นของคนอื่นแล้ววิ่งงานต่อ)
         if ($this->getAttribute('documents_changed_at') !== null) {
             return ['code' => 'DOCUMENTS_REVIEW_PENDING', 'message' => 'เอกสารหรือยานพาหนะที่เปลี่ยนใหม่รอทีมงานตรวจสอบ ระหว่างนี้ยังรับงานไม่ได้'];
+        }
+
+        if (VehicleSpec::isMotor($this->vehicle_type) && VehicleDocuments::missing($this) !== []) {
+            return ['code' => 'VEHICLE_DOCUMENTS_REQUIRED', 'message' => 'กรุณาอัปโหลด พ.ร.บ. ที่ยังใช้ได้ และหน้าเล่มทะเบียนหรือป้ายภาษีที่ยังใช้ได้ในหน้าเอกสารไรเดอร์'];
         }
 
         // (2026-10-13) ด่าน eKYC ฝั่งเซิร์ฟเวอร์ — ไม่ขึ้นกับ header แอป ครอบทุกช่องทาง (API/เว็บ/LINE/แอดมินมอบหมาย)

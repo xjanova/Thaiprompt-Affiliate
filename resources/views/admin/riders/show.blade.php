@@ -188,6 +188,9 @@
                             <span class="flex items-center gap-1.5 text-xs font-semibold mt-1.5">
                                 <i class="fas fa-magnifying-glass-plus text-tr-muted"></i> {{ $doc['label'] }}
                             </span>
+                            @if ($doc['expires_at'])
+                                <span class="block text-xs {{ $doc['uploaded'] ? 'text-tr-muted' : 'text-tr-danger' }}">หมดอายุ {{ $doc['expires_at'] }}</span>
+                            @endif
                         </button>
                     @else
                         <div>
@@ -395,7 +398,7 @@
             if (!el || !window.W1Map) return;
             const point = @js([$lastLocation['latitude'], $lastLocation['longitude']]);
             const map = W1Map.create(el, { center: point, zoom: 15, scrollWheelZoom: false });
-            L.marker(point, { icon: W1Map.pin(@js($lastLocation['is_stale'] ? 'warn' : 'ok'), 'fa-motorcycle', { pulse: @js(! $lastLocation['is_stale']) }) })
+            L.marker(point, { icon: W1Map.pin(@js($lastLocation['is_stale'] ? 'warn' : 'ok'), 'fa-motorcycle', { symbol: @js($rider->vehicle_symbol), pulse: @js(! $lastLocation['is_stale']) }) })
                 .addTo(map)
                 .bindPopup(W1Map.esc(@js($rider->full_name)) + '<br>' + W1Map.esc(@js('อัปเดต '.($lastLocation['updated_ago'] ?? '-'))));
         });

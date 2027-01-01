@@ -2112,7 +2112,7 @@ Route::prefix('riders')->name('riders.')->group(function () {
 
     // 🔐 เปิดไฟล์เอกสารไรเดอร์จาก private disk (แอดมินเท่านั้น)
     Route::get('/{rider}/document/{type}', [RiderController::class, 'document'])
-        ->where('type', 'id_card|driver_license|vehicle_registration|profile')
+        ->where('type', 'id_card|driver_license|vehicle_registration|vehicle_tax|vehicle_insurance|profile')
         ->name('document');
 
     // ตรวจเอกสารที่ไรเดอร์เปลี่ยนหลังอนุมัติแล้ว
@@ -2120,7 +2120,7 @@ Route::prefix('riders')->name('riders.')->group(function () {
 
     // 🛵 คำขอเปลี่ยนรถของไรเดอร์ที่อนุมัติแล้ว: ดูรูปที่แนบ / อนุมัติ / ไม่อนุมัติ
     Route::get('/vehicle-requests/{vehicleRequest}/document/{type}', [RiderController::class, 'vehicleRequestDocument'])
-        ->where('type', 'driver_license|vehicle_registration')
+        ->where('type', 'driver_license|vehicle_registration|vehicle_tax|vehicle_insurance')
         ->name('vehicle-request.document');
     Route::post('/vehicle-requests/{vehicleRequest}/approve', [RiderController::class, 'approveVehicleRequest'])->name('vehicle-request.approve');
     Route::post('/vehicle-requests/{vehicleRequest}/reject', [RiderController::class, 'rejectVehicleRequest'])->name('vehicle-request.reject');
