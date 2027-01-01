@@ -19,6 +19,16 @@
 
 ## สร้างไฟล์
 
+ติดตั้ง Google Chrome แล้วรันคำสั่งนี้จากโฟลเดอร์หลักของโครงการด้วย Python เครื่องเดียวกับที่ใช้สร้างป้าย
+
+```powershell
+python -m pip install -r docs/promo/vinyl-partner-shop/requirements.txt
+```
+
+รายการนี้รวม `playwright`, `qrcode`, `Pillow`, `numpy` และ `opencv-python-headless` (โมดูล `cv2` สำหรับเตรียมภาพด้วย `assets.py`)
+
+สร้างป้ายกลาง
+
 ```powershell
 python docs/promo/vinyl-partner-shop/build.py
 ```
@@ -30,7 +40,10 @@ python docs/promo/vinyl-partner-shop/build.py --name "ชื่อร้าน" 
 ```
 
 ร้าน e-commerce = `/store/{slug}` · ร้านตลาดไทยพร้อม = `/taladsod/seller/{id}`
-ไฟล์ออกที่ `out/` (ใส่ชื่อร้าน = `out/ชื่อร้าน/`) ไม่เข้า git · ต้องมี Google Chrome, `playwright`, `qrcode`, `Pillow`
+
+ป้ายกลางอยู่ใน `out/` ส่วนป้ายที่ระบุชื่อร้านหรือลิงก์เฉพาะอยู่ใน `out/ชื่อร้าน-รหัส/` (ใช้ `shop` ถ้าไม่มีชื่อที่ใช้ได้) สคริปต์แสดงตำแหน่งเมื่อทำเสร็จ โฟลเดอร์นี้ไม่เข้า Git
+
+รหัสคำนวณจากชื่อร้านและ URL ของ QR จึงแยกร้านที่ชื่อไฟล์ซ้ำกันได้ เช่น `A/B` กับ `A:B` ถ้าใช้ชื่อและ URL เดิมจะเขียนทับเฉพาะชุดเดิม
 
 ## ส่งร้านพิมพ์
 

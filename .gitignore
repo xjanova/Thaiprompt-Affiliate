@@ -1,5 +1,13 @@
 # Laravel
 /node_modules
+
+# Local launch paths, private storage and confidential document sources/exports
+/.claude/launch.json
+/storage/app/private/
+/docs/mou/
+/docs/MOU-*.pdf
+/docs/Thaiprompt-management-bylaws-*.pdf
+
 /public/hot
 /public/storage
 /storage/*.key
