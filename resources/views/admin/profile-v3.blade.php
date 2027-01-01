@@ -61,6 +61,7 @@
     </div>
 </div>
 
+<script src="{{ asset('assets/js/avatar-crop.js') }}" defer></script>
 <script>
 function profileManager() {
     const say = (type, message) => window.dispatchEvent(new CustomEvent('notify', { detail: { type, message } }));
@@ -85,8 +86,8 @@ function profileManager() {
         /**
          * จัดการเมื่อเลือกไฟล์ avatar ใหม่
          */
-        handleAvatarChange(event) {
-            const file = event.target.files[0];
+        async handleAvatarChange(event) {
+            let file = event.target.files[0];
 
             if (!file) {
                 return;
@@ -108,6 +109,17 @@ function profileManager() {
             }
 
             // เก็บไฟล์และแสดง preview
+            try {
+                file = await window.cropAvatarInput(event.target);
+            } catch {
+                say('error', 'เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่');
+                file = null;
+            }
+            if (!file) {
+                this.avatarPreview = null;
+                this.avatarFile = null;
+                return;
+            }
             this.avatarFile = file;
             const reader = new FileReader();
             reader.onload = (e) => {

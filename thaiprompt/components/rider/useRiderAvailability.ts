@@ -96,6 +96,14 @@ export const useRiderAvailability = (flow: RiderPermissionFlow) => {
           return false;
         }
 
+        if (blockCode === 'VEHICLE_DOCUMENTS_REQUIRED') {
+          Alert.alert('กรุณาตรวจเอกสารรถ', result.message, [
+            { text: 'ไว้ก่อน', style: 'cancel' },
+            { text: 'ไปหน้าเอกสาร', onPress: () => router.navigate('/rider-documents' as never) },
+          ]);
+          return false;
+        }
+
         if (blockCode === 'DOCUMENTS_REVIEW_PENDING') {
           Alert.alert(
             'เอกสารกำลังรอตรวจ',

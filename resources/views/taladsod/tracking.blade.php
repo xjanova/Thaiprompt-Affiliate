@@ -73,6 +73,7 @@
         'status' => $status,
         'statusText' => $statusText,
         'reasonText' => $reasonText,
+        'vehicleSymbol' => $rider?->vehicle_symbol,
         'rider' => $available ? ['lat' => (float) $location['latitude'], 'lng' => (float) $location['longitude'], 'updated_at' => $location['updated_at'] ?? null] : null,
         'etaMinutes' => $location['eta_minutes'] ?? null,
         'etaTarget' => $location['eta_target'] ?? null,
@@ -179,7 +180,7 @@
                             @if($riderPhotoUrl)
                                 <img src="{{ $riderPhotoUrl }}" alt="รูปไรเดอร์" loading="lazy">
                             @else
-                                <i class="fas {{ $rw::vehicleIcon($rider->vehicle_type) }}" aria-hidden="true"></i>
+                                <span aria-hidden="true">{{ $rider->vehicle_symbol }}</span>
                             @endif
                         </span>
                         <div style="min-width:0;">
@@ -349,7 +350,7 @@
                     this.watch = TERMINAL.indexOf(String(this.status)) === -1;
                     this.canShare = this.active;
                     if (loc.available) {
-                        this.rider = { lat: Number(loc.latitude), lng: Number(loc.longitude) };
+                        this.rider = { lat: Number(loc.latitude), lng: Number(loc.longitude), vehicleSymbol: data.rider?.vehicle_symbol };
                         this.riderUpdatedAt = loc.updated_at || null;
                         this.$nextTick(() => this.drawMap());
                     } else {
@@ -397,7 +398,7 @@
                     if (!map) { return; }
                     if (cfg.pickup) { window.tpMap.pin(map, cfg.pickup.lat, cfg.pickup.lng, 'shop'); }
                     if (cfg.dropoff) { window.tpMap.pin(map, cfg.dropoff.lat, cfg.dropoff.lng, 'home'); }
-                    riderMarker = window.tpMap.pin(map, this.rider.lat, this.rider.lng, 'rider');
+                    riderMarker = window.tpMap.pin(map, this.rider.lat, this.rider.lng, 'rider', false, this.rider.vehicleSymbol || cfg.vehicleSymbol);
                     const bounds = [[this.rider.lat, this.rider.lng]];
                     if (cfg.pickup) { bounds.push([cfg.pickup.lat, cfg.pickup.lng]); }
                     if (cfg.dropoff) { bounds.push([cfg.dropoff.lat, cfg.dropoff.lng]); }
@@ -406,6 +407,7 @@
                     return;
                 }
                 riderMarker.setLatLng([this.rider.lat, this.rider.lng]);
+                riderMarker.setIcon(window.tpMap.icon('rider', this.rider.vehicleSymbol || cfg.vehicleSymbol));
                 map.invalidateSize();
             },
 

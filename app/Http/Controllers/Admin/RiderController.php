@@ -702,7 +702,7 @@ class RiderController extends Controller
      */
     public function map()
     {
-        $columns = ['id', 'full_name', 'phone', 'vehicle_type', 'vehicle_plate', 'availability', 'last_latitude', 'last_longitude', 'last_location_update'];
+        $columns = ['id', 'full_name', 'phone', 'vehicle_type', 'vehicle_engine_type', 'vehicle_plate', 'availability', 'last_latitude', 'last_longitude', 'last_location_update'];
 
         $onlineRiders = Rider::where('availability', 'online')
             ->whereNotNull('last_latitude')
@@ -810,7 +810,7 @@ class RiderController extends Controller
 
         $active = RiderJob::query()
             ->whereIn('status', RiderJob::ACTIVE_STATUSES)
-            ->with('rider:id,full_name,phone,last_latitude,last_longitude,last_location_update')
+            ->with('rider:id,full_name,phone,vehicle_type,vehicle_engine_type,last_latitude,last_longitude,last_location_update')
             ->orderBy('accepted_at')
             ->limit(200)
             ->get();
@@ -869,6 +869,7 @@ class RiderController extends Controller
             'rider' => $job->rider ? [
                 'id' => (int) $job->rider->id,
                 'full_name' => $job->rider->full_name,
+                'vehicle_symbol' => $job->rider->vehicle_symbol,
                 'phone' => $job->rider->phone,
             ] : null,
             'pickup' => [
@@ -1246,6 +1247,7 @@ class RiderController extends Controller
             'longitude' => (float) $rider->last_longitude,
             'updated_at' => $rider->last_location_update?->toIso8601String(),
             'updated_ago' => $rider->last_location_update?->diffForHumans(),
+            'vehicle_symbol' => $rider->vehicle_symbol,
             'is_stale' => $this->isStale($rider),
         ];
     }
@@ -1263,6 +1265,7 @@ class RiderController extends Controller
             'full_name' => $rider->full_name,
             'phone' => $rider->phone,
             'vehicle_type' => $rider->vehicle_type,
+            'vehicle_symbol' => $rider->vehicle_symbol,
             'vehicle_plate' => $rider->vehicle_plate,
             'availability' => (string) $rider->availability,
             'latitude' => $rider->last_latitude !== null ? (float) $rider->last_latitude : null,

@@ -24,8 +24,8 @@ class RiderAccountDocumentsTest extends TestCase
     {
         $service = $this->service();
 
-        $this->assertSame(['id_card', 'profile', 'driver_license', 'vehicle_registration'], $service->requiredDocumentTypes('motorcycle'));
-        $this->assertSame(['id_card', 'profile', 'driver_license', 'vehicle_registration'], $service->requiredDocumentTypes('car'));
+        $this->assertSame(['id_card', 'profile', 'driver_license', 'vehicle_registration', 'vehicle_insurance'], $service->requiredDocumentTypes('motorcycle'));
+        $this->assertSame(['id_card', 'profile', 'driver_license', 'vehicle_registration', 'vehicle_insurance'], $service->requiredDocumentTypes('car'));
         // จักรยาน/เดินเท้า ตรวจตัวตนด้วย eKYC แล้ว ไม่ต้องอัปโหลดซ้ำ (เจ้าของตัดสิน 2026-12-28)
         $this->assertSame([], $service->requiredDocumentTypes('bicycle'));
         $this->assertSame([], $service->requiredDocumentTypes('walk'));
@@ -43,12 +43,12 @@ class RiderAccountDocumentsTest extends TestCase
         ]);
 
         $this->assertSame(
-            ['id_card' => true, 'driver_license' => false, 'vehicle_registration' => false, 'profile' => true],
+            ['id_card' => true, 'driver_license' => false, 'vehicle_registration' => false, 'vehicle_tax' => false, 'vehicle_insurance' => false, 'profile' => true],
             $service->documentFlags($rider)
         );
-        $this->assertSame(['driver_license', 'vehicle_registration'], $service->missingDocuments($rider));
+        $this->assertSame(['driver_license', 'vehicle_registration', 'vehicle_insurance'], $service->missingDocuments($rider));
         $this->assertFalse($service->documentsComplete($rider));
-        $this->assertSame('ใบอนุญาตขับขี่, สำเนาทะเบียนรถ', $service->documentLabels($service->missingDocuments($rider)));
+        $this->assertSame('ใบอนุญาตขับขี่, หน้าเล่มทะเบียนรถหรือป้ายภาษีที่ยังใช้ได้, พ.ร.บ. รถ', $service->documentLabels($service->missingDocuments($rider)));
 
         // เดินเท้าไม่ต้องมีใบขับขี่/ทะเบียนรถ
         $rider->forceFill(['vehicle_type' => 'walk']);

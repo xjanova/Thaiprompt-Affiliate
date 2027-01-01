@@ -22,7 +22,9 @@
     $docHints = [
         'id_card' => 'ถ่ายด้านหน้าบัตรให้เห็นชื่อ เลขบัตร และรูปชัดเจน',
         'driver_license' => 'ใบขับขี่ที่ยังไม่หมดอายุ ตรงกับประเภทรถที่ใช้',
-        'vehicle_registration' => 'หน้าสำเนาทะเบียนรถที่เห็นเลขทะเบียน',
+        'vehicle_registration' => 'ถ่ายหน้าเล่มให้เห็นเลขทะเบียน หากไม่มีหน้าเล่มให้ใช้ป้ายภาษีแทน',
+        'vehicle_tax' => 'ถ่ายแผ่นป้ายวงกลมของกรมการขนส่งทางบกให้เห็นทะเบียนและวันหมดอายุ ใช้แทนหน้าเล่มได้',
+        'vehicle_insurance' => 'ถ่ายหลักฐาน พ.ร.บ. ของรถคันนี้ให้เห็นเลขทะเบียนและวันหมดอายุ',
         'profile' => 'รูปหน้าตรง ไม่ใส่หมวก/แว่นดำ แสงสว่างพอ — ลูกค้าจะเห็นรูปนี้',
     ];
     $docCfg = [
@@ -30,7 +32,7 @@
         'isApproved' => $isApproved,
         // มีคำขอเปลี่ยนรถค้าง → เอกสารรถแนบกับคำขอ ไม่ปิดรับงาน จึงไม่ต้องเตือน
         'vehicleRequestPending' => $vehicleRequestPending = ($vehicleRequest['status'] ?? null) === 'pending',
-        'sensitive' => $vehicleRequestPending ? ['id_card'] : ['id_card', 'driver_license', 'vehicle_registration'],
+        'sensitive' => $vehicleRequestPending ? ['id_card'] : ['id_card', 'driver_license', 'vehicle_registration', 'vehicle_tax', 'vehicle_insurance'],
         'docs' => collect($documents)->mapWithKeys(fn ($d) => [$d['type'] => [
             'uploaded' => (bool) $d['uploaded'],
             'required' => (bool) $d['required'],
@@ -81,7 +83,7 @@
 
     @include('user.rider.partials.vehicle-request', ['vehicleRequest' => $vehicleRequest])
     @if($vehicleRequestPending)
-        <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>รูปทะเบียนรถและใบขับขี่ที่อัปโหลดตอนนี้จะเป็นของรถคันใหม่ เอกสารคันเดิมยังใช้ได้จนกว่าแอดมินอนุมัติ</p>
+        <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>เลือกให้ตรงว่าเอกสารเป็นของรถคันใหม่หรือรถที่ใช้อยู่</p>
     @endif
 
     {{-- ── สถานะ ──────────────────────────────────────────────── --}}
@@ -174,6 +176,23 @@
                     <span class="nvm-help">{{ $docHints[$type] ?? '' }}</span>
                 </div>
 
+                @if(isset(\App\Services\Rider\VehicleDocuments::EXPIRY_COLUMNS[$type]))
+                    <div class="nvm-field">
+                        <label for="expiry-{{ $type }}" class="nvm-label">วันหมดอายุตามเอกสาร</label>
+                        <input id="expiry-{{ $type }}" type="date" name="expires_at" class="nvm-input" min="{{ today()->toDateString() }}" required>
+                        @if($doc['expires_at'])<span class="nvm-help">วันหมดอายุที่บันทึกไว้ {{ $doc['expires_at'] }}</span>@endif
+                    </div>
+                @endif
+                @if($vehicleRequestPending && isset(\App\Models\RiderVehicleRequest::DOCUMENT_COLUMNS[$type]))
+                    <div class="nvm-field">
+                        <label for="target-{{ $type }}" class="nvm-label">เอกสารของรถ</label>
+                        <select id="target-{{ $type }}" name="vehicle_target" class="nvm-input">
+                            <option value="pending">รถคันใหม่ที่ขออนุมัติ</option>
+                            <option value="current">รถคันที่ใช้อยู่ (ต้องรอตรวจใหม่)</option>
+                        </select>
+                    </div>
+                @endif
+
                 <template x-if="progress[{{ $tj }}] !== undefined">
                     <div class="nvm-rd-progress" role="progressbar" aria-label="กำลังอัปโหลด" :aria-valuenow="progress[{{ $tj }}]" aria-valuemin="0" aria-valuemax="100"><i :style="'--w:' + progress[{{ $tj }}] + '%'"></i></div>
                 </template>
@@ -224,6 +243,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('assets/js/avatar-crop.js') }}" defer></script>
     @include('user.rider.partials.scripts')
     <script>
     window.rdDocuments = function (cfg) {
@@ -255,8 +275,8 @@
             missingLabels() {
                 return this.missing.map((t) => (this.docs[t] ? this.docs[t].label : t)).join(', ');
             },
-            pick(event, type) {
-                const file = event.target.files && event.target.files[0];
+            async pick(event, type) {
+                let file = event.target.files && event.target.files[0];
                 if (this.local[type]) { URL.revokeObjectURL(this.local[type]); }
                 this.local = Object.assign({}, this.local, { [type]: null });
                 if (!file) { return; }
@@ -264,6 +284,15 @@
                     window.rdApi.toast('ไฟล์ต้องมีขนาดไม่เกิน 10MB กรุณาเลือกรูปที่เล็กลง', 'error');
                     event.target.value = '';
                     return;
+                }
+                if (type === 'profile') {
+                    try {
+                        file = await window.cropAvatarInput(event.target);
+                    } catch {
+                        window.rdApi.toast('เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่', 'error');
+                        return;
+                    }
+                    if (!file) return;
                 }
                 // HEIC แสดงตัวอย่างในเบราว์เซอร์ส่วนใหญ่ไม่ได้ → อัปโหลดได้ แต่ไม่มีภาพตัวอย่าง
                 if (/^image\/(jpeg|png|webp|gif)$/i.test(file.type)) {
@@ -298,9 +327,8 @@
 
                 this.busy = type;
                 this.progress = Object.assign({}, this.progress, { [type]: 0 });
-                const data = new FormData();
-                data.append('document_type', type);
-                data.append('document', await window.rdApi.shrink(file, 2000));
+                const data = new FormData(form);
+                data.set('document', await window.rdApi.shrink(file, 2000));
 
                 const res = await window.rdApi.upload(cfg.uploadUrl, data, (p) => {
                     this.progress = Object.assign({}, this.progress, { [type]: p });
@@ -317,8 +345,8 @@
                 }
 
                 // รูปเข้าไปอยู่กับคำขอเปลี่ยนรถ → โหลดหน้าใหม่ให้การ์ดคำขอตรงกับความจริง
-                if (cfg.vehicleRequestPending && type !== 'id_card' && type !== 'profile') {
-                    window.rdApi.toast('แนบเอกสารกับคำขอเปลี่ยนรถแล้ว', 'success');
+                if (['vehicle_tax', 'vehicle_insurance', 'vehicle_registration'].includes(type) || (cfg.vehicleRequestPending && type === 'driver_license')) {
+                    window.rdApi.toast('อัปโหลดเอกสารสำเร็จ', 'success');
                     window.location.reload();
                     return;
                 }

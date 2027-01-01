@@ -32,7 +32,7 @@ Route::controller(RiderController::class)->group(function () {
     Route::get('/documents', 'documents')->name('documents');
     Route::post('/documents', 'uploadDocument')->middleware('throttle:20,1,web-rider-document')->name('documents.upload');
     Route::get('/documents/{type}/file', 'documentFile')
-        ->where('type', 'id_card|driver_license|vehicle_registration|profile')
+        ->where('type', 'id_card|driver_license|vehicle_registration|vehicle_tax|vehicle_insurance|profile')
         ->name('documents.file');
 
     // เปิด/ปิดรับงาน, ความยินยอมแชร์ตำแหน่ง, ส่งตำแหน่งจากเบราว์เซอร์

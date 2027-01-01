@@ -211,7 +211,7 @@
                     const lat = Number(rider.latitude), lng = Number(rider.longitude);
                     if (!W1Map.validPoint(lat, lng)) return;
                     const marker = L.marker([lat, lng], {
-                        icon: W1Map.pin(this.tone(rider), this.vehicleIcon(rider.vehicle_type), { pulse: rider.availability === 'online' && !rider.is_stale }),
+                        icon: W1Map.pin(this.tone(rider), this.vehicleIcon(rider.vehicle_type), { symbol: rider.vehicle_symbol, pulse: rider.availability === 'online' && !rider.is_stale }),
                         title: rider.full_name || rider.name,
                     });
                     marker.bindPopup('<b>' + W1Map.esc(rider.full_name || rider.name) + '</b><br>' + W1Map.esc(this.availabilityLabel(rider)) + '<br>' + W1Map.esc(this.ago(rider.last_location_update)));

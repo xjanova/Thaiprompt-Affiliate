@@ -1,13 +1,15 @@
 {{-- ชื่อ เบอร์ แนะนำตัว รูปโปรไฟล์ — ตัวแปร: $provider (null = ยังไม่สมัคร), $photoUrl, $fallback (User) --}}
+<script src="{{ asset('assets/js/avatar-crop.js') }}" defer></script>
 @php $fallback = $fallback ?? auth()->user(); @endphp
 <div class="nvm-form">
-    <div class="nvm-pv-photo" x-data="{ src: @js($photoUrl) }" data-tour="provider.person.photo">
+    <div class="nvm-pv-photo" x-data="{ src: @js($photoUrl), avatarError: '' }" data-tour="provider.person.photo">
         <span class="nvm-rd-avatar nvm-rd-avatar--ph" x-show="! src"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg></span>
         <img class="nvm-rd-avatar" x-show="src" x-cloak :src="src" alt="รูปโปรไฟล์" width="64" height="64">
         <div class="nvm-field">
             <label class="nvm-label" for="profile_photo">รูปโปรไฟล์ที่ลูกค้าเห็น</label>
-            <input id="profile_photo" type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp" x-on:change="if ($event.target.files[0]) src = URL.createObjectURL($event.target.files[0])">
+            <input id="profile_photo" type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp" x-on:change="avatarError = ''; try { const file = await window.cropAvatarInput($event.target); src = file ? URL.createObjectURL(file) : @js($photoUrl); } catch { avatarError = 'เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่'; }">
             <span class="nvm-help">รูปหน้าชัด ๆ ไม่เกิน 3MB</span>
+            <span class="nvm-err" x-show="avatarError" x-text="avatarError"></span>
             @error('profile_photo')<span class="nvm-err">{{ $message }}</span>@enderror
         </div>
     </div>

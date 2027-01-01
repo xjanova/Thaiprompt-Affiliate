@@ -51,19 +51,28 @@
                 return map;
             },
 
-            icon: function (kind) {
+            icon: function (kind, symbol) {
                 const cls = kind === 'rider' ? 'is-rider' : (kind === 'shop' ? 'is-shop' : '');
+                const pin = document.createElement('div');
+                pin.className = 'tp-map-pin ' + cls;
+                if (symbol) {
+                    pin.textContent = symbol;
+                } else {
+                    const icon = document.createElement('i');
+                    icon.className = 'fas ' + (ICONS[kind] || ICONS.home);
+                    pin.append(icon);
+                }
                 return window.L.divIcon({
                     className: '',
-                    html: '<div class="tp-map-pin ' + cls + '"><i class="fas ' + (ICONS[kind] || ICONS.home) + '"></i></div>',
+                    html: pin,
                     iconSize: [40, 40],
                     iconAnchor: [20, 40]
                 });
             },
 
-            pin: function (map, lat, lng, kind, draggable) {
+            pin: function (map, lat, lng, kind, draggable, symbol) {
                 if (!map) { return null; }
-                return window.L.marker([lat, lng], { icon: this.icon(kind), draggable: !!draggable }).addTo(map);
+                return window.L.marker([lat, lng], { icon: this.icon(kind, symbol), draggable: !!draggable }).addTo(map);
             }
         };
     })();

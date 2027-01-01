@@ -155,7 +155,7 @@
                         <template x-if="rider">
                             <div class="ts-row" style="justify-content:space-between; gap:10px;">
                                 <div class="ts-row" style="gap:10px; flex-wrap:nowrap; min-width:0;">
-                                    <span class="ts-avatar" style="width:46px; height:46px; border-radius:15px; font-size:18px;"><i class="fas fa-motorcycle" aria-hidden="true"></i></span>
+                                    <span class="ts-avatar" style="width:46px; height:46px; border-radius:15px; font-size:18px;"><span aria-hidden="true" x-text="rider.vehicle_symbol || '📍'"></span></span>
                                     <span style="min-width:0;">
                                         <b style="display:block;" x-text="rider.name"></b>
                                         <span class="ts-muted ts-small" x-text="(rider.vehicle_type_text || '') + (rider.vehicle_plate ? ' · ' + rider.vehicle_plate : '')"></span>
@@ -488,7 +488,7 @@
                 if (!map) {
                     map = window.tpMap.create(this.$refs.map, this.riderLoc.lat, this.riderLoc.lng, 15);
                     if (!map) { return; }
-                    riderMarker = window.tpMap.pin(map, this.riderLoc.lat, this.riderLoc.lng, 'rider');
+                    riderMarker = window.tpMap.pin(map, this.riderLoc.lat, this.riderLoc.lng, 'rider', false, this.rider?.vehicle_symbol);
                     const bounds = [[this.riderLoc.lat, this.riderLoc.lng]];
                     if (cfg.rider.dropoff) {
                         window.tpMap.pin(map, cfg.rider.dropoff.lat, cfg.rider.dropoff.lng, 'home');
@@ -503,6 +503,7 @@
                     return;
                 }
                 riderMarker.setLatLng([this.riderLoc.lat, this.riderLoc.lng]);
+                riderMarker.setIcon(window.tpMap.icon('rider', this.rider?.vehicle_symbol));
                 if (pickup && pickupMarker) { pickupMarker.setLatLng([pickup.latitude, pickup.longitude]); }
                 map.invalidateSize();
             },

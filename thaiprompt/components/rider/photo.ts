@@ -12,7 +12,7 @@ import { updateRiderPermissions } from '@/services/api/riderApi';
 
 let cameraFlagSent = false;
 
-export const takePhoto = async (options: { front?: boolean } = {}): Promise<string | null> => {
+export const takePhoto = async (options: { front?: boolean; crop?: boolean } = {}): Promise<string | null> => {
   try {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (permission.status !== 'granted') {
@@ -32,7 +32,8 @@ export const takePhoto = async (options: { front?: boolean } = {}): Promise<stri
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ['images'],
       quality: 0.7,
-      allowsEditing: false,
+      allowsEditing: !!options.crop,
+      aspect: options.crop ? [1, 1] : undefined,
       exif: false,
       cameraType: options.front ? ImagePicker.CameraType.front : ImagePicker.CameraType.back,
     });
@@ -44,12 +45,13 @@ export const takePhoto = async (options: { front?: boolean } = {}): Promise<stri
   }
 };
 
-export const pickFromGallery = async (): Promise<string | null> => {
+export const pickFromGallery = async (options: { crop?: boolean } = {}): Promise<string | null> => {
   try {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 0.7,
-      allowsEditing: false,
+      allowsEditing: !!options.crop,
+      aspect: options.crop ? [1, 1] : undefined,
       exif: false,
       selectionLimit: 1,
     });

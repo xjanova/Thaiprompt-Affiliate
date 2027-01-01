@@ -12,7 +12,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
@@ -38,10 +38,14 @@ const DOC_INFO: Record<RiderDocumentType, { icon: IconName; label: string; hint:
   id_card: { icon: 'identification-card', label: 'บัตรประชาชน', hint: 'ถ่ายด้านหน้าให้เห็นชื่อและเลขบัตรชัดเจน' },
   driver_license: { icon: 'road-horizon', label: 'ใบขับขี่', hint: 'ใบขับขี่ที่ยังไม่หมดอายุ ตรงกับประเภทรถ' },
   vehicle_registration: { icon: 'book-open', label: 'เล่มทะเบียนรถ', hint: 'หน้าที่มีเลขทะเบียนและชื่อเจ้าของ' },
+  vehicle_tax: { icon: 'file-text', label: 'ป้ายภาษีรถ', hint: 'ถ่ายป้ายวงกลมให้เห็นทะเบียนและวันหมดอายุ ใช้แทนหน้าเล่มได้' },
+  vehicle_insurance: { icon: 'file-text', label: 'พ.ร.บ. รถ', hint: 'ถ่าย พ.ร.บ. ให้เห็นทะเบียนและวันหมดอายุ' },
   profile: { icon: 'user-circle', label: 'รูปหน้าตรง', hint: 'หน้าตรง ไม่สวมหมวก/แว่นดำ แสงสว่างพอ' },
 };
 
-const DOC_ORDER: RiderDocumentType[] = ['id_card', 'driver_license', 'vehicle_registration', 'profile'];
+const DOC_ORDER: RiderDocumentType[] = ['id_card', 'driver_license', 'vehicle_registration', 'vehicle_tax', 'vehicle_insurance', 'profile'];
+const datedDocument = (type: RiderDocumentType) => type === 'vehicle_tax' || type === 'vehicle_insurance';
+const vehicleDocument = (type: RiderDocumentType) => datedDocument(type) || type === 'vehicle_registration' || type === 'driver_license';
 
 export default function RiderDocumentsScreen() {
   const { colors } = useTheme();
@@ -50,6 +54,8 @@ export default function RiderDocumentsScreen() {
   useSensitiveScreen('rider-documents');
 
   const [data, setData] = useState<RiderDocumentsResponse | null>(null);
+  const [expiry, setExpiry] = useState<Partial<Record<RiderDocumentType, string>>>({});
+  const [currentVehicle, setCurrentVehicle] = useState(false);
   const [uploads, setUploads] = useState<Partial<Record<RiderDocumentType, UploadState>>>({});
   const [vehicleRequest, setVehicleRequest] = useState<RiderVehicleRequest | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -98,34 +104,30 @@ export default function RiderDocumentsScreen() {
     async (type: RiderDocumentType, source: 'camera' | 'gallery') => {
       if (uploadingRef.current.has(type)) return;
 
-      const uri = source === 'camera' ? await takePhoto({ front: type === 'profile' }) : await pickFromGallery();
-      if (!uri || !mountedRef.current) return;
+      const expiresAt = expiry[type]?.trim();
+      if (datedDocument(type) && !/^\d{4}-\d{2}-\d{2}$/.test(expiresAt ?? '')) {
+        setUploads((prev) => ({ ...prev, [type]: { status: 'error', error: 'ระบุวันหมดอายุแบบ YYYY-MM-DD (ค.ศ.)' } }));
+        return;
+      }
+      const vehicleTarget = vehicleDocument(type) && vehicleRequest?.status === 'pending'
+        ? (currentVehicle ? 'current' : 'pending') : undefined;
+      const avatar = type === 'profile';
+      const uri = source === 'camera' ? await takePhoto({ front: avatar, crop: avatar }) : await pickFromGallery({ crop: avatar });
+      if (!uri || !mountedRef.current || uploadingRef.current.has(type)) return;
 
       uploadingRef.current.add(type);
       setUploads((prev) => ({ ...prev, [type]: { status: 'uploading', localUri: uri } }));
 
       try {
-        const result = await uploadRiderDocument(type, uri);
+        const result = await uploadRiderDocument(type, uri, { expiresAt, vehicleTarget });
         if (!mountedRef.current) return;
 
         if (result.success) {
           resultHaptic('success');
-          setUploads((prev) => ({ ...prev, [type]: { status: 'idle', localUri: uri } }));
+          setUploads((prev) => ({ ...prev, [type]: { status: 'idle' } }));
           const r = result.data;
           if (r?.vehicle_request !== undefined) setVehicleRequest(r.vehicle_request);
-          setData((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  documents: prev.documents.map((d) =>
-                    d.type === type ? { ...d, uploaded: true, url: r?.url ?? d.url } : d
-                  ),
-                  missing: r?.documents_missing ?? prev.missing.filter((m) => m !== type),
-                  complete: r?.documents_complete ?? prev.complete,
-                  pending_review: r?.documents_pending_review ?? prev.pending_review,
-                }
-              : prev
-          );
+          await load('silent');
         } else {
           resultHaptic('error');
           setUploads((prev) => ({ ...prev, [type]: { status: 'error', localUri: uri, error: result.message } }));
@@ -134,7 +136,7 @@ export default function RiderDocumentsScreen() {
         uploadingRef.current.delete(type);
       }
     },
-    []
+    [currentVehicle, expiry, load, vehicleRequest?.status]
   );
 
   // =====================================================
@@ -293,6 +295,20 @@ export default function RiderDocumentsScreen() {
               </View>
             </View>
 
+            {datedDocument(doc.type) && (
+              <View style={{ marginTop: spacing.sm }}>
+                <Text style={{ color: colors.textMuted }}>วันหมดอายุตามเอกสาร (ค.ศ.)</Text>
+                <TextInput accessibilityLabel={'วันหมดอายุ ' + info.label} placeholder="YYYY-MM-DD"
+                  placeholderTextColor={colors.textMuted} value={expiry[doc.type] ?? ''}
+                  onChangeText={(value) => setExpiry((previous) => ({ ...previous, [doc.type]: value }))} maxLength={10}
+                  style={{ color: colors.textStrong, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, padding: spacing.sm }} />
+                {doc.expires_at && <Text style={{ color: colors.textMuted }}>วันที่บันทึกไว้ {doc.expires_at}</Text>}
+              </View>
+            )}
+            {vehicleRequest?.status === 'pending' && vehicleDocument(doc.type) && (
+              <Button3D title={currentVehicle ? 'อัปโหลดให้รถที่ใช้อยู่ (รอตรวจใหม่)' : 'อัปโหลดให้รถคันใหม่ที่ขออนุมัติ'}
+                variant="secondary" size="sm" disabled={uploading} onPress={() => setCurrentVehicle(!currentVehicle)} />
+            )}
             <View style={styles.actions}>
               <Button3D
                 title={doc.uploaded ? 'ถ่ายใหม่' : 'ถ่ายรูป'}

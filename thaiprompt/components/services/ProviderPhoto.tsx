@@ -12,7 +12,7 @@ import { useTheme, spacing, radii, typography } from '@/theme';
 import type { PickedImage } from '@/services/api/providerApi';
 
 /** ถ่าย/เลือกรูป (ตรวจขนาดไฟล์) — ยกเลิก/ไม่ได้สิทธิ์ = null */
-export const pickPhoto = async (source: 'camera' | 'library', maxBytes: number): Promise<PickedImage | null> => {
+export const pickPhoto = async (source: 'camera' | 'library', maxBytes: number, avatar = false): Promise<PickedImage | null> => {
   try {
     if (source === 'camera') {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -24,7 +24,7 @@ export const pickPhoto = async (source: 'camera' | 'library', maxBytes: number):
         return null;
       }
     }
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, allowsEditing: source === 'library' };
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, allowsEditing: avatar || source === 'library', aspect: avatar ? [1, 1] : undefined };
     const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     const asset = !result.canceled ? result.assets?.[0] : null;
     if (!asset?.uri) return null;

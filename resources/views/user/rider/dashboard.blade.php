@@ -123,7 +123,7 @@
                 @endif
                 <div class="nvm-rc-dash__name">
                     <h1 id="nvm-rd-dash-h">{{ $rider->full_name }}</h1>
-                    <p>{{ $rider->vehicle_type_text }}@if($rider->vehicle_plate)<span class="nvm-rc-plate">{{ $rider->vehicle_plate }}</span>@endif</p>
+                    <p><span aria-hidden="true">{{ $rider->vehicle_symbol }}</span> {{ $rider->vehicle_type_text }}@if($rider->vehicle_plate)<span class="nvm-rc-plate">{{ $rider->vehicle_plate }}</span>@endif</p>
                 </div>
             </div>
             <div x-ref="status" data-tour="rider.dashboard.availability">

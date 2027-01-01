@@ -12,7 +12,7 @@
 @include('admin.riders.partials.v4-kit')
 @include('admin.riders.partials.doc-viewer')
 
-<x-royal.page-header title="ใบสมัครรออนุมัติ" icon="fa-motorcycle" sub="ตรวจรูปบัตร ใบขับขี่ และทะเบียนรถ ก่อนอนุมัติ — เรียงจากสมัครก่อนไปหลัง" :back="route('admin.riders.index')" />
+<x-royal.page-header title="ใบสมัครรออนุมัติ" icon="fa-motorcycle" sub="ตรวจรูปบัตร ใบขับขี่ พ.ร.บ. และหน้าเล่มหรือป้ายภาษี ก่อนอนุมัติ — เรียงจากสมัครก่อนไปหลัง" :back="route('admin.riders.index')" />
 
 <div class="space-y-4 md:space-y-5" x-data="{}">
     <x-royal.stats :items="[

@@ -52,6 +52,7 @@ export interface PersonCard {
   display_name: string;
   photo_url: string | null;
   vehicle_type: string | null;
+  vehicle_symbol?: string | null;
   vehicle_label: string | null;
   plate_masked: string | null;
   hearts_total: number | null;
@@ -192,6 +193,7 @@ export const normalizePersonCard = (raw: any, role?: TrainingRole): PersonCard |
     display_name: str(raw.display_name) || str(raw.name) || 'ไรเดอร์',
     photo_url: personPhotoUri(raw.photo_url),
     vehicle_type: str(raw.vehicle_type),
+    vehicle_symbol: str(raw.vehicle_symbol),
     vehicle_label: str(raw.vehicle_label),
     plate_masked: str(raw.plate_masked),
     hearts_total: nullableNum(raw.hearts_total),

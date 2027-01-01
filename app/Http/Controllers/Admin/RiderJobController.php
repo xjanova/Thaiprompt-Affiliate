@@ -727,7 +727,7 @@ class RiderJobController extends Controller
             })
             ->orderByRaw("CASE availability WHEN 'online' THEN 0 WHEN 'offline' THEN 1 ELSE 2 END")
             ->limit(100)
-            ->get(['id', 'full_name', 'phone', 'vehicle_type', 'availability', 'last_latitude', 'last_longitude', 'last_location_update']);
+            ->get(['id', 'full_name', 'phone', 'vehicle_type', 'vehicle_engine_type', 'availability', 'last_latitude', 'last_longitude', 'last_location_update']);
 
         return $riders->map(function (Rider $rider) use ($job) {
             $distance = null;
@@ -746,6 +746,7 @@ class RiderJobController extends Controller
                 'full_name' => $rider->full_name,
                 'phone' => $rider->phone,
                 'vehicle_type_text' => $rider->vehicle_type_text,
+                'vehicle_symbol' => $rider->vehicle_symbol,
                 'availability' => (string) $rider->availability,
                 'availability_text' => $rider->availability_text,
                 'distance_to_pickup_km' => $distance,

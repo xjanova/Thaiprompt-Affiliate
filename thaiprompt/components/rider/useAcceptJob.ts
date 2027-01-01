@@ -143,6 +143,12 @@ export const useAcceptJob = ({ flow, onGone, onAccepted }: UseAcceptJobOptions) 
         case 'TOO_FAR':
           Alert.alert('งานนี้ไกลเกินไป', 'งานนี้อยู่ไกลจากตำแหน่งของคุณเกินระยะรับงาน ลองงานที่ใกล้กว่านะ');
           return;
+        case 'VEHICLE_DOCUMENTS_REQUIRED':
+          Alert.alert('กรุณาตรวจเอกสารรถ', result.message, [
+            { text: 'ไว้ก่อน', style: 'cancel' },
+            { text: 'ไปหน้าเอกสาร', onPress: () => router.navigate('/rider-documents' as never) },
+          ]);
+          return;
         case 'DOCUMENTS_REVIEW_PENDING':
           Alert.alert(
             'เอกสารกำลังรอตรวจ',

@@ -125,10 +125,10 @@
                     if (json.data && W1Map.validPoint(Number(json.data.latitude), Number(json.data.longitude))) {
                         const at = [Number(json.data.latitude), Number(json.data.longitude)];
                         if (!this.live) {
-                            this.live = L.marker(at, { icon: W1Map.pin(json.data.is_stale ? 'warn' : 'ok', 'fa-motorcycle', { pulse: !json.data.is_stale, label: 'ตอนนี้' }), zIndexOffset: 1200 }).addTo(this.map);
+                            this.live = L.marker(at, { icon: W1Map.pin(json.data.is_stale ? 'warn' : 'ok', 'fa-motorcycle', { symbol: json.data.vehicle_symbol, pulse: !json.data.is_stale, label: 'ตอนนี้' }), zIndexOffset: 1200 }).addTo(this.map);
                         } else {
                             this.live.setLatLng(at);
-                            this.live.setIcon(W1Map.pin(json.data.is_stale ? 'warn' : 'ok', 'fa-motorcycle', { pulse: !json.data.is_stale, label: 'ตอนนี้' }));
+                            this.live.setIcon(W1Map.pin(json.data.is_stale ? 'warn' : 'ok', 'fa-motorcycle', { symbol: json.data.vehicle_symbol, pulse: !json.data.is_stale, label: 'ตอนนี้' }));
                         }
                         this.map.setView(at, Math.max(this.map.getZoom(), 15));
                     }

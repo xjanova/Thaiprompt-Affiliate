@@ -180,6 +180,7 @@ export default function NearbyRidersScreen() {
       display_name: rider.display_name,
       photo_url: rider.photo_url,
       vehicle_type: rider.vehicle_type,
+      vehicle_symbol: rider.vehicle_symbol,
       vehicle_label: rider.vehicle_label,
       plate_masked: rider.plate_masked,
       hearts_total: rider.hearts_total,
@@ -216,6 +217,7 @@ export default function NearbyRidersScreen() {
     const list: LiveMapMarker[] = nearby.map((r) => ({
       id: `r${r.id}`,
       kind: 'rider',
+      vehicleSymbol: r.vehicle_symbol,
       latitude: r.approx_latitude,
       longitude: r.approx_longitude,
       photoUrl: r.photo_url,
@@ -360,7 +362,7 @@ export default function NearbyRidersScreen() {
             <TrainingBadgeSeal value={r.training_badge} role="rider" size={15} compact />
           </View>
           <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
-            {[kmText(r.distance_km), isNew ? 'ไรเดอร์ใหม่' : vehicle, r.status === 'busy' ? 'กำลังส่งงาน' : null].filter(Boolean).join(' · ')}
+            {[kmText(r.distance_km), isNew ? 'ไรเดอร์ใหม่' : null, vehicle, r.status === 'busy' ? 'กำลังส่งงาน' : null].filter(Boolean).join(' · ')}
           </Text>
         </View>
         {r.can_lock && !favoriteIds.has(r.id) ? (

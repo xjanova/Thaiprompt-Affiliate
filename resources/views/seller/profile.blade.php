@@ -123,6 +123,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('assets/js/avatar-crop.js') }}" defer></script>
 <script>
 /**
  * โปรไฟล์ผู้ขาย — พรีวิวรูปโปรไฟล์ก่อนอัปโหลด (ตรวจชนิดไฟล์/ขนาดฝั่งเบราว์เซอร์ก่อน เซิร์ฟเวอร์ตรวจซ้ำ)
@@ -132,9 +133,9 @@ function sellerProfileManager() {
         avatarPreview: null,
         avatarError: '',
         busy: false,
-        handleAvatarChange(event) {
+        async handleAvatarChange(event) {
             this.avatarError = '';
-            const file = event.target.files && event.target.files[0];
+            let file = event.target.files && event.target.files[0];
             if (!file) return;
             const allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
             if (!allowed.includes(file.type)) {
@@ -145,6 +146,16 @@ function sellerProfileManager() {
             if (file.size > 5 * 1024 * 1024) {
                 this.avatarError = 'ขนาดไฟล์ต้องไม่เกิน 5MB';
                 event.target.value = '';
+                return;
+            }
+            try {
+                file = await window.cropAvatarInput(event.target);
+            } catch {
+                this.avatarError = 'เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่';
+                file = null;
+            }
+            if (!file) {
+                this.avatarPreview = null;
                 return;
             }
             const reader = new FileReader();

@@ -5,6 +5,7 @@
         ->map(fn ($column, $type) => [
             'label' => \App\Services\RiderAccountService::DOCUMENT_TYPES[$type]['label'].' (คันใหม่)',
             'url' => route('admin.riders.vehicle-request.document', [$vehicleRequest, $type]),
+            'expires_at' => \App\Services\Rider\VehicleDocuments::expiresAt($vehicleRequest, $type),
         ])->values()->all();
 @endphp
 <div class="border-l-4 border-l-tr-warning tr-card py-3.5 px-4">
@@ -46,7 +47,7 @@
     @if ($vrDocs !== [])
         <div class="flex flex-wrap gap-2 mt-3">
             @foreach ($vrDocs as $i => $doc)
-                <button type="button" class="tr-btn tr-btn-sm" @click="$dispatch('w1-doc', @js(['items' => $vrDocs, 'index' => $i]))"><i class="fas fa-image"></i> {{ $doc['label'] }}</button>
+                <button type="button" class="tr-btn tr-btn-sm" @click="$dispatch('w1-doc', @js(['items' => $vrDocs, 'index' => $i]))"><i class="fas fa-image"></i> {{ $doc['label'] }}@if($doc['expires_at']) · หมดอายุ {{ $doc['expires_at'] }}@endif</button>
             @endforeach
         </div>
     @endif
