@@ -99,6 +99,38 @@ class NovaRiderPagesTest extends TestCase
         $this->assertStringNotContainsString('window.confirm', $docs);
     }
 
+    public function test_fee_simulator_uses_the_real_fee_rules(): void
+    {
+        Setting::set('rider.per_km_fee', '12', 'float', 'rider');
+        Setting::set('rider.peak_surcharge', '7', 'float', 'rider');
+        $rider = $this->makeRider(['vehicle_engine_type' => 'injection', 'vehicle_engine_cc' => 135, 'vehicle_fuel_type' => 'gasohol_91']);
+
+        $response = $this->actingAs($rider->user)->get(route('user.rider.fee-simulator'));
+        $this->assertStringContainsString('ลองคิดค่าส่ง', $this->assertFullNova($response));
+
+        $sim = $response->viewData('sim');
+        $fees = new \App\Services\DeliveryFeeCalculator;
+        foreach ([0, 0.9, 1.1, 3.4, $sim['max_km']] as $km) {
+            $this->assertSame($fees->quoteForDistance($km)['total_fee'], $sim['quotes'][(int) round($km * 10)][0], "ค่าส่งที่ {$km} กม.");
+        }
+        $this->assertSame(7.0, $sim['hours'][12]['extra']);
+        $this->assertSame($fees->weightRule(3.5)['required_bonus'], $sim['weight']['rows'][7][0]);
+
+        // รถของไรเดอร์เองถูกเลือกให้ แม้ซีซีไม่อยู่ในรายการยอดนิยม
+        $this->assertSame(['type' => 'motorcycle', 'engine' => 'injection', 'size' => '135', 'fuel' => 'gasohol_91'], $sim['mine']);
+        $cost = \App\Services\Rider\VehicleRunningCost::perKm(\App\Services\Rider\VehicleSpec::fromRider($rider), $fees);
+        $this->assertEqualsWithDelta($cost, $sim['vehicles']['motorcycle']['engines']['injection']['costs']['135|gasohol_91'][0], 0.0001);
+    }
+
+    public function test_fee_simulator_opens_before_applying(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+
+        $response = $this->actingAs($user)->get(route('user.rider.fee-simulator'));
+        $this->assertFullNova($response);
+        $this->assertNull($response->viewData('sim')['mine']);
+    }
+
     public function test_approved_rider_pages_use_full_nova(): void
     {
         $rider = $this->makeRider();

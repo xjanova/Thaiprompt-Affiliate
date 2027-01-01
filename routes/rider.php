@@ -57,6 +57,9 @@ Route::controller(RiderController::class)->group(function () {
     // รายได้
     Route::get('/earnings', 'earnings')->name('earnings');
 
+    // 🧮 ลองคิดค่าส่งด้วยสูตรและค่าตั้งจริง (ดูอย่างเดียว ไม่แตะงานหรือเงิน)
+    Route::get('/fee-simulator', 'feeSimulator')->name('fee-simulator');
+
     // ตั้งค่า
     Route::get('/settings', 'settings')->name('settings');
     Route::post('/settings', 'updateSettings')->name('settings.update');
