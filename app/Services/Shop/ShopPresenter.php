@@ -50,7 +50,7 @@ class ShopPresenter
      *
      * @return array<string, mixed>
      */
-    public static function product(Product $product, ?VendorStore $store = null): array
+    public static function product(Product $product, ?VendorStore $store = null, ?bool $priceFrom = null): array
     {
         $price = round((float) $product->price, 2);
         $compare = $product->shown_compare_at_price;
@@ -69,6 +69,8 @@ class ShopPresenter
             'image' => $images[0] ?? null,
             'images' => $images,
             'price' => $price,
+            // true = ตัวเลือกราคาไม่เท่ากัน ราคานี้เป็นราคาเริ่มต้น (เหมือนการ์ดสินค้าบนเว็บ)
+            'price_from' => $priceFrom ?? $product->hasPriceRange(),
             'original_price' => $onSale ? $compare : null,
             // ค่าเดิมที่แอปอ่าน: ราคาขายหลังลด (มีเมื่อมีราคาก่อนลด) — คงไว้ให้แอปรุ่นเก่า
             'discount_price' => $onSale ? $price : null,
@@ -94,6 +96,26 @@ class ShopPresenter
             // 🪙 ราคาเป็นเหรียญ TPIX (price_tpix, tpix) — คีย์เพิ่มต่อท้าย แอปรุ่นเก่าไม่อ่านก็ไม่พัง
             ...self::productTpix($product, $price),
         ];
+    }
+
+    /**
+     * สินค้าหลายชิ้นสำหรับหน้ารายการในแอป (อ่านช่วงราคาของตัวเลือกครั้งเดียวทั้งหน้า)
+     *
+     * @param  iterable<Product>  $products
+     * @return array<int, array<string, mixed>>
+     */
+    public static function products(iterable $products, ?VendorStore $store = null): array
+    {
+        $products = collect($products);
+        $ranges = Product::optionPriceRanges(
+            $products->filter(fn (Product $p) => $p->hasVariantOptions())->map(fn (Product $p) => (int) $p->id)->values()->all()
+        );
+
+        return $products->map(function (Product $p) use ($ranges, $store) {
+            [$low, $high] = $ranges[(int) $p->id] ?? [0, 0];
+
+            return self::product($p, $store, $high > $low);
+        })->values()->all();
     }
 
     /**

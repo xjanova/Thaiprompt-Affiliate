@@ -79,7 +79,7 @@ class MobileShopController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $products->getCollection()->map(fn (Product $p) => ShopPresenter::product($p))->values(),
+            'data' => ShopPresenter::products($products->getCollection()),
             'pagination' => ShopPresenter::pagination($products),
         ]);
     }
@@ -346,7 +346,7 @@ class MobileShopController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $products->getCollection()->map(fn (Product $p) => ShopPresenter::product($p, $store))->values(),
+            'data' => ShopPresenter::products($products->getCollection(), $store),
             'pagination' => ShopPresenter::pagination($products),
         ]);
     }
@@ -421,7 +421,7 @@ class MobileShopController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $products->getCollection()->map(fn (Product $p) => ShopPresenter::product($p))->values(),
+            'data' => ShopPresenter::products($products->getCollection()),
             'pagination' => ShopPresenter::pagination($products),
         ]);
     }

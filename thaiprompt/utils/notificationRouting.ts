@@ -17,6 +17,8 @@
  *       type แยกจาก order_message เพราะแอปรุ่นเก่าพา order_message ไปหน้าผู้ซื้อเสมอ (ร้านเปิดแล้ว 404)
  *       — แอปรุ่นเก่าไม่รู้จัก type นี้ จึงตกไปหน้าแจ้งเตือนแทน
  *   - ticket {url: /user/tickets/{id}}         → ตั๋วบนเว็บ (App\Models\Ticket) ไม่มีหน้าในแอป → เปิดเว็บ (websitePathForNotification)
+ *   - meeting_invite {url: /meeting/{code}}    → ห้องประชุมบนเว็บ (websitePathForNotification)
+ *   - leadership_task / leadership_announcement → งาน/ประกาศของผู้จัดการเขตบนเว็บ (websitePathForNotification)
  *   - ticket (ไม่มีลิงก์ตั๋วบนเว็บ)            → /support (App\Models\SupportTicket ของแอป คนละตารางกัน)
  *   - kyc_result {decision?}                  → /ekyc/result (ผลยืนยันตัวตนด้วย AI / เจ้าหน้าที่ตรวจเสร็จ — หน้าผลโหลดสถานะล่าสุดเอง)
  *   - service_booking_provider_* {booking_id} → ช่าง /provider/job/{id} (ยกเว้น provider_on_way = ถึงลูกค้า)
@@ -244,6 +246,9 @@ export const inboxNotificationData = (item: {
 /** ลิงก์ตั๋วฝั่งสมาชิก: /user/tickets หรือ /user/tickets/{id} (มีโดเมนนำหน้าก็ได้) */
 const WEB_TICKET_URL = /^(?:https?:\/\/[^/?#]+)?\/user\/tickets(?:\/(\d+))?\/?(?:[?#]|$)/i;
 
+/** ลิงก์เชิญประชุม: /meeting/{code} (มีโดเมนนำหน้าก็ได้) */
+const WEB_MEETING_URL = /^(?:https?:\/\/[^/?#]+)?\/meeting\/([a-z0-9]{6,16})\/?(?:[?#]|$)/i;
+
 /**
  * แจ้งเตือนที่ปลายทางมีเฉพาะบนเว็บ → path สำหรับ openWebsite()
  *
@@ -256,7 +261,19 @@ const WEB_TICKET_URL = /^(?:https?:\/\/[^/?#]+)?\/user\/tickets(?:\/(\d+))?\/?(?
  * @example websitePathForNotification({ type: 'ticket', url: 'https://main.thaiprompt.online/user/tickets/42' }) // '/user/tickets/42'
  */
 export const websitePathForNotification = (data: PushData | null | undefined): string | null => {
-  if (!data || typeof data !== 'object' || data.type !== 'ticket' || typeof data.url !== 'string') return null;
+  if (!data || typeof data !== 'object') return null;
+
+  // งาน/ประกาศจาก CEO ถึงผู้จัดการเขต — หน้าอยู่บนเว็บที่เดียว
+  if (data.type === 'leadership_task') return '/user/zone-office/tasks';
+  if (data.type === 'leadership_announcement') return '/user/zone-office/announcements';
+
+  // คำเชิญประชุม — หยิบแค่รหัสห้อง ไม่มีรหัส = ปฏิทินห้องประชุม
+  if (data.type === 'meeting_invite') {
+    const code = typeof data.url === 'string' ? WEB_MEETING_URL.exec(data.url.trim())?.[1] : undefined;
+    return code ? `/meeting/${code}` : '/meeting/calendar';
+  }
+
+  if (data.type !== 'ticket' || typeof data.url !== 'string') return null;
   const match = WEB_TICKET_URL.exec(data.url.trim());
   if (!match) return null;
   const ticketId = toId(match[1]);

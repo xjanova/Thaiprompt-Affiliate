@@ -31,6 +31,7 @@ import {
   BrandArt,
   Icon,
   IconSlot,
+  openWebsite,
 } from '@/components/ui';
 import {
   getRiderEarnings,
@@ -822,6 +823,16 @@ export default function RiderScreen() {
         )}
         {isApproved && (
           <ActionTile icon="chart-bar" title="รายได้ & ประวัติ" caption="สรุปรายวัน รายเดือน" onPress={() => router.push('/rider-earnings' as never)} />
+        )}
+        {isApproved && (
+          <ActionTile
+            icon="calculator"
+            title="ลองคิดค่าส่ง"
+            caption="สูตรจริง เปิดบนเว็บไซต์"
+            onPress={() => {
+              openWebsite('/user/rider/fee-simulator').catch(() => {});
+            }}
+          />
         )}
         <ActionTile
           icon="identification-card"

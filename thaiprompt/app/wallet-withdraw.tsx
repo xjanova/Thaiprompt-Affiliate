@@ -1379,6 +1379,17 @@ export default function WalletWithdrawScreen() {
         {/* กติกาภาษี — ก่อนกรอกยอด (กรอกแล้วเห็นภาษีจริงของยอดนั้นด้านบน) */}
         {amountNum <= 0 && <TaxPolicyCard policy={info.tax_policy} mixedNote={info.tax_mixed_note} style={styles.taxPolicy} />}
 
+        {/* หนังสือรับรองภาษีของเงินที่ถอนแล้ว — พิมพ์/บันทึก PDF ได้บนเว็บ */}
+        <Button3D
+          title="หนังสือรับรอง 50 ทวิ"
+          icon="file-text"
+          variant="ghost"
+          size="sm"
+          accessibilityHint="เปิดหน้าหนังสือรับรองภาษีบนเว็บไซต์"
+          onPress={() => openWebsite('/user/wallet/tax-certificates')}
+          style={styles.secondary}
+        />
+
         {/* ประวัติล่าสุด */}
         {history.length > 0 && (
           <>

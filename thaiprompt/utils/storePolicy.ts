@@ -20,6 +20,9 @@ const MLM_TYPE_SUBSTRING = /commission|downline|upline|unilevel|genealogy|mlm|bi
 /** ประเภทที่เป็นคำเดี่ยว (คั่นด้วย _ . - \ / หรือเว้นวรรค) — กันจับคำที่บังเอิญมีตัวอักษรเดียวกัน */
 const MLM_TYPE_WORD = /(^|[_.\-\\/\s])(rank|team|pv|bv|sponsor|matrix|leadership)([_.\-\\/\s]|$)/i;
 
+/** งานและประกาศที่ CEO ส่งถึงผู้จัดการเขต — มีคำว่า leadership แต่ไม่ใช่โบนัสเครือข่าย (ถ้อยคำในข้อความยังถูกกรองตามปกติ) */
+const LEADERSHIP_WORK_TYPE = /^leadership_(task|announcement)$/i;
+
 /** ประเภทคริปโต / โทเคน / ลงทุน / ดูคลิปได้เงิน */
 const RESTRICTED_FINANCE_TYPE = /crypto|tpix|token|staking|stake|invest|coin_?exchange|carbon_?credit|video_?(quest|mission|reward|referral)|watch_?(reward|earn)/i;
 
@@ -29,7 +32,7 @@ const RESTRICTED_TEXT =
 
 /** ประเภทนี้เป็นเนื้อหาเครือข่าย (MLM) หรือไม่ */
 export const isMlmType = (type: unknown): boolean =>
-  typeof type === 'string' && type.length > 0 && (MLM_TYPE_SUBSTRING.test(type) || MLM_TYPE_WORD.test(type));
+  typeof type === 'string' && type.length > 0 && !LEADERSHIP_WORK_TYPE.test(type) && (MLM_TYPE_SUBSTRING.test(type) || MLM_TYPE_WORD.test(type));
 
 /** ประเภทนี้เป็นคริปโต/ลงทุน/ดูคลิปได้เงินหรือไม่ */
 export const isRestrictedFinanceType = (type: unknown): boolean =>
