@@ -16,7 +16,7 @@ class EnsureLeadership
     {
         abort_unless(LeadershipPanel::allows($area, $request->user()), 403, $area === LeadershipPanel::CEO
             ? 'หน้านี้เปิดได้เฉพาะ CEO และผู้ดูแลระบบสูงสุด'
-            : 'หน้านี้เปิดได้เฉพาะผู้จัดการเขตและคนที่ดูแลเขตอยู่');
+            : 'หน้านี้เปิดได้เฉพาะผู้จัดการเขต คนที่ดูแลเขตอยู่ และผู้ดูแลระบบสูงสุด');
 
         return $next($request);
     }

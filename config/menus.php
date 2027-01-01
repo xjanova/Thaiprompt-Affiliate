@@ -386,6 +386,7 @@ return [
                 ['label' => 'คลังสื่อการตลาด', 'route' => 'admin.marketing-library.index', 'icon' => 'fas fa-folder-open', 'description' => 'เอกสารให้สมาชิกโหลดตามสิทธิ์ · คลิปช่องไทยพร้อม'],
                 ['label' => 'รับสมัครผ่าน LINE', 'route' => 'admin.line-recruitment.index', 'icon' => 'fab fa-line'],
                 ['label' => 'แผง CEO', 'route' => 'user.ceo.dashboard', 'icon' => 'fas fa-chess-king', 'description' => 'ภาพรวม · ทีมผู้จัดการเขต · มอบหมายงาน · ประกาศ', 'condition' => 'ceoPanel', 'strict_condition' => true],
+                ['label' => 'แผงผู้จัดการเขต', 'route' => 'user.zone-office.dashboard', 'icon' => 'fas fa-building-user', 'description' => 'เขต ร้าน งาน และประกาศ · ผู้ดูแลระบบสูงสุดเลือกดูได้ทุกคน', 'condition' => 'zonePanel', 'strict_condition' => true],
                 ['label' => 'แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
                 ['label' => 'รายงานเขต', 'route' => 'user.zone-map.report.index', 'icon' => 'fas fa-table-list', 'description' => 'เขตที่จองแล้ว · เขตว่าง · พิมพ์รายจังหวัด', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
             ],

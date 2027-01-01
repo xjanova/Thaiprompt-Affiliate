@@ -9,6 +9,7 @@
             <span><a class="nvm-ph__back" href="{{ route('user.ceo.team') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ทีมผู้จัดการเขต</a><h1>{{ $m['name'] }}</h1><p>{{ $m['approved'] ? 'อนุมัติแล้ว' : 'รออนุมัติ' }}{{ $m['since'] ? ' · ดูแลเขตตั้งแต่ '.\App\Services\ZoneReportService::thaiDate($m['since']) : '' }}</p></span></div>
         <div class="ld-acts">
             <a class="nvm-btn nvm-btn--gold" href="{{ route('user.ceo.tasks', ['to' => $m['id']]) }}#new-task">มอบงาน</a>
+            @if(auth()->user()->isSuperAdmin())<a class="nvm-btn nvm-btn--ghost" href="{{ route('user.zone-office.dashboard', ['manager' => $m['id']]) }}">เปิดแผงของคนนี้</a>@endif
             @if($m['registered'] && $m['id'] !== (int) auth()->id())<a class="nvm-btn nvm-btn--ghost" href="{{ route('user.zone-map.index', ['chat' => $m['id']]) }}">แชท</a>@endif
             @if($m['phone'])<a class="nvm-btn nvm-btn--ghost" href="tel:{{ preg_replace('/[^\d+]/', '', $m['phone']) }}">โทร {{ $m['phone'] }}</a>@endif
         </div>

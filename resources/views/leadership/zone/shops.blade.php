@@ -5,6 +5,7 @@
 @section('content')
 @php $th = fn ($d) => \App\Services\ZoneReportService::thaiDate($d); @endphp
 <div class="nvm-stack">
+    @include('leadership.partials.viewing')
     <section class="ld-top"><div class="ld-top__head"><div><h1>ร้านในเขต</h1><p>ร้านที่เปิดขายอยู่ในอำเภอที่คุณดูแล</p></div></div></section>
     <nav class="nvm-tabs ld-tabs" aria-label="กรองร้าน" data-tour="network.zone-shops.filter">
         @foreach($filters as $f => $label)<a class="{{ $f === $filter ? 'is-on' : '' }}" @if($f === $filter) aria-current="true" @endif href="{{ route('user.zone-office.shops', array_filter(['filter' => $f, 'district' => $district, 'q' => $q])) }}">{{ $label }} <span class="nvm-chip">{{ number_format($counts[$f]) }}</span></a>@endforeach

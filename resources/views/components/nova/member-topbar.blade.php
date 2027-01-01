@@ -46,7 +46,7 @@
     // เคยสมัครไรเดอร์แล้ว → มีทางลัดเข้าแผงไรเดอร์จากหน้าสมาชิกและหน้าร้าน
     $nvmCanRider = ! $nvmIsRider && \App\Support\RiderPanel::riderOf($nvmUser) !== null;
     $nvmCanCeo = $area !== 'ceo' && \App\Support\LeadershipPanel::isCeo($nvmUser);
-    $nvmCanZone = $area !== 'zone' && \App\Support\LeadershipPanel::zoneStage($nvmUser) !== null;
+    $nvmCanZone = $area !== 'zone' && \App\Support\LeadershipPanel::canOpenZone($nvmUser);
     $nvmCanProvider = ! $nvmIsProvider && \App\Support\ProviderPanel::providerOf($nvmUser) !== null;
 
     // รายการค้นหาเมนู: เมนูเดี่ยว + เมนูย่อยที่มีลิงก์จริง (ข้ามเส้นคั่น/หัวข้อ)

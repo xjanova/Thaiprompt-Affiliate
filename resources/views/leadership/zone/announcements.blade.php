@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="nvm-stack">
+    @include('leadership.partials.viewing')
     <section class="ld-top"><div class="ld-top__head"><div><h1>ประกาศจาก CEO</h1><p>ประกาศที่ปักหมุดอยู่บนสุด</p></div></div></section>
     <div class="nvm-stack" data-tour="network.zone-news.list">
     @forelse($items as $a)

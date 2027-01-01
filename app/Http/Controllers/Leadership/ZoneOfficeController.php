@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Leadership;
 use App\Http\Controllers\Controller;
 use App\Models\LeadershipAnnouncement;
 use App\Models\LeadershipTask;
+use App\Models\User;
 use App\Models\ZoneManagerAppointment;
 use App\Models\ZoneMessage;
 use App\Services\KeymanZoneReport;
@@ -25,7 +26,7 @@ use Illuminate\View\View;
 /**
  * แผงผู้จัดการเขต (/user/zone-office): เขต ร้าน งาน ประกาศ และรายได้ของตัวเองเท่านั้น (เจ้าของสั่ง 2027-01-01)
  *
- * สิทธิ์: อนุมัติแล้ว หรือถือเขตอยู่ (middleware 'leadership:zone') · ไม่แสดงส่วนแบ่งของ CEO และยอดขายของร้าน
+ * สิทธิ์: อนุมัติแล้ว หรือถือเขตอยู่ (middleware 'leadership:zone') · ผู้ดูแลระบบสูงสุดเลือกดูของใครก็ได้ แต่ดูอย่างเดียว · ไม่แสดงส่วนแบ่งของ CEO และยอดขายของร้าน
  */
 class ZoneOfficeController extends Controller
 {
@@ -37,7 +38,7 @@ class ZoneOfficeController extends Controller
 
     public function dashboard(Request $request, ZoneSales $sales, KeymanZoneReport $income, LeadershipMeetings $meetings, ZoneMapService $zones): View
     {
-        $user = $request->user();
+        $user = $this->subject($request);
         $id = (int) $user->id;
         $approved = $this->approved($request);
         $codes = $this->team->codes($id);
@@ -70,12 +71,12 @@ class ZoneOfficeController extends Controller
     /** ผังเขตของฉัน: จังหวัด → อำเภอ */
     public function zones(Request $request): View
     {
-        return view('leadership.zone.zones', ['territory' => $this->team->territory((int) $request->user()->id), 'approved' => $this->approved($request)]);
+        return view('leadership.zone.zones', ['territory' => $this->team->territory((int) $this->subject($request)->id), 'approved' => $this->approved($request)]);
     }
 
     public function shops(Request $request, ZoneSales $sales, ZoneMapService $zones): View
     {
-        $codes = $this->team->codes((int) $request->user()->id);
+        $codes = $this->team->codes((int) $this->subject($request)->id);
         $index = $zones->amphoeIndexOrFail();
         $districts = collect($codes)->mapWithKeys(fn ($c) => [$c => isset($index[$c]) ? $index[$c][0].' · '.$index[$c][2] : $c])->all();
         $filter = isset(self::SHOP_FILTERS[$request->query('filter')]) ? $request->query('filter') : 'all';
@@ -103,7 +104,7 @@ class ZoneOfficeController extends Controller
     public function tasks(Request $request): View
     {
         $tab = $request->query('tab') === 'done' ? 'done' : 'open';
-        $mine = LeadershipTask::query()->where('assigned_to', $request->user()->id);
+        $mine = LeadershipTask::query()->where('assigned_to', $this->subject($request)->id);
 
         return view('leadership.zone.tasks', [
             'tab' => $tab,
@@ -144,20 +145,44 @@ class ZoneOfficeController extends Controller
 
     public function announcements(Request $request): View
     {
-        $id = (int) $request->user()->id;
+        $id = (int) $this->subject($request)->id;
         $items = LeadershipAnnouncement::query()->visibleTo($this->approved($request))->with('author:id,name')
             ->withCount(['readers as seen' => fn ($q) => $q->where('users.id', $id)])
             ->orderByDesc('pinned')->latest('id')->paginate(10);
 
         // เปิดหน้าแล้ว = อ่านแล้ว (ป้าย "ใหม่" ยังขึ้นในรอบนี้เพราะนับไว้ก่อนบันทึก)
-        DB::table('leadership_announcement_reads')->insertOrIgnore($items->getCollection()->where('seen', 0)
-            ->map(fn ($a) => ['announcement_id' => $a->id, 'user_id' => $id, 'read_at' => now()])->values()->all());
+        // ผู้ดูแลระบบสูงสุดเปิดดูแทน ไม่นับว่าเจ้าตัวอ่านแล้ว
+        if ($id === (int) $request->user()->id) {
+            DB::table('leadership_announcement_reads')->insertOrIgnore($items->getCollection()->where('seen', 0)
+                ->map(fn ($a) => ['announcement_id' => $a->id, 'user_id' => $id, 'read_at' => now()])->values()->all());
+        }
 
         return view('leadership.zone.announcements', ['items' => $items]);
     }
 
+    /** เจ้าของแผงที่กำลังดู พร้อมส่งตัวเลือกผู้จัดการเขตให้ทุกหน้า */
+    private function subject(Request $request): User
+    {
+        if ($known = $request->attributes->get('zone_subject')) {
+            return $known;
+        }
+
+        $viewer = $request->user();
+        $names = null;
+        if ($viewer->isSuperAdmin()) {
+            $names = $this->team->names($this->team->memberIds());
+            asort($names);
+        }
+        $subject = LeadershipPanel::zoneSubject($request, array_keys($names ?? []));
+        view()->share(['picker' => $names, 'subjectId' => (int) $subject->id, 'viewing' => ! $subject->is($viewer)]);
+
+        $request->attributes->set('zone_subject', $subject);
+
+        return $subject;
+    }
+
     private function approved(Request $request): bool
     {
-        return LeadershipPanel::zoneStage($request->user()) === LeadershipPanel::APPROVED;
+        return LeadershipPanel::zoneStage($this->subject($request)) === LeadershipPanel::APPROVED;
     }
 }
