@@ -155,7 +155,7 @@ class ClassroomCompletionService
                 'user_id' => $user->id,
                 'course_id' => $course->id,
                 'code' => ClassroomCertificate::newCode(),
-                'recipient_name' => mb_substr(trim((string) ($user->name ?: 'สมาชิก Thai Prompt')), 0, 150),
+                'recipient_name' => CertificateName::of($user),
                 'course_title' => mb_substr((string) $course->title, 0, 200),
                 'attempt_id' => $attempt?->id,
                 'score' => $attempt?->score,

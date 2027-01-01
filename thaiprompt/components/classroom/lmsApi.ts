@@ -14,6 +14,7 @@
  *   POST /classroom/attempts/{id}/submit         → ผลสอบ (คำตอบข้อหลายตัวเลือกส่งเป็น array)
  *   GET  /classroom/achievements                 → สรุป + ตรา + อันดับ XP
  *   GET  /classroom/certificates                 → ใบประกาศของฉัน
+ *   POST /classroom/certificate-name {name}      → ตั้งชื่อบนใบประกาศ (ใบเดิมเปลี่ยนตาม) ตอบสรุปล่าสุด
  *
  * server รุ่นเก่าที่ยังไม่มีเส้นใหม่ = 404 → หน้าจอซ่อนส่วนนั้นเงียบๆ (ไม่ทำให้ส่วนอบรมตามบทบาทพัง)
  * XP ไม่ใช่เงิน — ห้ามแสดงเป็นเหรียญ/บาท
@@ -257,6 +258,10 @@ export interface LmsSummary {
   certificates: number;
   courses_completed: number;
   current_streak: number;
+  /** ชื่อที่จะพิมพ์บนใบประกาศ — null = server รุ่นเก่ายังตั้งเองไม่ได้ (ซ่อนแถวชื่อ) */
+  certificate_name: string | null;
+  /** ใบเดิมที่ยังเป็นชื่ออื่น */
+  certificates_other_name: number;
 }
 
 export interface LmsMy {
@@ -651,6 +656,8 @@ export const normalizeSummary = (raw: any): LmsSummary => {
     certificates: nonNeg(raw?.certificates),
     courses_completed: nonNeg(raw?.courses_completed),
     current_streak: nonNeg(raw?.current_streak),
+    certificate_name: str(raw?.certificate_name),
+    certificates_other_name: nonNeg(raw?.certificates_other_name),
   };
 };
 
@@ -815,6 +822,10 @@ export const submitLmsQuiz = async (
 /** GET /classroom/achievements */
 export const getLmsAchievements = async (): Promise<ApiResult<LmsAchievements>> =>
   mapResult(await apiGet<any>(`${BASE}/achievements`), normalizeAchievements);
+
+/** POST /classroom/certificate-name — ชื่อใช้ไม่ได้ = 422 พร้อมเหตุผลภาษาไทยใน message */
+export const setCertificateName = async (name: string): Promise<ApiResult<LmsSummary>> =>
+  mapResult(await apiPost<any>(`${BASE}/certificate-name`, { name }), normalizeSummary);
 
 /** GET /classroom/certificates */
 export const getLmsCertificates = async (): Promise<ApiResult<LmsCertificate[]>> =>

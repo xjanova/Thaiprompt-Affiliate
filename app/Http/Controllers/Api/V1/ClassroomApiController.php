@@ -8,6 +8,7 @@ use App\Models\ClassroomCertificate;
 use App\Models\ClassroomCourse;
 use App\Models\ClassroomLesson;
 use App\Models\User;
+use App\Services\Classroom\CertificateName;
 use App\Services\Classroom\ClassroomEnrollmentService;
 use App\Services\Classroom\ClassroomException;
 use App\Services\Classroom\ClassroomExerciseService;
@@ -48,6 +49,7 @@ use Illuminate\Support\Facades\Log;
  * - GET  /classroom/achievements               → สรุป + ตราทั้งหมด (ได้แล้ว/ความคืบหน้า) + อันดับ XP
  * - GET  /classroom/certificates               → ใบประกาศของฉัน
  * - GET  /classroom/certificates/{code}        → ใบประกาศใบเดียว (ของตัวเอง)
+ * - POST /classroom/certificate-name            → ตั้งชื่อบนใบประกาศ {name}
  */
 class ClassroomApiController extends Controller
 {
@@ -256,6 +258,21 @@ class ClassroomApiController extends Controller
             return $cert === null
                 ? $this->fail('CERTIFICATE_NOT_FOUND', 'ไม่พบใบประกาศนี้', 404)
                 : $this->ok(ClassroomPresenter::certificatePayload($cert));
+        });
+    }
+
+    /**
+     * POST /classroom/certificate-name {name} — ตั้งชื่อบนใบประกาศ (ใบเดิมทุกใบใช้ชื่อนี้ด้วย) → สรุปผู้เรียนล่าสุด
+     */
+    public function certificateName(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(function () use ($user, $request) {
+            CertificateName::change($user, $request->input('name'));
+
+            return $this->ok($this->rewards->summary($user), 'บันทึกชื่อบนใบประกาศแล้ว');
         });
     }
 

@@ -9,6 +9,7 @@
  *
  * (2026-12-20) หลักสูตรครบชุด:
  * - การ์ดเลเวล/XP/ตรา/ใบประกาศ/วันต่อเนื่อง (GET /classroom/my) + ลิงก์ไปหน้าตราและหน้าใบประกาศ
+ * - (2027-01-01) แถวชื่อบนใบประกาศในการ์ดเลเวล กดแก้เองได้ (POST /classroom/certificate-name)
  * - "คอร์สของฉัน" (คอร์สที่ลงทะเบียน · ปุ่มเรียนต่อ)
  * - หลักสูตรทั่วไป (GET /classroom/catalog) กรองตามหมวด + ค้นหา
  * - server รุ่นเก่าที่ยังไม่มีเส้นใหม่ (404) → ซ่อนส่วนใหม่เงียบๆ ส่วนอบรมตามบทบาทใช้ได้ตามเดิม
@@ -29,6 +30,7 @@ import { getGuides, guideProgressPct, loadGuideProgress, type GuideSummary } fro
 import { loadClassroomCourses, peekClassroomCourses } from '@/components/classroom/classroomCache';
 import { audienceIconName, categoryIconName, lessonHref, orderCourses } from '@/components/classroom/classroomLogic';
 import { LevelSummaryCard, LmsCourseCard, MyCourseRow } from '@/components/classroom/LmsKit';
+import { CertificateNameSheet } from '@/components/classroom/CertificateNameSheet';
 import { getLmsCatalog, getLmsMy, type LmsCatalog, type LmsCourseSummary, type LmsMy } from '@/components/classroom/lmsApi';
 import { ClassroomFeatureCard } from '@/components/classroom/ClassroomFeatureCard';
 import { TourTarget, useEveTour } from '@/components/eve/tour/EveTour';
@@ -74,6 +76,7 @@ export default function ClassroomHomeScreen() {
   const [extraRoles, setExtraRoles] = useState<TrainingRole[]>([]);
   // หลักสูตรครบชุด
   const [my, setMy] = useState<ExtraState<LmsMy>>({ kind: 'loading' });
+  const [namingCertificate, setNamingCertificate] = useState(false);
   const [catalog, setCatalog] = useState<ExtraState<LmsCatalog>>({ kind: 'loading' });
   const [category, setCategory] = useState<string | null>(null);
   // (2026-12-20) หลักสูตรแยกกลุ่ม ร้านค้า / ไรเดอร์ / ผู้ซื้อ / พาร์ทเนอร์
@@ -353,7 +356,21 @@ export default function ClassroomHomeScreen() {
       {/* ---------- เลเวล / XP / ตรา / ใบประกาศ ---------- */}
       {my.kind === 'ready' && (
         <>
-          <LevelSummaryCard summary={my.data.summary} onPressAchievements={openAchievements} onPressCertificates={openCertificates} />
+          <LevelSummaryCard
+            summary={my.data.summary}
+            onPressAchievements={openAchievements}
+            onPressCertificates={openCertificates}
+            onPressName={() => setNamingCertificate(true)}
+          />
+          <CertificateNameSheet
+            visible={namingCertificate}
+            summary={my.data.summary}
+            onClose={() => setNamingCertificate(false)}
+            onSaved={(summary) => {
+              setNamingCertificate(false);
+              setMy((prev) => (prev.kind === 'ready' ? { kind: 'ready', data: { ...prev.data, summary } } : prev));
+            }}
+          />
           <View style={styles.linkRow}>
             <Button3D title="ตราและอันดับ" icon="medal" variant="secondary" size="sm" onPress={openAchievements} style={styles.flex} />
             <Button3D title="ใบประกาศของฉัน" icon="certificate" variant="secondary" size="sm" onPress={openCertificates} style={styles.flex} />

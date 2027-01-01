@@ -341,13 +341,18 @@ class ClassroomRewardService
     public function summary(User $user): array
     {
         $xp = $this->totalXp($user);
+        $certificateName = CertificateName::of($user);
+        $printed = \App\Models\ClassroomCertificate::query()->where('user_id', $user->id)->pluck('recipient_name');
 
         return [
             'xp' => $xp,
             'level' => self::levelFor($xp),
             'badges_earned' => ClassroomUserBadge::query()->where('user_id', $user->id)->count(),
             'badges_total' => ClassroomBadge::query()->active()->count(),
-            'certificates' => \App\Models\ClassroomCertificate::query()->where('user_id', $user->id)->count(),
+            'certificates' => $printed->count(),
+            'certificate_name' => $certificateName,
+            // ใบเดิมที่ยังพิมพ์ชื่ออื่นอยู่ (แก้ชื่อบัญชีหลังได้ใบ)
+            'certificates_other_name' => $printed->reject(fn (?string $name) => $name === $certificateName)->count(),
             'courses_completed' => ClassroomEnrollment::query()->where('user_id', $user->id)->whereNotNull('completed_at')->count(),
             'current_streak' => $this->currentStreak((int) $user->id),
         ];

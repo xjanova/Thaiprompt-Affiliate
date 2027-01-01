@@ -39,6 +39,7 @@
 .nvm-cv-course__ic .nvm-ico { width: 24px; height: 24px; }
 .nvm-cv-course h2 { margin: 6px 0 0; font-family: var(--nvm-font-display); font-size: 18px; font-weight: 700; line-height: 1.4; color: var(--nvm-ink); overflow-wrap: anywhere; }
 .nvm-cv-course p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nvm-ink-3); }
+.nvm-cv-fix { margin: 0 0 14px; font-size: 13.5px; line-height: 1.6; }
 .nvm-cv-go { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 700; color: var(--nvm-gold-ink); }
 .nvm-cv-go .nvm-ico { width: 15px; height: 15px; }
 

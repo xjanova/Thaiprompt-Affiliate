@@ -77,7 +77,7 @@ class ClassroomLearnerController extends Controller
     }
 
     /**
-     * ใบประกาศทั้งหมด — ค้นด้วยรหัสใบ หรือชื่อผู้รับ (ชื่อที่พิมพ์บนใบ ณ วันออก)
+     * ใบประกาศทั้งหมด — ค้นด้วยรหัสใบ หรือชื่อผู้รับ (ชื่อที่พิมพ์บนใบ)
      */
     public function certificates(Request $request): View
     {

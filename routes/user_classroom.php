@@ -19,6 +19,9 @@ Route::prefix('classroom')->name('classroom.')->controller(ClassroomController::
     Route::get('/achievements', 'achievements')->name('achievements');
     Route::get('/certificates', 'certificates')->name('certificates');
     Route::get('/certificates/{code}', 'certificate')->where('code', '[A-Za-z0-9-]{4,20}')->name('certificate');
+    Route::post('/certificate-name', 'certificateName')
+        ->middleware('throttle:10,1,web-classroom-certificate-name')
+        ->name('certificate-name');
     Route::get('/courses/{course}', 'course')->whereNumber('course')->name('course');
     Route::post('/courses/{course}/enroll', 'enroll')
         ->whereNumber('course')

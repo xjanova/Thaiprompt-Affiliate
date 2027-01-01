@@ -9,6 +9,7 @@ use App\Models\ClassroomCourse;
 use App\Models\ClassroomLesson;
 use App\Models\ClassroomLessonProgress;
 use App\Models\User;
+use App\Services\Classroom\CertificateName;
 use App\Services\Classroom\ClassroomEnrollmentService;
 use App\Services\Classroom\ClassroomException;
 use App\Services\Classroom\ClassroomExerciseService;
@@ -34,6 +35,7 @@ use Illuminate\View\View;
  * - course       บทเรียน (จัดตามโมดูล) + ลงทะเบียน/เรียนต่อ + สถานะสอบ + ใบประกาศ
  * - lesson       วิดีโอ (heartbeat ทุก 10 วิ) · บทความ (นับเวลาอ่าน + ปุ่มอ่านจบ) · แบบฝึกหัด (ตรวจทันที)
  * - startQuiz    เริ่มสอบ → พาไปหน้าข้อสอบ · quiz/submit/result (รองรับข้อเลือกได้หลายคำตอบ / ถูก-ผิด)
+ * - certificateName ผู้เรียนตั้งชื่อบนใบประกาศเองที่การ์ดแรกของหน้าห้องเรียน
  * - my / achievements / certificates / certificate   คอร์สของฉัน · ตรา+อันดับ XP · ใบประกาศ (หน้าพิมพ์เฉพาะเจ้าของ)
  * - guide        คู่มือใช้งานทีละขั้นพร้อมภาพหน้าจอจริง (ClassroomGuideCatalog)
  *
@@ -421,6 +423,24 @@ class ClassroomController extends Controller
             'certificate' => ClassroomPresenter::certificatePayload($cert),
             'pageTitle' => 'ใบประกาศ: '.$cert->course_title,
         ]);
+    }
+
+    /**
+     * ✍️ ตั้งชื่อบนใบประกาศ (การ์ดแรกของห้องเรียน) — ใบเดิมทุกใบใช้ชื่อนี้ด้วย
+     */
+    public function certificateName(Request $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $card = redirect()->to(route('user.classroom.index').'#certificate-name');
+
+        try {
+            $changed = CertificateName::change($user, $request->input('certificate_name'));
+        } catch (ClassroomException $e) {
+            return $card->withInput()->withErrors(['certificate_name' => $e->getMessage()]);
+        }
+
+        return $card->with('success', 'บันทึกชื่อบนใบประกาศแล้ว'.($changed > 0 ? ' ใบเดิม '.$changed.' ใบเปลี่ยนตามแล้ว' : ''));
     }
 
     private function activeCourseOr404(int $id): ClassroomCourse

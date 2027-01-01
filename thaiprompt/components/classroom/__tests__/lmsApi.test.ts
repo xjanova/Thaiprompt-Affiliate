@@ -226,6 +226,12 @@ describe('my / catalog / achievements', () => {
     expect(m.courses.map((c) => c.id)).toEqual([4]);
     expect(m.courses[0].enrolled).toBe(true);
     expect(normalizeMy(null).summary.level.level).toBe(1);
+    // server รุ่นเก่าไม่ส่งชื่อบนใบประกาศ → null = หน้าจอซ่อนแถวชื่อ
+    expect(m.summary.certificate_name).toBeNull();
+    expect(normalizeMy({ summary: { certificate_name: ' สมชาย ใจกล้า ', certificates_other_name: '2' } }).summary).toMatchObject({
+      certificate_name: 'สมชาย ใจกล้า',
+      certificates_other_name: 2,
+    });
   });
 
   it('normalizeCatalog: หมวดที่ไม่มีชื่อถูกตัด', () => {

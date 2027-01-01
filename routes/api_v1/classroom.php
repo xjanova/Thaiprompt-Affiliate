@@ -92,6 +92,11 @@ Route::prefix('classroom')->name('api.v1.classroom.')->controller(ClassroomApiCo
         ->middleware('throttle:60,1,api-classroom-read')
         ->name('certificates.show');
 
+    // ✍️ (2027-01-01) ผู้เรียนตั้งชื่อบนใบประกาศเอง
+    Route::post('/certificate-name', 'certificateName')
+        ->middleware('throttle:10,1,api-classroom-certificate-name')
+        ->name('certificate-name');
+
     Route::post('/attempts/{id}/submit', 'submit')
         ->whereNumber('id')
         ->middleware('throttle:10,1,api-classroom-quiz-submit')
