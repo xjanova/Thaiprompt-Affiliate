@@ -134,6 +134,7 @@ class Rider extends Model
     protected $casts = [
         'vehicle_insurance_expires_at' => 'date',
         'vehicle_tax_expires_at' => 'date',
+        'documents_grace_until' => 'datetime',
         'hearts_count' => 'integer',  // ไรเดอร์รอบ 2
         'show_on_nearby' => 'boolean',  // ไรเดอร์รอบ 2
         'birth_date' => 'date',
@@ -298,8 +299,10 @@ class Rider extends Model
         $query->approved()
             ->whereNull('suspended_at')
             ->where('availability', 'online')
-            ->whereNull('documents_changed_at')
-            ->where(fn ($q) => VehicleDocuments::eligible($q))
+            // เงื่อนไขเดียวกับ onlineBlockReason(): อยู่ในช่วงผ่อนผัน หรือเอกสารรถครบและไม่มีรอตรวจ
+            ->where(fn ($q) => $q->where('documents_grace_until', '>=', now())
+                ->orWhere(fn ($q) => $q->whereNull('documents_changed_at')
+                    ->where(fn ($q) => VehicleDocuments::eligible($q))))
             ->whereNotNull('share_location_consent_at')
             ->where('last_location_update', '>=', now()->subMinutes(max(1, $config->intSetting('rider.location_fresh_minutes'))))
             ->where(function ($q) {
@@ -535,6 +538,14 @@ class Rider extends Model
     }
 
     /**
+     * ⏳ (เจ้าของสั่ง 2027-01-01) ไรเดอร์เดิมยังรับงานได้ระหว่างรอส่ง/รอตรวจ พ.ร.บ. จนถึงวันสิ้นสุดผ่อนผัน
+     */
+    public function inDocumentsGrace(): bool
+    {
+        return $this->documents_grace_until !== null && $this->documents_grace_until->gte(now());
+    }
+
+    /**
      * เหตุผลที่ "เปิดรับงาน (online)" ไม่ได้ — null = เปิดได้
      *
      * @return array{code: string, message: string}|null
@@ -563,11 +574,12 @@ class Rider extends Model
 
         // เปลี่ยนยานพาหนะ/บัตรประชาชน/ใบขับขี่/ทะเบียนรถหลังอนุมัติ → รอแอดมินตรวจก่อนรับงานต่อ
         // (กันเปลี่ยนเป็นมอเตอร์ไซค์โดยไม่มีใบขับขี่ หรือเปลี่ยนรูปบัตรเป็นของคนอื่นแล้ววิ่งงานต่อ)
-        if ($this->getAttribute('documents_changed_at') !== null) {
+        $grace = $this->inDocumentsGrace();
+        if (! $grace && $this->getAttribute('documents_changed_at') !== null) {
             return ['code' => 'DOCUMENTS_REVIEW_PENDING', 'message' => 'เอกสารหรือยานพาหนะที่เปลี่ยนใหม่รอทีมงานตรวจสอบ ระหว่างนี้ยังรับงานไม่ได้'];
         }
 
-        if (VehicleSpec::isMotor($this->vehicle_type) && VehicleDocuments::missing($this) !== []) {
+        if (! $grace && VehicleSpec::isMotor($this->vehicle_type) && VehicleDocuments::missing($this) !== []) {
             return ['code' => 'VEHICLE_DOCUMENTS_REQUIRED', 'message' => 'กรุณาอัปโหลด พ.ร.บ. ที่ยังใช้ได้ และหน้าเล่มทะเบียนหรือป้ายภาษีที่ยังใช้ได้ในหน้าเอกสารไรเดอร์'];
         }
 

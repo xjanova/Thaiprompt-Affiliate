@@ -24,6 +24,9 @@ class RiderVehicleLessonsMigrationTest extends TestCase
     /** 📄 พ.ร.บ. และหน้าเล่มหรือป้ายภาษี — แก้ต่อจาก NO_DOCUMENT_FILE */
     private const DOCUMENT_FILE = '2027_01_01_100100_update_rider_document_lessons.php';
 
+    /** ⏳ ผ่อนผัน พ.ร.บ. 7 วัน — แก้ต่อจาก DOCUMENT_FILE */
+    private const GRACE_FILE = '2027_01_01_130000_add_documents_grace_to_riders.php';
+
     public function test_published_lessons_and_question_become_the_same_as_the_source_file(): void
     {
         ClassroomCourse::query()->delete();
@@ -41,6 +44,10 @@ class RiderVehicleLessonsMigrationTest extends TestCase
         $freshLessons = $start->lessons()->orderBy('id')->pluck('content', 'title')->all();
 
         // ย้อนให้เป็นฉบับก่อนแก้ ด้วยข้อความเดิมจากตัว migration เอง (ตัวหลังสุดก่อน)
+        [$old, $new] = (fn () => [self::LESSON_OLD, self::LESSON_NEW])->call(require database_path('migrations/'.self::GRACE_FILE));
+        $lesson = $start->lessons()->where('title', 'เอกสารที่ต้องเตรียม และการตรวจใบสมัคร')->firstOrFail();
+        $this->assertStringContainsString($new, $lesson->content);
+        $lesson->update(['content' => str_replace($new, $old, $lesson->content)]);
         foreach ((fn () => $this->lessons())->call(require database_path('migrations/'.self::DOCUMENT_FILE)) as [$title, $old, $new]) {
             $lesson = $start->lessons()->where('title', $title)->firstOrFail();
             $this->assertStringContainsString($new, $lesson->content);
@@ -66,7 +73,7 @@ class RiderVehicleLessonsMigrationTest extends TestCase
             'explanation' => 'เดิม',
         ]);
 
-        foreach ([self::FILE, self::NO_DOCUMENT_FILE, self::DOCUMENT_FILE, self::FILE, self::NO_DOCUMENT_FILE, self::DOCUMENT_FILE] as $file) {
+        foreach ([self::FILE, self::NO_DOCUMENT_FILE, self::DOCUMENT_FILE, self::GRACE_FILE, self::FILE, self::NO_DOCUMENT_FILE, self::DOCUMENT_FILE, self::GRACE_FILE] as $file) {
             $this->runDataMigration($file);
         }
 

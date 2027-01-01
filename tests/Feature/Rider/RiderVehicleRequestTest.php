@@ -173,6 +173,43 @@ class RiderVehicleRequestTest extends TestCase
         $this->actingAs($admin)->postJson(route('admin.riders.vehicle-request.approve', $request))->assertStatus(409);
     }
 
+    public function test_grace_lets_existing_rider_work_until_the_deadline(): void
+    {
+        $until = now()->addDays(7);
+        $rider = $this->makeRider([
+            'vehicle_insurance_image' => null, 'vehicle_insurance_expires_at' => null, 'documents_grace_until' => $until,
+            'availability' => 'online', 'last_location_update' => now(), 'share_location_consent_at' => now(),
+        ]);
+        $available = fn () => Rider::query()->availableForDelivery()->whereKey($rider->id)->exists();
+        $this->assertNull($rider->onlineBlockReason());
+        $this->assertTrue($available());
+        $this->actingAs($rider->user)->get(route('user.rider.dashboard'))->assertOk()->assertSee('ส่ง พ.ร.บ. ภายใน');
+        $this->actingAs($rider->user)->get(route('user.rider.documents'))->assertOk()->assertSee('ส่ง พ.ร.บ. ภายใน');
+
+        // ส่ง พ.ร.บ. → เข้าคิวตรวจ แต่ยังออนไลน์และรับงานได้
+        Sanctum::actingAs($rider->user);
+        $upload = fn (string $type) => $this->postJson('/api/v1/rider/document', [
+            'type' => $type, 'image' => UploadedFile::fake()->image('doc.jpg'), 'expires_at' => today()->addYear()->toDateString(),
+        ])->assertOk();
+        $upload('vehicle_insurance');
+        $this->assertNotNull($rider->fresh()->documents_changed_at);
+        $this->assertSame('online', $rider->fresh()->availability);
+        $this->assertNull($rider->fresh()->onlineBlockReason());
+        $this->assertTrue($available());
+
+        // พ้นกำหนดแต่ยังไม่ผ่านการตรวจ → หยุดรับงาน
+        $rider->fresh()->forceFill(['documents_grace_until' => now()->subSecond()])->save();
+        $this->assertSame('DOCUMENTS_REVIEW_PENDING', $rider->fresh()->onlineBlockReason()['code']);
+        $this->assertFalse($available());
+
+        // เปลี่ยนบัตรประชาชนระหว่างผ่อนผัน → ต้องรอตรวจทันที
+        $rider->fresh()->forceFill(['documents_grace_until' => $until, 'documents_changed_at' => null])->save();
+        $upload('id_card');
+        $this->assertNull($rider->fresh()->documents_grace_until);
+        $this->assertSame('offline', $rider->fresh()->availability);
+        $this->assertSame('DOCUMENTS_REVIEW_PENDING', $rider->fresh()->onlineBlockReason()['code']);
+    }
+
     public function test_reject_keeps_old_vehicle_and_rider_sees_reason(): void
     {
         Http::fake();

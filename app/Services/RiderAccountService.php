@@ -505,8 +505,12 @@ class RiderAccountService
                 $proof = VehicleDocuments::proof($type, $path, $expiresAt);
                 if ($review) {
                     $proof['documents_changed_at'] = now();
-                    if ($locked->availability === 'online') {
-                        $proof['availability'] = 'offline';
+                    // ส่ง พ.ร.บ./ป้ายภาษีระหว่างผ่อนผัน = เข้าคิวตรวจแต่ยังรับงานได้ · เปลี่ยนเอกสารอื่น = หมดสิทธิ์ผ่อนผัน ต้องรอตรวจก่อน
+                    if (! $locked->inDocumentsGrace() || ! isset(VehicleDocuments::EXPIRY_COLUMNS[$type])) {
+                        $proof['documents_grace_until'] = null;
+                        if ($locked->availability === 'online') {
+                            $proof['availability'] = 'offline';
+                        }
                     }
                 }
                 $locked->forceFill($proof)->save();
@@ -938,6 +942,7 @@ class RiderAccountService
             'documents_missing' => $missing,
             'documents_complete' => $missing === [],
             'documents_pending_review' => $documentsChangedAt !== null,
+            'documents_grace_until' => $rider->inDocumentsGrace() ? $rider->documents_grace_until->toIso8601String() : null,
             'document_urls' => $documentUrl
                 ? collect($this->documentList($rider, $documentUrl))->mapWithKeys(fn ($d) => [$d['type'] => $d['url']])->all()
                 : null,
