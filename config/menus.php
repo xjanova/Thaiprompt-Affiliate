@@ -1660,6 +1660,15 @@ return [
             'condition' => 'riderWorking',
             'strict_condition' => true,
         ],
+        // 🧮 เปิดได้ทุกขั้น — คนที่กำลังจะสมัครก็ลองดูรายได้ก่อนได้
+        [
+            'id' => 'fee-simulator',
+            'label' => 'ลองคิดค่าส่ง',
+            'icon' => 'fas fa-calculator',
+            'route' => 'user.rider.fee-simulator',
+            'order' => 3.5,
+            'permissions' => [],
+        ],
         [
             'id' => 'status',
             'label' => 'สถานะใบสมัคร',

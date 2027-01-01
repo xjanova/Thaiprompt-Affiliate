@@ -1,0 +1,92 @@
+/*
+ * ลองคิดค่าส่ง (แผงไรเดอร์) — คลาสขึ้นต้นด้วย nvm-rf-
+ * ใช้คู่กับ income-plan.css (แถบเลื่อน สรุปพื้นกรมท่า แถบล่างจอ) และตัวแปรสี --nvm-* / --pl-* จึงสลับโหมดมืดได้เอง
+ */
+.nvm-rf { --rf-thumb: 12px; }
+.nvm-rf [x-cloak] { display: none !important; }
+
+/* ── เวทีระยะทาง: กราฟค่าส่ง + ถนน + แถบเลื่อน ─────────── */
+.nvm-rf-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; }
+.nvm-rf-head h2 { margin: 0; }
+.nvm-rf-km { display: inline-flex; align-items: center; gap: 8px; }
+.nvm-rf-km button { width: 44px; height: 44px; border: 0; border-radius: 14px; font: inherit; font-size: 22px; line-height: 1; color: var(--nvm-gold-ink); background: var(--nvm-warn-bg); cursor: pointer; }
+.nvm-rf-km button:focus-visible { outline: 2px solid var(--nv-gold-500); outline-offset: 2px; }
+.nvm-rf-km button:disabled { opacity: .4; cursor: default; }
+.nvm-rf-km .nvm-pl-num, .nvm-rf-km .nvm-pl-num input { height: 44px; }
+.nvm-rf-km .nvm-pl-num input { font-size: 20px; }
+.nvm-rf-stage { position: relative; margin: 18px 0 0; padding: 0 var(--rf-thumb); }
+.nvm-rf-plot { position: relative; height: 140px; }
+.nvm-rf-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.nvm-rf-plot .is-full { fill: color-mix(in srgb, var(--pl-system) 24%, transparent); stroke: var(--pl-system); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.nvm-rf-plot .is-share { fill: color-mix(in srgb, var(--nv-gold-400) 42%, transparent); stroke: var(--nv-gold-500); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.nvm-rf-pin { position: absolute; top: 0; bottom: 0; left: var(--x); width: 0; border-left: 2px dashed var(--nvm-gold-ink); }
+.nvm-rf-pin::after { content: ""; position: absolute; left: -7px; top: var(--y); width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--nvm-paper); box-shadow: 0 0 0 3px var(--pl-system); }
+.nvm-rf-tag { position: absolute; top: 0; left: var(--x); transform: translateX(calc(var(--x) * -1)); padding: 6px 12px; border-radius: 12px; font-size: 13px; white-space: nowrap; color: var(--nv-on-night); background: var(--nv-navy-800, #141a2b); box-shadow: 0 8px 20px -10px rgba(4, 8, 22, .8); pointer-events: none; }
+.nvm-rf-tag b { color: var(--nv-gold-300); font-size: 16px; }
+.nvm-rf-road { position: relative; height: 62px; margin: 0 calc(var(--rf-thumb) * -1); border-radius: 14px; background: linear-gradient(180deg, transparent 28px, #2a3145 28px); overflow: hidden; }
+.nvm-rf-road::before { content: ""; position: absolute; left: 0; right: 0; top: 44px; height: 3px; background: repeating-linear-gradient(90deg, rgba(245, 210, 127, .85) 0 18px, transparent 18px 34px); }
+.nvm-rf-road img { position: absolute; bottom: 6px; left: clamp(0px, calc(var(--x) - 28px), calc(100% - 56px)); width: 56px; height: 56px; object-fit: contain; transform: scaleX(-1); }
+.nvm-rf-stage .nvm-pl-range { width: calc(100% + var(--rf-thumb) * 2); margin: 6px calc(var(--rf-thumb) * -1) 0; height: 44px; touch-action: pan-y; }
+.nvm-rf-ticks { position: relative; height: 22px; font-size: 12px; color: var(--nvm-ink-3); }
+.nvm-rf-ticks span { position: absolute; left: var(--x); transform: translateX(-50%); white-space: nowrap; }
+.nvm-rf-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; font-size: 13px; color: var(--nvm-ink-2); }
+.nvm-rf-key span { display: inline-flex; align-items: center; gap: 7px; }
+.nvm-rf-key i { width: 14px; height: 14px; border-radius: 4px; background: var(--pl-system); }
+.nvm-rf-key i.is-share { background: var(--nv-gold-500); }
+
+/* ── เงื่อนไข ─────────────────────────────────────────── */
+.nvm-rf-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px 28px; }
+.nvm-rf .nvm-pl-num > b { line-height: 38px; }
+.nvm-rf-hours + .nvm-rf-state { margin-top: 8px; }
+.nvm-rf-state { margin: 2px 0 0; font-size: 13px; line-height: 1.55; color: var(--nvm-ink-2); }
+.nvm-rf-state.is-warn { color: var(--nvm-bad); font-weight: 600; }
+.nvm-rf-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; margin: 0 var(--rf-thumb); }
+.nvm-rf-hours i { height: 6px; border-radius: 3px; background: var(--nvm-track); }
+.nvm-rf-hours i.is-peak { background: var(--nv-gold-500); }
+.nvm-rf-hours i.is-night { background: var(--pl-system); }
+.nvm-rf-toggle { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 16px; font-size: 14px; line-height: 1.5; cursor: pointer; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); }
+.nvm-rf-toggle input { width: 22px; height: 22px; flex: none; margin-top: 1px; border-radius: 6px; accent-color: var(--nv-gold-500); color: var(--nv-gold-500); }
+.nvm-rf-toggle small { display: block; font-size: 12.5px; color: var(--nvm-ink-3); }
+.nvm-rf-selects { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 18px; }
+
+/* ── ใบคิดเงิน ────────────────────────────────────────── */
+.nvm-rf-bill { list-style: none; margin: 0; padding: 0; }
+.nvm-rf-bill li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 11px 0; border-bottom: 1px dashed var(--nvm-line-2); font-size: 14.5px; }
+.nvm-rf-bill li > b { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nvm-rf-bill small { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.55; color: var(--nvm-ink-3); }
+.nvm-rf-bill li.is-sum { margin: 6px 0; padding: 12px 14px; border: 0; border-radius: 14px; font-weight: 700; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-rf-bill li.is-sum > b { font-size: 18px; color: var(--nvm-gold-ink); }
+.nvm-rf-bill li.is-sum small { font-weight: 400; }
+
+/* ── เทียบรถ ──────────────────────────────────────────── */
+.nvm-rf-cars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nvm-rf-cars button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; width: 100%; padding: 12px 14px; border: 0; border-radius: 16px; font: inherit; text-align: left; color: var(--nvm-ink); background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); cursor: pointer; }
+.nvm-rf-cars button.is-on { box-shadow: inset 0 0 0 2px var(--nv-gold-500); }
+.nvm-rf-cars button:focus-visible { outline: 2px solid var(--nv-gold-500); outline-offset: 2px; }
+.nvm-rf-cars b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.nvm-rf-cars small { font-size: 12.5px; color: var(--nvm-ink-3); }
+.nvm-rf-cars small:last-of-type { text-align: right; }
+.nvm-rf-cars i { grid-column: 1 / -1; height: 8px; margin-top: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--nv-gold-500), var(--nv-gold-300)) 0 / var(--w) 100% no-repeat, var(--nvm-track); transition: background-size .25s; }
+
+/* ── ตารางที่มาของตัวเลข ──────────────────────────────── */
+.nvm-rf-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nvm-rf-table caption { padding: 0 0 8px; text-align: left; font-weight: 700; color: var(--nvm-ink); }
+.nvm-rf-table th, .nvm-rf-table td { padding: 9px 0; border-bottom: 1px solid var(--nvm-line); text-align: left; font-weight: 400; vertical-align: top; }
+.nvm-rf-table th small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--nvm-ink-3); }
+.nvm-rf-table td { padding-left: 14px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nvm-rf-tables { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 36px; align-items: start; }
+.nvm-rf-dock { text-decoration: none; }
+.nvm-rf-dock > span:last-child { display: block; }
+.nvm-rf-dock b { display: block; line-height: 1.25; }
+
+@media (max-width: 599px) {
+    .nvm-rf .nvm-ph__art { width: 84px; height: 84px; }
+}
+@media (min-width: 600px) {
+    .nvm-rf-plot { height: 210px; }
+    .nvm-rf-selects { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 760px) {
+    .nvm-rf-fields, .nvm-rf-tables { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .nvm-rf-cars i { transition: none; } }
