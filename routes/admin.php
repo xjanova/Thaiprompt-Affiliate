@@ -2112,7 +2112,7 @@ Route::prefix('riders')->name('riders.')->group(function () {
 
     // 🔐 เปิดไฟล์เอกสารไรเดอร์จาก private disk (แอดมินเท่านั้น)
     Route::get('/{rider}/document/{type}', [RiderController::class, 'document'])
-        ->where('type', 'id_card|driver_license|vehicle_registration|vehicle_tax|vehicle_insurance|profile')
+        ->where('type', 'id_card|driver_license|vehicle_registration|vehicle_tax|vehicle_insurance|vehicle_front|vehicle_rear|profile')
         ->name('document');
 
     // ตรวจเอกสารที่ไรเดอร์เปลี่ยนหลังอนุมัติแล้ว
@@ -2120,10 +2120,14 @@ Route::prefix('riders')->name('riders.')->group(function () {
 
     // 🛵 คำขอเปลี่ยนรถของไรเดอร์ที่อนุมัติแล้ว: ดูรูปที่แนบ / อนุมัติ / ไม่อนุมัติ
     Route::get('/vehicle-requests/{vehicleRequest}/document/{type}', [RiderController::class, 'vehicleRequestDocument'])
-        ->where('type', 'driver_license|vehicle_registration|vehicle_tax|vehicle_insurance')
+        ->where('type', 'driver_license|vehicle_registration|vehicle_tax|vehicle_insurance|vehicle_front|vehicle_rear')
         ->name('vehicle-request.document');
     Route::post('/vehicle-requests/{vehicleRequest}/approve', [RiderController::class, 'approveVehicleRequest'])->name('vehicle-request.approve');
     Route::post('/vehicle-requests/{vehicleRequest}/reject', [RiderController::class, 'rejectVehicleRequest'])->name('vehicle-request.reject');
+
+    // 🚫 ใช้รถไม่ตรงกับที่ลงทะเบียน: บันทึก (ปิดรับงาน 3 วัน / แบน) และยกเลิกรายการที่บันทึกผิด
+    Route::post('/{rider}/vehicle-violations', [RiderController::class, 'recordVehicleViolation'])->name('vehicle-violations.store');
+    Route::post('/vehicle-violations/{violation}/cancel', [RiderController::class, 'cancelVehicleViolation'])->name('vehicle-violations.cancel');
 
     // 🛡️ เงินประกันไรเดอร์: บันทึกเงินก้อนที่รับนอกระบบ / คืนเงินประกันตอนเลิก
     Route::post('/{rider}/deposit/record', [RiderController::class, 'recordDeposit'])->name('deposit.record');

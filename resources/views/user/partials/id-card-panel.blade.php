@@ -1,6 +1,6 @@
 {{--
     ตัวบัตร + ปุ่มใช้งาน ของบัตรสมาชิกและบัตรไรเดอร์ (ธีมโนวา)
-    ตัวแปร: $card (IdCardService::bundle), $fontsUrl, $file (ชื่อไฟล์ดาวน์โหลด), $photoHint [ข้อความ, ลิงก์, ปุ่ม]|null
+    ตัวแปร: $card (IdCardService::bundle), $fontsUrl, $file (ชื่อไฟล์ดาวน์โหลด), $cropUrl (บันทึกการปรับรูป), $photoHint [ข้อความ, ลิงก์, ปุ่ม]|null
 --}}
 @php
     $idcV = fn ($f) => asset('theme-nova/member/'.$f).'?v='.filemtime(public_path('theme-nova/member/'.$f));
@@ -15,18 +15,37 @@
     <link rel="stylesheet" href="{{ $idcV('id-card.css') }}">
 @endpush
 
-<div class="nvm-stack" x-data="tpIdCard({{ \Illuminate\Support\Js::from(['card' => $card, 'file' => $file]) }})">
+<div class="nvm-stack" x-data="tpIdCard({{ \Illuminate\Support\Js::from(['card' => $card, 'file' => $file, 'cropUrl' => $cropUrl]) }})">
     <section class="nvm-card nvm-box" aria-label="{{ $idcLabel }}">
         <div data-tour="network.id-card.card" class="nvm-idc {{ $idcTall ? 'nvm-idc--tall' : '' }}" style="--idc-ratio: {{ $card['spec']['size']['w'] }} / {{ $card['spec']['size']['h'] }}">
-            <figure><canvas x-ref="front" role="img" aria-label="{{ $idcLabel }}ของ {{ $card['data']['name'] }} ด้านหน้า"></canvas><figcaption>ด้านหน้า</figcaption></figure>
+            <figure>
+                <div class="nvm-idc-stage">
+                    <canvas x-ref="front" role="img" aria-label="{{ $idcLabel }}ของ {{ $card['data']['name'] }} ด้านหน้า"></canvas>
+                    <div class="nvm-idc-hit" role="button" tabindex="0" aria-label="รูปบนบัตร ลากเพื่อเลื่อน หรือใช้ปุ่มลูกศร กดบวกหรือลบเพื่อซูม" x-show="tune && box" x-cloak :style="boxStyle()"
+                         @pointerdown="startDrag($event)" @pointermove="moveDrag($event)" @pointerup="endDrag($event)" @pointercancel="endDrag($event)" @keydown="nudge($event)"></div>
+                </div>
+                <figcaption>ด้านหน้า</figcaption></figure>
             <figure><canvas x-ref="back" role="img" aria-label="ด้านหลังบัตร"></canvas><figcaption>ด้านหลัง</figcaption></figure>
         </div>
         <p class="nvm-note" x-show="drawError" x-cloak role="alert"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>แสดงบัตรไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้ว <button type="button" class="nvm-idc-retry" @click="draw()">ลองใหม่</button></span></p>
         @if($photoHint)
             <p class="nvm-note nvm-idc-hint"><svg class="nvm-ico"><use href="#nvm-i-camera"/></svg><span>{{ $photoHint[0] }} <a href="{{ $photoHint[1] }}">{{ $photoHint[2] }}</a></span></p>
         @endif
+        <div class="nvm-idc-tune" x-show="tune && box" x-cloak>
+            <p>ลากรูปบนบัตรให้ใบหน้าอยู่กลางกรอบ แล้วเลื่อนแถบเพื่อซูม ต้องเห็นใบหน้าชัดเจน</p>
+            <label class="nvm-bc-range">ซูมรูป<input type="range" min="100" max="400" :value="Math.round(crop.z * 100)" @input="setZoom(+$event.target.value)"><output x-text="Math.round(crop.z * 100) + '%'"></output></label>
+            <div class="nvm-idc-tune__acts">
+                <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" @click="resetCrop()">คืนตำแหน่งเดิม</button>
+                <span role="status">
+                    <span x-show="status === 'saving'" x-cloak>กำลังบันทึก…</span>
+                    <span x-show="status === 'saved'" x-cloak>บันทึกแล้ว</span>
+                    <span x-show="status === 'error'" x-cloak>บันทึกไม่สำเร็จ <button type="button" class="nvm-idc-retry" @click="saveCrop()">ลองใหม่</button></span>
+                </span>
+            </div>
+        </div>
         <div class="nvm-idc-acts" data-tour="network.id-card.buttons">
             <button type="button" class="nvm-btn nvm-btn--gold" @click="show = true"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>แสดงบัตรเต็มจอ</button>
+            <button type="button" class="nvm-btn nvm-btn--line" x-show="box" x-cloak @click="tune = ! tune" :aria-expanded="tune"><svg class="nvm-ico"><use href="#nvm-i-camera"/></svg><span x-text="tune ? 'ปรับรูปเสร็จแล้ว' : 'ปรับรูปบนบัตร'">ปรับรูปบนบัตร</span></button>
             <button type="button" class="nvm-btn nvm-btn--line" @click="exportImage('front')" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg><span x-text="busy === 'front' ? 'กำลังสร้างรูป…' : 'บันทึกรูปหน้าบัตร'">บันทึกรูปหน้าบัตร</span></button>
             <button type="button" class="nvm-btn nvm-btn--line" @click="exportImage('back')" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg><span x-text="busy === 'back' ? 'กำลังสร้างรูป…' : 'บันทึกรูปหลังบัตร'">บันทึกรูปหลังบัตร</span></button>
         </div>

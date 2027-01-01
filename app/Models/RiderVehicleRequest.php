@@ -37,6 +37,8 @@ class RiderVehicleRequest extends Model
         'vehicle_insurance' => 'vehicle_insurance_image',
         'vehicle_tax' => 'vehicle_tax_image',
         'driver_license' => 'driver_license_image',
+        'vehicle_front' => 'vehicle_front_image',
+        'vehicle_rear' => 'vehicle_rear_image',
     ];
 
     protected $table = 'rider_vehicle_requests';

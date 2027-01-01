@@ -99,6 +99,8 @@
                     </span>
                 </div>
 
+                @include('user.rider.partials.same-vehicle-rule')
+
                 <div data-tour="rider.settings.vehicle-info">
                     @include('user.rider.partials.vehicle-fields', ['rider' => $formRider])
                 </div>

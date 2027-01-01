@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\AccountDeletionBlockedException;
+use App\Models\RiderVehicleRequest;
 use App\Models\TwoFactorUserSetting;
 use App\Models\User;
 use App\Support\AccountEmail;
@@ -704,6 +705,10 @@ class AccountDeletionService
                 'id_card_image' => null,
                 'driver_license_image' => null,
                 'vehicle_registration_image' => null,
+                'vehicle_insurance_image' => null,
+                'vehicle_tax_image' => null,
+                'vehicle_front_image' => null,
+                'vehicle_rear_image' => null,
                 'profile_image' => null,
                 'last_latitude' => null,
                 'last_longitude' => null,
@@ -711,6 +716,13 @@ class AccountDeletionService
                 'availability' => 'offline',
                 'updated_at' => now(),
             ]);
+
+            // บันทึกการใช้รถผิดคันเก็บไว้เป็นประวัติโทษ แต่ตัดข้อความที่อาจมีทะเบียนรถออก
+            if ($this->hasTable('rider_vehicle_violations')) {
+                DB::table('rider_vehicle_violations')
+                    ->whereIn('rider_id', DB::table('riders')->where('user_id', $userId)->select('id'))
+                    ->update(['registered_vehicle' => null, 'note' => null]);
+            }
 
             // คำขอเปลี่ยนรถมีทะเบียนและรูปเอกสารของเจ้าของบัญชี (ไฟล์เก็บรายชื่อไว้ลบใน collectRiderFiles แล้ว)
             if ($this->hasTable('rider_vehicle_requests')) {
@@ -800,7 +812,7 @@ class AccountDeletionService
         }
 
         $cols = array_values(array_intersect(
-            ['id_card_image', 'driver_license_image', 'vehicle_registration_image', 'profile_image'],
+            array_column(RiderAccountService::DOCUMENT_TYPES, 'column'),
             $this->columns('riders')
         ));
         if (empty($cols)) {
@@ -818,11 +830,12 @@ class AccountDeletionService
         }
 
         if ($this->hasTable('rider_vehicle_requests')) {
+            $requestCols = array_values(array_intersect(RiderVehicleRequest::DOCUMENT_COLUMNS, $this->columns('rider_vehicle_requests')));
             $requests = DB::table('rider_vehicle_requests')
                 ->whereIn('rider_id', DB::table('riders')->where('user_id', $userId)->select('id'))
-                ->get(['vehicle_registration_image', 'driver_license_image']);
+                ->get($requestCols);
             foreach ($requests as $row) {
-                $files = array_merge($files, array_values(array_filter([$row->vehicle_registration_image, $row->driver_license_image])));
+                $files = array_merge($files, array_values(array_filter((array) $row)));
             }
         }
 

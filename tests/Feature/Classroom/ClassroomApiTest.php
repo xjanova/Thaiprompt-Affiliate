@@ -490,7 +490,7 @@ class ClassroomApiTest extends TestCase
         (new ClassroomSeeder)->run();
 
         $counts = \App\Models\ClassroomCourse::query()->withCount('questions')->get()->pluck('questions_count', 'role')->all();
-        $this->assertSame(['seller' => 20, 'rider' => 20, 'buyer' => 10, 'partner' => 20], array_intersect_key($counts, ['seller' => 1, 'rider' => 1, 'buyer' => 1, 'partner' => 1]));
+        $this->assertSame(['seller' => 20, 'rider' => 22, 'buyer' => 10, 'partner' => 20], array_intersect_key($counts, ['seller' => 1, 'rider' => 1, 'buyer' => 1, 'partner' => 1]));
         // (2026-12-20) +พาร์ทเนอร์ = 4 บทบาท
         $this->assertSame(4, \App\Models\ClassroomCourse::query()->count());
         $this->assertSame(0, \App\Models\ClassroomLesson::query()->count(), 'ไม่ใส่บทเรียน — แอดมินวางลิงก์เอง');

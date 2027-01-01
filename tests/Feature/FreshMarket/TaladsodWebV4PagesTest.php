@@ -561,7 +561,7 @@ class TaladsodWebV4PagesTest extends TestCase
             'approved_at' => now(),
             'vehicle_registration_image' => 'riders/test/registration.jpg',
             'vehicle_insurance_image' => 'riders/test/insurance.jpg',
-            'vehicle_insurance_expires_at' => today()->addYear(),
+            'vehicle_insurance_expires_at' => today()->addYear(), 'vehicle_front_image' => 'riders/test/front.jpg', 'vehicle_rear_image' => 'riders/test/rear.jpg',
         ])->save();
         app(WalletService::class)->getOrCreateWallet($riderUser);
 

@@ -282,7 +282,7 @@ class PosPaymentRequestCustomerTest extends PosRiderTestCase
             'approved_at' => now(),
             'vehicle_registration_image' => 'riders/test/registration.jpg',
             'vehicle_insurance_image' => 'riders/test/insurance.jpg',
-            'vehicle_insurance_expires_at' => today()->addYear(),
+            'vehicle_insurance_expires_at' => today()->addYear(), 'vehicle_front_image' => 'riders/test/front.jpg', 'vehicle_rear_image' => 'riders/test/rear.jpg',
         ])->save();
 
         $accepted = app(RiderJobService::class)->accept($job, $rider->fresh(), 43);
@@ -318,7 +318,7 @@ class PosPaymentRequestCustomerTest extends PosRiderTestCase
             'vehicle_plate' => '1กข 1234',
             'vehicle_registration_image' => 'riders/test/registration.jpg',
             'vehicle_insurance_image' => 'riders/test/insurance.jpg',
-            'vehicle_insurance_expires_at' => today()->addYear(),
+            'vehicle_insurance_expires_at' => today()->addYear(), 'vehicle_front_image' => 'riders/test/front.jpg', 'vehicle_rear_image' => 'riders/test/rear.jpg',
         ])->save();
         RiderJob::whereKey($job->id)->update(['rider_id' => $rider->id, 'status' => 'accepted', 'accepted_at' => now()]);
 

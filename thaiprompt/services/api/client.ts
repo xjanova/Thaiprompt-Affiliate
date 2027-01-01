@@ -109,6 +109,7 @@ export const THAI_ERROR_MESSAGES: Record<string, string> = {
   LOCATION_STALE: 'ตำแหน่งยังไม่อัปเดต เปิด GPS แล้วลองใหม่นะ',
   TOO_FAR: 'งานนี้อยู่ไกลเกินไป',
   DOCUMENTS_REVIEW_PENDING: 'เอกสารใหม่กำลังรอตรวจสอบ',
+  VEHICLE_MISMATCH_BLOCKED: 'ปิดรับงานชั่วคราว เพราะใช้รถไม่ตรงกับที่ลงทะเบียน',
 
   // บัญชี / แพลตฟอร์ม
   CONFIRMATION_REQUIRED: 'พิมพ์คำว่า "ลบบัญชี" ให้ถูกต้องก่อนนะ',
