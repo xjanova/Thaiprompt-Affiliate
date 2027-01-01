@@ -199,6 +199,7 @@ final class RiderWebUi
         return match ($type) {
             'driver_license' => 'card',
             'vehicle_registration' => 'scooter',
+            'vehicle_front', 'vehicle_rear' => 'camera',
             'profile' => 'user',
             default => 'id',
         };

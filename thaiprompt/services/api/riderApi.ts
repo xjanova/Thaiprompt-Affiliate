@@ -29,7 +29,15 @@ import { normalizeRiderHandoverData, withHandoverClock, type RiderHandoverData }
 export type RiderAccountStatus = 'pending' | 'approved' | 'rejected' | 'suspended' | 'inactive';
 export type RiderAvailability = 'online' | 'offline' | 'busy';
 export type RiderVehicleType = 'motorcycle' | 'car' | 'bicycle' | 'walk';
-export type RiderDocumentType = 'id_card' | 'driver_license' | 'vehicle_registration' | 'vehicle_tax' | 'vehicle_insurance' | 'profile';
+export type RiderDocumentType =
+  | 'id_card'
+  | 'driver_license'
+  | 'vehicle_front'
+  | 'vehicle_rear'
+  | 'vehicle_registration'
+  | 'vehicle_tax'
+  | 'vehicle_insurance'
+  | 'profile';
 
 export type RiderJobStatus =
   | 'pending'
@@ -74,7 +82,9 @@ export type RiderBlockCode =
   | 'OFFLINE'
   | 'LOCATION_STALE'
   | 'TOO_FAR'
-  | 'DOCUMENTS_REVIEW_PENDING';
+  | 'DOCUMENTS_REVIEW_PENDING'
+  | 'VEHICLE_DOCUMENTS_REQUIRED'
+  | 'VEHICLE_MISMATCH_BLOCKED';
 
 export interface RiderBlockReason {
   code: RiderBlockCode | string;
@@ -89,6 +99,8 @@ export interface RiderStatus {
   availability_text: string;
   rejection_reason: string | null;
   suspension_reason: string | null;
+  /** ปิดรับงานถึงเวลานี้ เพราะใช้รถไม่ตรงกับที่ลงทะเบียน (null = ไม่ถูกปิด) — server รุ่นเก่าไม่ส่งมา */
+  work_blocked_until?: string | null;
   can_reapply: boolean;
   full_name: string;
   phone: string;

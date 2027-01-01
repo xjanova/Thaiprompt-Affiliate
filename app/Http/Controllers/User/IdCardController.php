@@ -7,12 +7,14 @@ use App\Models\Rider;
 use App\Services\BusinessCardService;
 use App\Services\IdCardService;
 use App\Services\RiderAccountService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
- * บัตรสมาชิกและบัตรไรเดอร์ของเจ้าของบัญชี — ดู ดาวน์โหลด พิมพ์ แชร์ ได้อย่างเดียว แบบบัตรเปลี่ยนไม่ได้
+ * บัตรสมาชิกและบัตรไรเดอร์ของเจ้าของบัญชี — ดู ดาวน์โหลด พิมพ์ แชร์ และจัดตำแหน่งรูปของตัวเองได้ แบบบัตรเปลี่ยนไม่ได้
  */
 class IdCardController extends Controller
 {
@@ -67,6 +69,33 @@ class IdCardController extends Controller
         abort_unless($this->approvedRider(), 404);
 
         return $this->photo(IdCardService::RIDER);
+    }
+
+    /** บันทึกซูมและตำแหน่งรูปบนบัตรสมาชิก (user.ranks.id-card.crop) */
+    public function memberCrop(Request $request): JsonResponse
+    {
+        return $this->crop($request, IdCardService::MEMBER);
+    }
+
+    /** บันทึกซูมและตำแหน่งรูปบนบัตรไรเดอร์ (user.rider.card.crop) */
+    public function riderCrop(Request $request): JsonResponse
+    {
+        abort_unless($this->approvedRider(), 404);
+
+        return $this->crop($request, IdCardService::RIDER);
+    }
+
+    private function crop(Request $request, string $type): JsonResponse
+    {
+        $crop = $request->validate([
+            'z' => ['required', 'numeric', 'between:1,4'],
+            'x' => ['required', 'numeric', 'between:0,1'],
+            'y' => ['required', 'numeric', 'between:0,1'],
+        ]);
+
+        return $this->idCards->savePhotoCrop($request->user(), $type, $crop)
+            ? response()->json(['success' => true, 'message' => 'บันทึกตำแหน่งรูปแล้ว'])
+            : response()->json(['success' => false, 'message' => 'บัตรยังไม่มีรูปให้ปรับ'], 422);
     }
 
     private function photo(string $type): Response

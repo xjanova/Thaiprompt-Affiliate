@@ -1082,7 +1082,7 @@ body `{"delay_seconds": 0–15}` → ส่งเสียงเตือนท�
 ทุกการเขียนเรียก `Admin\RiderController` ของเว็บตัวเดิม (validation / เงื่อนไขสถานะ / ข้อความเดียวกัน)
 
 **`GET approvals/riders?status=pending|documents_changed|rejected|all&search=`**
-(`pending` = ใบสมัครรอตรวจ เก่าสุดก่อน · `documents_changed` = อนุมัติแล้วแต่เปลี่ยนบัตร/ใบขับขี่/ทะเบียนรถ รอตรวจซ้ำ — ระหว่างนี้รับงานไม่ได้)
+(`pending` = ใบสมัครรอตรวจ เก่าสุดก่อน · `documents_changed` = อนุมัติแล้วแต่เปลี่ยนใบขับขี่/เอกสารรถ/รูปรถ รอตรวจซ้ำ — ระหว่างนี้รับงานไม่ได้)
 
 ```json
 {
@@ -1107,13 +1107,13 @@ body `{"delay_seconds": 0–15}` → ส่งเสียงเตือนท�
 · `rejection_reason` · `suspension_reason` · `approved_at` · `actions{can_approve, can_reject, can_mark_documents_reviewed}` ·
 ```json
 "documents": [
-  {"type": "id_card", "label": "บัตรประชาชน", "uploaded": true, "required": true,
-   "url": "https://main.thaiprompt.online/api/admin/approvals/riders/12/document/id_card", "requires_auth": true},
-  {"type": "profile", "label": "รูปถ่ายหน้าตรง", "uploaded": false, "required": true, "url": null, "requires_auth": false}
+  {"type": "driver_license", "label": "ใบขับขี่", "uploaded": true, "required": true,
+   "url": "https://main.thaiprompt.online/api/admin/approvals/riders/12/document/driver_license", "requires_auth": true},
+  {"type": "profile", "label": "รูปถ่ายหน้าตรง", "uploaded": false, "required": false, "url": null, "requires_auth": false}
 ]
 ```
 
-**`GET approvals/riders/{id}/document/{type}`** — `type` = `id_card` | `driver_license` | `vehicle_registration` | `profile`
+**`GET approvals/riders/{id}/document/{type}`** — `type` = `driver_license` | `vehicle_front` | `vehicle_rear` | `vehicle_registration` | `vehicle_tax` | `vehicle_insurance` | `profile` | `id_card` (`id_card` มีเฉพาะไฟล์เก่า บัตรประชาชนใช้ของ KYC)
 สตรีมจาก private disk ผ่าน `Admin\RiderController::document` (log การเปิดดูแบบเดียวกับเว็บ) · `Cache-Control: private, no-store` · ไม่มีไฟล์ = 404 `DOCUMENT_NOT_FOUND`
 
 **`POST .../{id}/approve`** — เอกสารบังคับต้องครบ (ไม่ครบ = **422 `DOCUMENTS_INCOMPLETE`** `data.missing`) · ถูกระงับ = 409 `RIDER_SUSPENDED` · อนุมัติอยู่แล้ว = 200 (ถือว่าตรวจเอกสารที่เปลี่ยนแล้ว)

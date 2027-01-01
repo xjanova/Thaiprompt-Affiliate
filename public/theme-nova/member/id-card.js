@@ -83,6 +83,9 @@
 
     const initials = (name) => [...String(name || '?').trim().replace(/^[เแโใไ]/, '')][0] || '?';
 
+    /** ซูมและตำแหน่งรูปในกรอบ ถ้าเจ้าของบัตรยังไม่ได้ปรับ (เผื่อที่เหนือศีรษะ) */
+    const CROP = { z: 1, x: 0.5, y: 0.18 };
+
     async function photo(ctx, k, el, design, data) {
         const x = el.x * k;
         const y = el.y * k;
@@ -104,8 +107,9 @@
         ctx.save();
         path();
         ctx.clip();
+        let fit = null;
         if (img) {
-            kit.coverDraw(ctx, img, x, y, w, h, { z: 1, x: 0.5, y: 0.18 });
+            fit = kit.coverDraw(ctx, img, x, y, w, h, data.crop || CROP);
         } else {
             ctx.fillStyle = alpha(design.colors.accent, 0.16);
             ctx.fillRect(x, y, w, h);
@@ -121,7 +125,7 @@
         ctx.lineWidth = el.border * k;
         ctx.stroke();
 
-        return { x: x, y: y, w: w, h: h };
+        return { x: x, y: y, w: w, h: h, fit: fit };
     }
 
     function stars(ctx, k, el, count, color) {
@@ -227,7 +231,12 @@
         if (lg.on) put('logo', await logo(ctx, k, design, o.base, lg.x, lg.y, lg.w * lg.s, rider ? 'dark' : ''));
 
         const ph = element(spec, design, 'photo');
-        if (ph.on) put('photo', await photo(ctx, k, ph, design, data));
+        if (ph.on) {
+            const box = await photo(ctx, k, ph, design, data);
+            put('photo', box);
+            // ระยะ (มม.) ที่เลื่อนรูปในกรอบได้ · ไม่มีค่า = ไม่มีรูปให้ปรับ
+            if (box.fit) Object.assign(boxes.photo, { ox: box.fit.ox / k, oy: box.fit.oy / k });
+        }
 
         const lb = element(spec, design, 'label');
         if (lb.pill && lb.on && design.texts.label) put('label', pill(ctx, k, lb, design.texts.label, colors, room(spec, lb) * k));
@@ -396,5 +405,5 @@
         return { TRIM_W: spec.size.w, TRIM_H: spec.size.h, BLEED: BLEED, render: (o) => render(Object.assign({ guides: true }, o)) };
     }
 
-    global.TpIdCard = { render: render, printer: printer, code128: code128, inkOn: inkOn };
+    global.TpIdCard = { CROP: CROP, render: render, printer: printer, code128: code128, inkOn: inkOn };
 })(window);

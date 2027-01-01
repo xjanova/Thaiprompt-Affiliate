@@ -248,6 +248,32 @@ class IdCardTest extends TestCase
         $this->assertSame(1, IdCard::where('type', 'rider')->count());
     }
 
+    public function test_owner_adjusts_the_photo_on_the_card_and_a_new_photo_starts_over(): void
+    {
+        $rider = $this->rider();
+        $crop = ['z' => 1.8, 'x' => 0.25, 'y' => 0.6];
+        $shown = fn () => $this->cards->riderBundle($rider->fresh())['data']['crop'];
+        $this->assertNull($shown());
+
+        $this->actingAs($rider->user)->postJson(route('user.rider.card.crop'), ['z' => 9, 'x' => -1, 'y' => 'a'])->assertJsonValidationErrors(['z', 'x', 'y']);
+        $this->postJson(route('user.rider.card.crop'), $crop)->assertOk();
+        $this->assertSame($crop, $shown());
+        $this->get(route('user.rider.card'))->assertOk()->assertSee('ปรับรูปบนบัตร');
+        // ออก QR ใหม่แล้วตำแหน่งรูปยังอยู่
+        $this->cards->reissue($rider->user, 'rider');
+        $this->assertSame($crop, $shown());
+
+        $path = 'riders/test/new-face.jpg';
+        Storage::disk('local')->put($path, UploadedFile::fake()->image('new.jpg', 900, 1200)->getContent());
+        $rider->forceFill(['profile_image' => $path])->save();
+        $this->assertNull($shown());
+
+        // ไม่มีรูป / ไม่ใช่ไรเดอร์ที่อนุมัติแล้ว → บันทึกไม่ได้
+        $member = $this->member();
+        $this->actingAs($member)->postJson(route('user.ranks.id-card.crop'), $crop)->assertStatus(422);
+        $this->postJson(route('user.rider.card.crop'), $crop)->assertNotFound();
+    }
+
     // ── ตรวจบัตรจาก QR ─────────────────────────────────────
 
     public function test_scanning_a_valid_card_shows_who_it_belongs_to_and_nothing_private(): void

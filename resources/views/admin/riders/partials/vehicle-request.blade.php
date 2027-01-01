@@ -16,7 +16,7 @@
         </div>
         <div class="flex flex-wrap gap-2">
             <button type="button" class="tr-btn tr-btn-sm tr-btn-primary" @disabled($vehicleRequestMissing !== '' || $activeJob)
-                    @click="$dispatch('w1-action', @js(['url' => route('admin.riders.vehicle-request.approve', $vehicleRequest), 'title' => 'อนุมัติรถคันใหม่', 'message' => 'ข้อมูลรถของไรเดอร์จะเปลี่ยนเป็นคันใหม่ทันที กรุณาเทียบกับทะเบียนรถและใบขับขี่ก่อน', 'reason' => 'none', 'confirm' => 'อนุมัติ', 'tone' => 'info', 'icon' => 'fa-circle-check']))">
+                    @click="$dispatch('w1-action', @js(['url' => route('admin.riders.vehicle-request.approve', $vehicleRequest), 'title' => 'อนุมัติรถคันใหม่', 'message' => 'ข้อมูลรถของไรเดอร์จะเปลี่ยนเป็นคันใหม่ทันที กรุณาเทียบรูปรถและป้ายทะเบียนกับเอกสารรถและใบขับขี่ก่อน', 'reason' => 'none', 'confirm' => 'อนุมัติ', 'tone' => 'info', 'icon' => 'fa-circle-check']))">
                 <i class="fas fa-circle-check"></i> อนุมัติ
             </button>
             <button type="button" class="tr-btn tr-btn-sm"

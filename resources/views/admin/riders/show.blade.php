@@ -7,6 +7,7 @@
  |   $canApprove, $documentsChangedAt, $activeJob, $walletBalance, $lastLocation{latitude,longitude,updated_at,updated_ago,is_stale}|null,
  |   $riderData (RiderAccountService::statusPayload), $pageTitle
  |   $depositRecords, $depositRefundBlock, $depositCollected, $codOwed (เงินประกัน)
+ |   $vehicleViolations, $nextVehiclePenalty (ใช้รถไม่ตรงกับที่ลงทะเบียน), $kycVerification
  | การกระทำ (ฟอร์ม POST ผ่านโมดัลยืนยัน): approve, reject{reason}, suspend{reason}, toggle-active (ยกเลิกระงับ), documents-reviewed
  |   ฟอร์มในการ์ดเงินประกัน: deposit.record{amount,method,reference,note}, deposit.refund{amount,method,reference,note}
 --}}
@@ -53,7 +54,7 @@
             @endif
     @if (in_array($rider->status, ['pending', 'inactive'], true))
                 <button type="button" class="tr-btn tr-btn-danger-outline" 
-                        @click="$dispatch('w1-action', @js(['url' => route('admin.riders.reject', $rider), 'title' => 'ปฏิเสธใบสมัคร', 'message' => 'ไรเดอร์จะเห็นเหตุผลในแอป และแก้ไขแล้วส่งใหม่ได้', 'reason' => 'required', 'reasonLabel' => 'เหตุผลที่ไม่อนุมัติ', 'placeholder' => 'เช่น รูปบัตรประชาชนไม่ชัด กรุณาถ่ายใหม่', 'confirm' => 'ปฏิเสธ', 'tone' => 'bad', 'icon' => 'fa-circle-xmark']))">
+                        @click="$dispatch('w1-action', @js(['url' => route('admin.riders.reject', $rider), 'title' => 'ปฏิเสธใบสมัคร', 'message' => 'ไรเดอร์จะเห็นเหตุผลในแอป และแก้ไขแล้วส่งใหม่ได้', 'reason' => 'required', 'reasonLabel' => 'เหตุผลที่ไม่อนุมัติ', 'placeholder' => 'เช่น รูปป้ายทะเบียนไม่ชัด กรุณาถ่ายใหม่', 'confirm' => 'ปฏิเสธ', 'tone' => 'bad', 'icon' => 'fa-circle-xmark']))">
                     <i class="fas fa-xmark"></i> ปฏิเสธ
                 </button>
             @endif
@@ -165,11 +166,19 @@
         {{-- ===== เอกสาร (ตัวดูในหน้า) ===== --}}
         <div class="tr-card p-5">
             <div class="flex items-center justify-between gap-2 mb-3">
-                <div class="text-base font-semibold"><i class="fas fa-id-card"></i> เอกสารยืนยันตัวตน</div>
+                <div class="text-base font-semibold"><i class="fas fa-id-card"></i> เอกสารและรูปรถ</div>
                 @if ($missingDocuments === [])
                     @include('admin.riders.partials.pill', ['pillTone' => 'ok', 'pillText' => 'ครบ', 'pillIcon' => 'fa-circle-check', 'pillTitle' => null])
                 @else
                     @include('admin.riders.partials.pill', ['pillTone' => 'bad', 'pillText' => 'ขาด '.count($missingDocuments), 'pillIcon' => 'fa-triangle-exclamation', 'pillTitle' => $missingDocumentLabels])
+                @endif
+            </div>
+            <div class="text-sm mb-3">
+                <i class="fas fa-address-card text-tr-muted"></i> บัตรประชาชนและรูปถ่ายคู่กับบัตรใช้ของ KYC:
+                @if ($kycVerification)
+                    <a href="{{ route('admin.kyc.show', $kycVerification) }}" class="tr-link">{{ ! empty($kyc['verified']) ? 'ผ่านแล้ว' : 'ยังไม่ผ่าน' }} · เปิดดู KYC #{{ $kycVerification->id }}</a>
+                @else
+                    {{ ! empty($kyc['verified']) ? 'ผ่านแล้ว (ไม่มีไฟล์คำขอ)' : 'ยังไม่ส่ง KYC' }}
                 @endif
             </div>
             <div class="grid grid-cols-2 gap-2.5">
@@ -205,6 +214,8 @@
             </div>
             <p class="text-xs text-tr-muted mt-3"><i class="fas fa-lock"></i> ไฟล์เก็บแบบส่วนตัว เปิดได้เฉพาะแอดมินที่ล็อกอิน และทุกครั้งที่เปิดจะถูกบันทึกไว้</p>
         </div>
+
+        @include('admin.riders.partials.vehicle-violations')
 
         @include('admin.riders.partials.recent-jobs')
     </div>

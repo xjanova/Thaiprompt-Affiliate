@@ -24,6 +24,7 @@ import {
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { TourTarget } from '@/components/eve/tour/EveTour';
 import {
+  SAME_VEHICLE_RULE,
   VEHICLES,
   ageFromIsoDate,
   digitsOnly,
@@ -144,7 +145,7 @@ const FormSection: React.FC<{ icon: IconName; title: string }> = ({ icon, title 
 const PDPA_DETAILS: { title: string; body: string }[] = [
   {
     title: 'ข้อมูลที่เก็บ',
-    body: 'ชื่อ-นามสกุล เบอร์โทร เลขบัตรประชาชน วันเกิด ที่อยู่ ข้อมูลยานพาหนะ รูปเอกสาร (บัตรประชาชน ใบขับขี่ ทะเบียนรถ รูปหน้าตรง) และตำแหน่ง GPS ระหว่างที่คุณเปิดรับงานหรือกำลังส่งงาน',
+    body: 'ชื่อ-นามสกุล เบอร์โทร เลขบัตรประชาชน วันเกิด ที่อยู่ ข้อมูลยานพาหนะ รูปบัตรประชาชนและใบหน้าจากการยืนยันตัวตน (KYC) รูปเอกสาร (ใบขับขี่ ทะเบียนรถ ป้ายภาษี พ.ร.บ.) รูปรถด้านหน้าและด้านหลัง รูปหน้าตรงถ้าคุณเพิ่มไว้ และตำแหน่ง GPS ระหว่างที่คุณเปิดรับงานหรือกำลังส่งงาน',
   },
   {
     title: 'เพื่อ',
@@ -152,7 +153,7 @@ const PDPA_DETAILS: { title: string; body: string }[] = [
   },
   {
     title: 'การเปิดเผย',
-    body: 'ลูกค้าและร้านเห็นชื่อ เบอร์ ยานพาหนะ รูปหน้าตรง และตำแหน่งของคุณเฉพาะงานที่คุณรับ ส่วนเลขบัตรและรูปเอกสารเห็นเฉพาะทีมงานที่ตรวจสอบ',
+    body: 'ลูกค้าและร้านเห็นชื่อ เบอร์ ยานพาหนะ รูปหน้าตรง และตำแหน่งของคุณเฉพาะงานที่คุณรับ ส่วนเลขบัตร รูปเอกสาร และรูปรถเห็นเฉพาะทีมงานที่ตรวจสอบ',
   },
   {
     title: 'สิทธิ์ของคุณ',
@@ -419,6 +420,7 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
           <Text style={[typography.caption, styles.vehicleNote, { color: colors.textMuted }]}>
             เลือกให้ตรงกับเล่มทะเบียนรถ หลังอนุมัติแล้วถ้าจะเปลี่ยนรถ ต้องให้แอดมินอนุมัติ ยกเว้นจักรยานหรือเดินเท้า ระบบอนุมัติให้เอง
           </Text>
+          <Text style={[typography.caption, styles.vehicleNote, { color: colors.warning }]}>{SAME_VEHICLE_RULE}</Text>
           <TourTarget id="signup.rider-apply.plate" filled={form.vehicle_plate.trim().length >= 2}>
             <VehiclePlateField {...vehicleFields} />
           </TourTarget>

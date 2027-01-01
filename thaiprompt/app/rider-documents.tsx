@@ -26,8 +26,9 @@ import {
   type RiderDocumentsResponse,
   type RiderVehicleRequest,
 } from '@/services/api/riderApi';
+import { SAME_VEHICLE_RULE } from '@/components/rider/riderHelpers';
 import { pickFromGallery, takePhoto } from '@/components/rider/photo';
-import { NavyCard, ProgressRing, useRiderTones } from '@/components/rider/RiderVisuals';
+import { NavyCard, NoticeCard, ProgressRing, useRiderTones } from '@/components/rider/RiderVisuals';
 import { RiderVehicleRequestCard } from '@/components/rider/RiderVehicleRequestCard';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { TourTarget } from '@/components/eve/tour/EveTour';
@@ -37,15 +38,26 @@ type UploadState = { status: 'idle' | 'uploading' | 'error'; localUri?: string; 
 const DOC_INFO: Record<RiderDocumentType, { icon: IconName; label: string; hint: string }> = {
   id_card: { icon: 'identification-card', label: 'บัตรประชาชน', hint: 'ถ่ายด้านหน้าให้เห็นชื่อและเลขบัตรชัดเจน' },
   driver_license: { icon: 'road-horizon', label: 'ใบขับขี่', hint: 'ใบขับขี่ที่ยังไม่หมดอายุ ตรงกับประเภทรถ' },
+  vehicle_front: { icon: 'camera', label: 'รูปรถด้านหน้า', hint: 'ถ่ายรถที่ใช้วิ่งงานให้เห็นทั้งคัน รถยนต์ต้องเห็นป้ายทะเบียนด้วย' },
+  vehicle_rear: { icon: 'camera', label: 'รูปรถด้านหลัง', hint: 'ถ่ายรถคันเดียวกันให้เห็นทั้งคัน และอ่านป้ายทะเบียนได้ชัด' },
   vehicle_registration: { icon: 'book-open', label: 'เล่มทะเบียนรถ', hint: 'หน้าที่มีเลขทะเบียนและชื่อเจ้าของ' },
   vehicle_tax: { icon: 'file-text', label: 'ป้ายภาษีรถ', hint: 'ถ่ายป้ายวงกลมให้เห็นทะเบียนและวันหมดอายุ ใช้แทนหน้าเล่มได้' },
   vehicle_insurance: { icon: 'file-text', label: 'พ.ร.บ. รถ', hint: 'ถ่าย พ.ร.บ. ให้เห็นทะเบียนและวันหมดอายุ' },
   profile: { icon: 'user-circle', label: 'รูปหน้าตรง', hint: 'หน้าตรง ไม่สวมหมวก/แว่นดำ แสงสว่างพอ' },
 };
 
-const DOC_ORDER: RiderDocumentType[] = ['id_card', 'driver_license', 'vehicle_registration', 'vehicle_tax', 'vehicle_insurance', 'profile'];
+const DOC_ORDER: RiderDocumentType[] = [
+  'id_card',
+  'driver_license',
+  'vehicle_front',
+  'vehicle_rear',
+  'vehicle_registration',
+  'vehicle_tax',
+  'vehicle_insurance',
+  'profile',
+];
 const datedDocument = (type: RiderDocumentType) => type === 'vehicle_tax' || type === 'vehicle_insurance';
-const vehicleDocument = (type: RiderDocumentType) => datedDocument(type) || type === 'vehicle_registration' || type === 'driver_license';
+const vehicleDocument = (type: RiderDocumentType) => type !== 'id_card' && type !== 'profile';
 
 export default function RiderDocumentsScreen() {
   const { colors } = useTheme();
@@ -222,6 +234,21 @@ export default function RiderDocumentsScreen() {
       {vehicleRequest?.status === 'pending' && (
         <RiderVehicleRequestCard request={vehicleRequest} hideDocumentsButton style={styles.block} />
       )}
+
+      {requiredDocs.length > 0 && (
+        <NoticeCard
+          icon="identification-card"
+          message="บัตรประชาชนและรูปถ่ายคู่กับบัตรใช้จากการยืนยันตัวตน (KYC) ไม่ต้องส่งซ้ำ"
+          style={styles.block}
+        />
+      )}
+      <NoticeCard
+        icon="moped"
+        tone="warning"
+        title="ใช้รถคันที่ลงทะเบียนไว้เท่านั้น"
+        message={SAME_VEHICLE_RULE}
+        style={styles.block}
+      />
 
       {/* ---------- เช็กลิสต์เอกสาร ---------- */}
       {docs.map((doc, index) => {

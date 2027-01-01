@@ -19,6 +19,6 @@
         </div>
     </section>
 
-    @include('user.partials.id-card-panel', ['file' => 'thaiprompt-rider-card', 'photoHint' => $card['data']['photo'] ? null : ['บัตรยังไม่มีรูปของคุณ อัปโหลดรูปถ่ายหน้าตรงแล้วรูปจะขึ้นบนบัตรเอง', route('user.rider.documents'), 'ไปที่เอกสาร']])
+    @include('user.partials.id-card-panel', ['file' => 'thaiprompt-rider-card', 'cropUrl' => route('user.rider.card.crop'), 'photoHint' => $card['data']['photo'] ? null : ['บัตรยังไม่มีรูปของคุณ อัปโหลดรูปถ่ายหน้าตรงแล้วรูปจะขึ้นบนบัตรเอง', route('user.rider.documents'), 'ไปที่เอกสาร']])
 </div>
 @endsection

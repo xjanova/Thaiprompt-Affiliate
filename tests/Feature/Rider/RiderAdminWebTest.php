@@ -127,6 +127,7 @@ class RiderAdminWebTest extends TestCase
         $rider = $this->makeRider([
             'status' => 'pending', 'availability' => 'offline', 'pdpa_consent_at' => now(),
             'vehicle_registration_image' => null, 'vehicle_insurance_image' => null, 'vehicle_insurance_expires_at' => null,
+            'vehicle_front_image' => null, 'vehicle_rear_image' => null,
         ]);
 
         $this->actingAs($this->admin)
@@ -136,7 +137,7 @@ class RiderAdminWebTest extends TestCase
         $this->assertSame('pending', $rider->fresh()->status);
 
         // ไรเดอร์อัปโหลดเอกสารครบจากหน้าเว็บ (private disk)
-        foreach (['id_card', 'driver_license', 'vehicle_tax', 'vehicle_insurance', 'profile'] as $type) {
+        foreach (['id_card', 'driver_license', 'vehicle_front', 'vehicle_rear', 'vehicle_tax', 'vehicle_insurance'] as $type) {
             $this->actingAs($rider->user)
                 ->post(route('user.rider.documents.upload'), [
                     'document_type' => $type,
@@ -490,7 +491,7 @@ class RiderAdminWebTest extends TestCase
             'approved_at' => now(),
             'vehicle_registration_image' => 'riders/test/registration.jpg',
             'vehicle_insurance_image' => 'riders/test/insurance.jpg',
-            'vehicle_insurance_expires_at' => today()->addYear(),
+            'vehicle_insurance_expires_at' => today()->addYear(), 'vehicle_front_image' => 'riders/test/front.jpg', 'vehicle_rear_image' => 'riders/test/rear.jpg',
         ], $overrides))->save();
 
         $wallet = app(WalletService::class)->getOrCreateWallet($user);
