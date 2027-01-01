@@ -18,7 +18,7 @@ import { type StyleProp, type ViewStyle } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { useAuthStore } from '@/stores/authStore';
 import { createWebSession } from '@/services/api/accountApi';
-import { buildWebsiteUrl, isTrustedWebUrl, isWebSessionPath } from '@/utils/linking';
+import { buildWebsiteUrl, isTrustedWebUrl, isWebSessionPath, splitWebSessionPath, webSessionPathOf } from '@/utils/linking';
 import { palette } from '@/theme';
 import { Button3D, type Button3DSize, type Button3DVariant } from './Button3D';
 
@@ -41,10 +41,13 @@ export const openWebsite = async (
 
   const isAuthenticated = useAuthStore.getState().isAuthenticated;
   if (isAuthenticated && isWebSessionPath(cleanPath)) {
-    const session = await createWebSession(cleanPath, queryParams);
-    if (session.success && isTrustedWebUrl(session.data?.url)) {
-      url = session.data.url;
-      mode = 'session';
+    const target = splitWebSessionPath(cleanPath);
+    if (target.ok) {
+      const session = await createWebSession(target.path, { ...target.query, ...queryParams });
+      if (session.success && isTrustedWebUrl(session.data?.url)) {
+        url = session.data.url;
+        mode = 'session';
+      }
     }
   }
 
@@ -61,6 +64,25 @@ export const openWebsite = async (
       enableBarCollapsing: true,
     });
     return mode;
+  } catch {
+    return 'failed';
+  }
+};
+
+/**
+ * เปิดลิงก์เต็ม — เว็บไทยพร้อมล็อกอินให้เอง · เว็บอื่นเปิดแบบธรรมดา (ไม่มีการส่ง session ไปเว็บนอก)
+ * ผู้เรียกต้องตรวจเองก่อนว่าลิงก์ภายนอกเปิดได้ (เช่น isTrustedWebUrl / isHttpsUrl)
+ */
+export const openWebUrl = async (url: string): Promise<OpenWebsiteResult> => {
+  const path = webSessionPathOf(url);
+  if (path) return openWebsite(path);
+  try {
+    await WebBrowser.openBrowserAsync(url, {
+      toolbarColor: palette.navy800,
+      controlsColor: palette.gold300,
+      showTitle: true,
+    });
+    return 'fallback';
   } catch {
     return 'failed';
   }

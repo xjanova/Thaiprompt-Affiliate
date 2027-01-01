@@ -11,7 +11,9 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import type { WebView as WebViewType, WebViewMessageEvent } from 'react-native-webview';
 import { Text } from '@/components/ui/Text';
+import { openWebUrl } from '@/components/ui/WebsiteButton';
 import { APP_INFO } from '@/config/appConfig';
+import { webSessionPathOf } from '@/utils/linking';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 let webViewComponent: typeof WebViewType | null | undefined;
@@ -154,7 +156,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({ html }) => {
           const url = req.url || '';
           if (url === 'about:blank' || url === ARTICLE_BASE_URL || url.startsWith('data:')) return true;
           if ((req as { isTopFrame?: boolean }).isTopFrame === false) return true;
-          if (/^https?:\/\//i.test(url)) Linking.openURL(url).catch(() => {});
+          if (/^https?:\/\//i.test(url)) (webSessionPathOf(url) ? openWebUrl(url) : Linking.openURL(url)).catch(() => {});
           return false;
         }}
         javaScriptEnabled

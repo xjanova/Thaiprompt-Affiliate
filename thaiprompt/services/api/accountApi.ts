@@ -58,7 +58,7 @@ export interface WebSession {
 
 /**
  * POST /web-session
- * redirect_path ต้องขึ้นต้นด้วย /user /seller /taladsod /shop /storefront /wallet /account
+ * redirect_path ต้องอยู่ใน WEB_SESSION_PREFIXES (utils/linking.ts) หรือเป็นหน้าแรก '/'
  * (นอกนั้น 422 INVALID_REDIRECT_PATH)
  */
 export const createWebSession = (

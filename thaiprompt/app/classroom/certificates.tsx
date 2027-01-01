@@ -7,10 +7,10 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Text } from '@/components/ui/Text';
-import { Button3D, Card3D, EmptyState, Icon, Screen } from '@/components/ui';
+import { Button3D, Card3D, EmptyState, Icon, Screen, openWebUrl } from '@/components/ui';
 import { SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { getLmsCertificates, type LmsCertificate } from '@/components/classroom/lmsApi';
 import { formatThaiDateTime } from '@/components/shop/helpers';
@@ -83,7 +83,7 @@ const CertificateCard: React.FC<{ cert: LmsCertificate }> = ({ cert }) => {
             icon="arrow-square-out"
             size="sm"
             onPress={() => {
-              if (cert.verify_url) Linking.openURL(cert.verify_url).catch(() => {});
+              if (cert.verify_url) openWebUrl(cert.verify_url).catch(() => {});
             }}
             style={styles.flex}
             accessibilityHint="เปิดหน้าตรวจสอบใบประกาศบนเว็บไซต์"

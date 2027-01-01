@@ -21,7 +21,7 @@ import {
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
-import * as WebBrowser from 'expo-web-browser';
+import { openWebUrl } from '@/components/ui/WebsiteButton';
 import { Text } from '@/components/ui/Text';
 import { Icon } from '@/components/ui/Icon';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -104,11 +104,8 @@ export const storefrontTheme = (sf: StorefrontPayload | null | undefined): AppTh
 /** เปิดลิงก์ที่ผู้ขายใส่เอง — https:// เท่านั้น ในเบราว์เซอร์ในแอป */
 export const openSellerLink = async (link: string | null | undefined): Promise<void> => {
   if (!link || !/^https:\/\/[^\s]+$/i.test(link)) return;
-  try {
-    await WebBrowser.openBrowserAsync(link);
-  } catch {
-    // เปิดไม่ได้ก็เงียบไว้
-  }
+  // เปิดไม่ได้ก็เงียบไว้
+  await openWebUrl(link);
 };
 
 /** ปุ่มติดต่อร้าน (LINE OA / โทร) — รับแค่ https:// และ tel: */

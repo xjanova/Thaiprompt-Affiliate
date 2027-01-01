@@ -160,11 +160,99 @@ export const isAllowedInternalRoute = (path: unknown): path is string => {
   );
 };
 
-/** prefix ที่ backend ยอมสร้าง web-session ให้ (ตรงกับ F-platform contract) */
-export const WEB_SESSION_PREFIXES = ['/user', '/seller', '/taladsod', '/shop', '/storefront', '/wallet', '/account'] as const;
+/** prefix ที่ backend ยอมสร้าง web-session ให้ (ต้องตรงกับ App\Support\WebSessionRedirect::ALLOWED_PREFIXES) */
+export const WEB_SESSION_PREFIXES = [
+  '/user',
+  '/seller',
+  '/taladsod',
+  '/shop',
+  '/storefront',
+  '/wallet',
+  '/account',
+  '/home',
+  '/about',
+  '/about-us',
+  '/contact',
+  '/faq',
+  '/how-to-register',
+  '/page',
+  '/privacy',
+  '/privacy-policy',
+  '/terms',
+  '/terms-of-service',
+  '/cookie-policy',
+  '/seller-agreement',
+  '/wiki',
+  '/documents',
+  '/store',
+  '/stores',
+  '/official-shop',
+  '/marketplace',
+  '/live',
+  '/cart',
+  '/checkout',
+  '/orders',
+  '/order-chat',
+  '/shipping-addresses',
+  '/gifts',
+  '/tpix-pay',
+  '/classroom',
+  '/certificates',
+  '/provider',
+  '/rider',
+  '/meeting',
+  '/pos',
+  '/hotels',
+  '/tarot',
+  '/horoscope',
+  '/my-rentals',
+  '/business-card',
+  '/qr-barcode',
+  '/label-designer',
+] as const;
 
 /** path นี้ขอ web-session ได้หรือไม่ */
 export const isWebSessionPath = (path: string): boolean =>
   path.startsWith('/') &&
   !path.startsWith('//') &&
-  WEB_SESSION_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`));
+  (/^\/(?:[?#]|$)/.test(path) ||
+    WEB_SESSION_PREFIXES.some((prefix) => path === prefix || /^[/?#]/.test(path.startsWith(prefix) ? path.slice(prefix.length) : '')));
+
+/**
+ * ลิงก์เต็มของเว็บหลัก → path (พร้อม query) สำหรับ openWebsite()
+ * โดเมนอื่น โดเมนย่อยอื่น หรือหน้าที่ขอ web-session ไม่ได้ = null (เปิดแบบธรรมดา)
+ *
+ * @example webSessionPathOf('https://main.thaiprompt.online/orders/5?tab=a') // '/orders/5?tab=a'
+ */
+export const webSessionPathOf = (url: unknown): string | null => {
+  if (!isTrustedWebUrl(url)) return null;
+  const clean = url.trim();
+  if (extractHttpsHost(clean) !== extractHttpsHost(APP_INFO.WEBSITE)) return null;
+  const rest = clean.replace(/^https:\/\/[^/?#]+/i, '');
+  const path = rest.startsWith('/') ? rest : `/${rest}`;
+  return isWebSessionPath(path) ? path : null;
+};
+
+/**
+ * แยก query ออกจาก path เพื่อส่งเป็น query_params ของ /web-session
+ * กติกาเดียวกับ sanitizeQuery() ฝั่ง server (คีย์ a-z0-9_ ไม่เกิน 32 · ค่าไม่เกิน 200 · ไม่เกิน 10 คู่)
+ * มีค่าที่ server จะทิ้ง → ok=false ให้เปิดลิงก์เดิมแทน ดีกว่าพาไปผิดหน้าเงียบๆ
+ */
+export const splitWebSessionPath = (fullPath: string): { path: string; query: Record<string, string>; ok: boolean } => {
+  const [path, search = ''] = fullPath.split('#')[0].split('?');
+  const query: Record<string, string> = {};
+  let ok = true;
+  for (const pair of search.split('&').filter(Boolean)) {
+    const eq = pair.indexOf('=');
+    try {
+      const key = decodeURIComponent(eq < 0 ? pair : pair.slice(0, eq));
+      const value = eq < 0 ? '' : decodeURIComponent(pair.slice(eq + 1).replace(/\+/g, ' '));
+      if (value === '') continue;
+      if (!/^[A-Za-z0-9_]{1,32}$/.test(key) || value.length > 200 || key in query) ok = false;
+      query[key] = value;
+    } catch {
+      ok = false;
+    }
+  }
+  return { path: path || '/', query, ok: ok && Object.keys(query).length <= 10 };
+};
