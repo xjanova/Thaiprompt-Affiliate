@@ -4,6 +4,7 @@
  |   - order-chat/call-engine.blade.php  : หน้าเครื่องโทรที่แอปเปิดใน WebView
  |
  | window.OrderChatPeer      : ห่อ RTCPeerConnection เสียงอย่างเดียว (offer/answer + trickle ICE)
+ |                             สายที่เซิร์ฟเวอร์ให้บันทึก (record_url ติดมากับ iceServers) อัดเสียงสองฝั่งส่งขึ้นเองเป็นช่วง
  | window.OrderChatRecorder  : อัดข้อความเสียงด้วย MediaRecorder (webm/opus · mp4/aac · ogg) จำกัดความยาว
  | ไม่มี signaling ในไฟล์นี้ — ผู้เรียกส่ง SDP/candidate ผ่าน API เอง
 --}}
@@ -31,6 +32,9 @@
         this.stream = null;
         this.remoteQueue = [];
         this.closed = false;
+        this.recordUrl = pickRecordUrl(iceServers);
+        this.recording = null;
+        this.remoteStream = null;
         this.audio = new Audio();
         this.audio.autoplay = true;
         this.audio.setAttribute('playsinline', '');
@@ -49,6 +53,8 @@
         this.pc.ontrack = function (e) {
             var stream = (e.streams && e.streams[0]) || new MediaStream([e.track]);
             self.audio.srcObject = stream;
+            self.remoteStream = stream;
+            self._maybeRecord();
             var p = self.audio.play();
             if (p && p.catch) {
                 p.catch(function () { /* autoplay ถูกบล็อก — ผู้ใช้กดปุ่มอยู่แล้วจึงแทบไม่เกิด */ });
@@ -59,6 +65,7 @@
         };
         var report = function () {
             var state = self.pc.connectionState || self.pc.iceConnectionState;
+            self._maybeRecord();
             if (self.handlers.onState) {
                 self.handlers.onState(state);
             }
@@ -151,8 +158,26 @@
         }
     };
 
+    /** เริ่มบันทึกเมื่อสายติดและมีเสียงครบสองฝั่ง — อัดไม่ได้ก็คุยต่อได้ตามปกติ */
+    OrderChatPeer.prototype._maybeRecord = function () {
+        var state = this.pc.connectionState || this.pc.iceConnectionState;
+        if (!this.recordUrl || this.recording || this.closed || !this.stream || !this.remoteStream
+            || (state !== 'connected' && state !== 'completed')) {
+            return;
+        }
+        try {
+            this.recording = new CallRecording(this.recordUrl, this.stream, this.remoteStream);
+        } catch (e) {
+            this.recordUrl = null;
+        }
+    };
+
     OrderChatPeer.prototype.close = function () {
         this.closed = true;
+        if (this.recording) {
+            this.recording.finish();
+            this.recording = null;
+        }
         try {
             if (this.stream) {
                 this.stream.getTracks().forEach(function (t) { t.stop(); });
@@ -165,6 +190,118 @@
             this.audio.pause();
             this.audio.srcObject = null;
         } catch (e) { /* ไม่มีเสียง */ }
+    };
+
+    // =====================================================
+    // บันทึกเสียงสาย (หลักฐานกันโกง) — ส่งขึ้นทุก 10 วินาที ปิดหน้ากลางสายจึงหายแค่ช่วงท้าย
+    // =====================================================
+
+    /** ลิงก์ส่งเสียงที่เซิร์ฟเวอร์ลงชื่อไว้ (รับเฉพาะทางในเว็บเดียวกัน) */
+    function pickRecordUrl(iceServers) {
+        var list = Array.isArray(iceServers) ? iceServers : [];
+        for (var i = 0; i < list.length; i++) {
+            var url = list[i] && list[i].record_url;
+            if (typeof url === 'string' && url.indexOf('/api/v1/order-chat/recordings') === 0) {
+                return url;
+            }
+        }
+        return null;
+    }
+
+    function CallRecording(url, local, remote) {
+        var self = this;
+        var type = pickRecType();
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (type === null || !Ctx) {
+            throw new Error('unsupported');
+        }
+        this.url = url;
+        this.queue = [];
+        this.seq = 0;
+        this.tries = 0;
+        this.busy = false;
+        this.dead = false;
+        this.ending = false;
+        this.ctx = new Ctx();
+        try {
+            var out = this.ctx.createMediaStreamDestination();
+            this.ctx.createMediaStreamSource(local).connect(out);
+            this.ctx.createMediaStreamSource(remote).connect(out);
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume().catch(function () { /* เบราว์เซอร์ไม่ให้เริ่ม = ได้ไฟล์เงียบ */ });
+            }
+            this.rec = type
+                ? new MediaRecorder(out.stream, { mimeType: type, audioBitsPerSecond: 24000 })
+                : new MediaRecorder(out.stream);
+            this.rec.ondataavailable = function (e) {
+                if (e.data && e.data.size > 0) {
+                    self.queue.push({ seq: self.seq++, blob: e.data, last: false });
+                    self._pump();
+                }
+            };
+            this.rec.onstop = function () {
+                self.queue.push({ seq: self.seq, blob: null, last: true });
+                self._pump();
+                self.ctx.close().catch(function () { /* ปิดไปแล้ว */ });
+            };
+            this.rec.start(10000);
+        } catch (e) {
+            this.ctx.close().catch(function () { /* ปิดไปแล้ว */ });
+            throw e;
+        }
+    }
+
+    CallRecording.prototype.finish = function () {
+        this.ending = true;
+        try {
+            if (this.rec.state !== 'inactive') {
+                this.rec.stop();
+            }
+        } catch (e) { /* หยุดไปแล้ว */ }
+    };
+
+    /** ส่งทีละชิ้นตามลำดับ (ไฟล์ต่อกันได้เฉพาะเรียงครบ) — เน็ตสะดุดลองใหม่ เซิร์ฟเวอร์ไม่รับ = เลิกส่ง */
+    CallRecording.prototype._pump = function () {
+        var self = this;
+        if (this.busy || this.dead || !this.queue.length) {
+            return;
+        }
+        this.busy = true;
+        var item = this.queue[0];
+        var again = function () {
+            self.tries++;
+            if (self.tries > 8) {
+                self.dead = true;
+                self.queue = [];
+                return;
+            }
+            setTimeout(function () { self.busy = false; self._pump(); }, Math.min(15000, 500 * Math.pow(2, self.tries)));
+        };
+        fetch(this.url, {
+            method: 'POST',
+            body: item.blob || '',
+            credentials: 'omit',
+            // ปิดหน้าทันทีหลังวางสาย เบราว์เซอร์ยังส่งชิ้นท้ายให้ (รับได้ไม่เกิน 64 KB)
+            keepalive: this.ending && (!item.blob || item.blob.size < 60000),
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/octet-stream',
+                'X-Rec-Seq': String(item.seq),
+                'X-Rec-Last': item.last ? '1' : '0',
+            },
+        }).then(function (res) {
+            if (res.ok) {
+                self.queue.shift();
+                self.tries = 0;
+                self.busy = false;
+                self._pump();
+            } else if (res.status >= 500 || res.status === 429) {
+                again();
+            } else {
+                self.dead = true;
+                self.queue = [];
+            }
+        }).catch(again);
     };
 
     // =====================================================

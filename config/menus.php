@@ -579,6 +579,7 @@ return [
             'submenu' => [
                 ['label' => 'สถิติและสายสด', 'route' => 'admin.calls.index', 'icon' => 'fas fa-chart-line', 'description' => 'สายที่กำลังโทรอยู่ อัตรารับสาย ช่วงเวลาที่โทรมาก'],
                 ['label' => 'ประวัติการโทร', 'route' => 'admin.calls.history', 'icon' => 'fas fa-clock-rotate-left', 'description' => 'ค้นหาสายย้อนหลัง ใครโทรหาใคร คุยนานเท่าไร'],
+                ['label' => 'เสียงสายที่บันทึก', 'route' => 'admin.order-chat.recordings', 'icon' => 'fas fa-headphones', 'description' => 'เปิดฟังเสียงสายเมื่อมีข้อพิพาท เก็บไม่เกิน 7 วัน'],
                 ['label' => 'ตั้งค่าแชทและโทร', 'route' => 'admin.order-chat.settings', 'covers' => ['admin.order-chat.'], 'icon' => 'fas fa-gear', 'description' => 'เปิด/ปิดแชท-โทรในระบบ วันเก็บรูป/เสียง เวลาโทรสูงสุด'],
             ],
         ],

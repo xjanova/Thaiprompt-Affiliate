@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * 📞 หลังบ้าน: สถิติ สายที่กำลังโทรอยู่ และประวัติสายโทรในระบบ
  *
- * เห็นเฉพาะข้อมูลของสาย ไม่มีการฟังหรือบันทึกเสียงสนทนา
+ * เห็นเฉพาะข้อมูลของสาย ฟังสดไม่ได้ — เสียงที่บันทึกไว้อยู่ที่ CallRecordingAdminController
  */
 class CallAdminController extends Controller
 {

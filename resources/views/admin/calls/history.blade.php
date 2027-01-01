@@ -15,8 +15,9 @@
     }
     $tone = ['ended' => ['success', 'fa-phone-volume'], 'accepted' => ['info', 'fa-phone-volume'], 'ringing' => ['warning', 'fa-bell'], 'missed' => ['danger', 'fa-phone-slash'], 'declined' => ['danger', 'fa-phone-slash'], 'cancelled' => ['neutral', 'fa-ban'], 'failed' => ['danger', 'fa-signal']];
 @endphp
-<x-royal.page-header title="ประวัติการโทร" icon="fa-clock-rotate-left" sub="ใครโทรหาใคร เมื่อไร และคุยนานเท่าไร ระบบไม่บันทึกเสียงสนทนา" :back="route('admin.calls.index', $period->query())">
+<x-royal.page-header title="ประวัติการโทร" icon="fa-clock-rotate-left" sub="ใครโทรหาใคร เมื่อไร และคุยนานเท่าไร" :back="route('admin.calls.index', $period->query())">
     <a href="{{ route('admin.calls.history', ['export' => 'csv'] + ($group ? ['group' => $group] : []) + $keep) }}" class="tr-btn"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
+    <a href="{{ route('admin.order-chat.recordings') }}" class="tr-btn"><i class="fas fa-headphones" aria-hidden="true"></i> เสียงสายที่บันทึก</a>
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">

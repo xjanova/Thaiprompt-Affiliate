@@ -1793,3 +1793,9 @@ Route::prefix('v1/moderation')
         Route::post('/content-reports', [\App\Http\Controllers\Moderation\ContentReportController::class, 'store'])
             ->middleware('throttle:10,1,api-moderation-content-report')->name('content-reports.store');
     });
+
+// 🎙️ เสียงสายโทรที่บันทึกเป็นหลักฐาน (2027-01-01) — หน้าเครื่องโทรของแอปไม่มี token สิทธิ์อยู่ในลิงก์ลงชื่อ
+// เพดานต่อ IP เผื่อเน็ตมือถือที่หลายคนใช้ IP เดียวกัน (สายหนึ่งส่ง ~6 ครั้งต่อนาที)
+Route::post('v1/order-chat/recordings', [\App\Http\Controllers\OrderChat\CallRecordingController::class, 'store'])
+    ->middleware(['signed:relative', 'throttle:600,1,call-recording'])
+    ->name('api.v1.order-chat.recordings.store');

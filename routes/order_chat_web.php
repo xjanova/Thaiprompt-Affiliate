@@ -14,6 +14,7 @@
  */
 
 use App\Http\Controllers\Admin\CallAdminController;
+use App\Http\Controllers\Admin\CallRecordingAdminController;
 use App\Http\Controllers\Admin\OrderChatAdminController;
 use App\Http\Controllers\OrderChat\OrderChatPageController;
 use App\Http\Controllers\OrderChat\ShopCallController;
@@ -44,6 +45,8 @@ Route::prefix('order-chat')->name('order-chat.')->group(function () {
 Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin/order-chat')->name('admin.order-chat.')->group(function () {
     Route::get('/settings', [OrderChatAdminController::class, 'settings'])->name('settings');
     Route::post('/settings', [OrderChatAdminController::class, 'saveSettings'])->name('settings.save');
+    Route::get('/recordings', [CallRecordingAdminController::class, 'index'])->name('recordings');
+    Route::get('/recordings/{recording}/audio', [CallRecordingAdminController::class, 'audio'])->whereNumber('recording')->name('recordings.audio');
     Route::get('/{type}/{order}', [OrderChatAdminController::class, 'thread'])
         ->where(['type' => 'shop|fresh-market|service', 'order' => '[0-9]+'])
         ->name('thread');

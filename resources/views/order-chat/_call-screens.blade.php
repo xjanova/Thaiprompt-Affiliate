@@ -16,6 +16,7 @@
         <div class="text-sm text-gray-500 dark:text-gray-400">สายเรียกเข้าผ่านระบบ · {{ $callNoun }} <span x-text="call && call.order ? call.order.number : ''"></span></div>
         <div class="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100" x-text="call ? call.peer.name : ''"></div>
         <div class="text-sm text-emerald-600 dark:text-emerald-400" x-text="call ? call.peer.role_label : ''"></div>
+        <p x-show="call && call.recorded" class="mt-3 rounded-2xl bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">🔴 {{ \App\Services\OrderChat\CallRecordingService::NOTICE }} กดรับสายถือว่ารับทราบ</p>
         <p x-show="!rtcOk" class="mt-3 text-sm text-amber-600 dark:text-amber-400">เบราว์เซอร์นี้รับสายไม่ได้ เปิดในแอปหรือ Chrome/Safari รุ่นใหม่</p>
         <p x-show="error" x-text="error" class="mt-3 text-sm text-red-600 dark:text-red-400"></p>
         <div class="mt-6 grid grid-cols-2 gap-3" @if($callBlock) x-show="!blockAsk" @endif>
@@ -43,6 +44,7 @@
         <div class="mt-4 text-2xl font-bold" x-text="call ? call.peer.name : ''"></div>
         <div class="text-emerald-200" x-text="call ? call.peer.role_label : ''"></div>
         <div class="mt-3 text-lg" aria-live="polite" x-text="callStatusText()"></div>
+        <p x-show="call && call.recorded && callPhase !== 'ended'" class="mt-4 rounded-2xl bg-white/10 px-3 py-2 text-sm text-amber-100">🔴 {{ \App\Services\OrderChat\CallRecordingService::NOTICE }}</p>
         <div class="mt-10 flex items-center justify-center gap-6" x-show="callPhase !== 'ended'">
             <button type="button" @click="toggleMute()" class="w-16 h-16 rounded-full flex items-center justify-center text-2xl transition" :class="muted ? 'bg-white text-gray-900' : 'bg-white/15 text-white'" :aria-label="muted ? 'เปิดไมค์' : 'ปิดไมค์'">
                 <span x-text="muted ? '🔇' : '🎙️'"></span>

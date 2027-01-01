@@ -60,7 +60,7 @@
             </table>
         </div>
         <div x-show="!calls.length"><x-royal.empty title="ตอนนี้ไม่มีใครโทรอยู่" text="มีสายเข้าเมื่อไรจะขึ้นที่นี่เอง" icon="fa-phone" /></div>
-        <p class="tr-hint px-4 py-3"><i class="fas fa-lock" aria-hidden="true"></i> เห็นเฉพาะข้อมูลของสาย ระบบไม่ฟังและไม่บันทึกเสียงสนทนา</p>
+        <p class="tr-hint px-4 py-3"><i class="fas fa-lock" aria-hidden="true"></i> หน้านี้เห็นเฉพาะข้อมูลของสาย ฟังสดไม่ได้ สายที่บันทึกไว้เปิดฟังที่ <a class="tr-link" href="{{ route('admin.order-chat.recordings') }}">เสียงสายที่บันทึก</a></p>
     </section>
 
     <x-analytics.period :period="$period" />
