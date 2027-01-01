@@ -734,6 +734,25 @@ export default function ProfileScreen() {
                 }}
               />
             )}
+            {/* ทำเนียบคนเก่งมีด้านการชวนเพื่อนและคะแนนยศ → ไม่แสดงใน build สโตร์ */}
+            {isFeatureEnabled('NETWORK_CONTENT_ENABLED') && (
+              <MenuRow
+                icon="trophy"
+                title="ทำเนียบคนเก่ง"
+                subtitle="50 อันดับแรก 9 ด้าน เปิดดูบนเว็บไซต์"
+                onPress={() => {
+                  openWebsite('/user/hall-of-fame').catch(() => {});
+                }}
+              />
+            )}
+            <MenuRow
+              icon="calendar"
+              title="ปฏิทินห้องประชุม"
+              subtitle="ดูนัดและเข้าห้องประชุมบนเว็บไซต์"
+              onPress={() => {
+                openWebsite('/meeting/calendar').catch(() => {});
+              }}
+            />
             {/* แผนที่ผู้จัดการเขต — ทำใหม่ในแอปแล้ว (2026-12-22 เจ้าของสั่ง: ไม่ส่งไปหน้าเว็บ) */}
             <MenuRow
               icon="map-trifold"

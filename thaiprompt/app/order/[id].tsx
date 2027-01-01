@@ -59,6 +59,7 @@ import {
   SectionHeader,
   TpixCoin,
   formatBaht,
+  openWebsite,
   resultHaptic,
 } from '@/components/ui';
 import {
@@ -457,6 +458,15 @@ export default function OrderDetailScreen() {
     return startTpix();
   };
 
+  const sendSlip = async () => {
+    if ((await openWebsite(`/checkout/slip/${orderId}`)) === 'failed') {
+      Alert.alert('เปิดเว็บไซต์ไม่สำเร็จ', 'ลองใหม่อีกครั้งนะ');
+      return;
+    }
+    // กลับมาจากเว็บ → สถานะการจ่ายอาจเปลี่ยนแล้ว
+    load('silent');
+  };
+
   const payWithWallet = () => {
     if (!order) return;
     Alert.alert(
@@ -625,6 +635,11 @@ export default function OrderDetailScreen() {
   };
   const codWaiting =
     order.payment_method === 'cod' && order.payment_status !== 'paid' && ['delivered', 'completed'].includes(order.status);
+  // มี QR/ยอดโอนของออเดอร์นี้แล้วเท่านั้น (ร้านรับเงินเอง/ไม่มีรายการโอน → หน้าเว็บบอกเหตุผลเอง)
+  const canSendSlip =
+    !['paid', 'refunded'].includes(order.payment_status) &&
+    payState !== 'paid' &&
+    (payment ? payment.payment_method !== 'tpix' : ['promptpay', 'bank_transfer'].includes(order.payment_method ?? ''));
   const history = tracking?.history ?? [];
   const shopReason = onlineShopCancelReason(order);
 
@@ -759,6 +774,18 @@ export default function OrderDetailScreen() {
           )}
         </Card3D>
         </TourTarget>
+      )}
+      {/* 🧾 โอนแล้วแต่ระบบยังไม่เห็นเงิน → แนบสลิปบนเว็บ (ตรวจผ่านแล้วตัดจ่ายออเดอร์นี้ให้เอง) */}
+      {canSendSlip && (
+        <Button3D
+          title="โอนแล้วแต่ยังรอชำระ? แนบสลิป"
+          icon="receipt"
+          variant="ghost"
+          size="sm"
+          onPress={sendSlip}
+          accessibilityHint="เปิดหน้าแนบสลิปบนเว็บไซต์ ไม่ต้องโอนซ้ำ"
+          style={[styles.center, styles.gapTopSm]}
+        />
       )}
       {codWaiting && (
         <NoticeBanner tone="info" icon="money" text="รอยืนยันยอดเก็บปลายทางจากไรเดอร์" style={styles.block} />
