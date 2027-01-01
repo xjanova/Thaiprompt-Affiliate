@@ -3,11 +3,11 @@
 namespace App\Models;
 
 use App\Exceptions\RiderJobException;
-use App\Services\Rider\VehicleDocuments;
-use App\Services\Rider\VehicleSpec;
 use App\Services\Classroom\TrainingGate;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\Ekyc\EkycGate;
+use App\Services\Rider\VehicleDocuments;
+use App\Services\Rider\VehicleSpec;
 use App\Services\RiderNotificationService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -135,6 +135,7 @@ class Rider extends Model
         'vehicle_insurance_expires_at' => 'date',
         'vehicle_tax_expires_at' => 'date',
         'documents_grace_until' => 'datetime',
+        'work_blocked_until' => 'datetime',
         'hearts_count' => 'integer',  // ไรเดอร์รอบ 2
         'show_on_nearby' => 'boolean',  // ไรเดอร์รอบ 2
         'birth_date' => 'date',
@@ -299,6 +300,7 @@ class Rider extends Model
         $query->approved()
             ->whereNull('suspended_at')
             ->where('availability', 'online')
+            ->where(fn ($q) => $q->whereNull('work_blocked_until')->orWhere('work_blocked_until', '<=', now()))
             // เงื่อนไขเดียวกับ onlineBlockReason(): อยู่ในช่วงผ่อนผัน หรือเอกสารรถครบและไม่มีรอตรวจ
             ->where(fn ($q) => $q->where('documents_grace_until', '>=', now())
                 ->orWhere(fn ($q) => $q->whereNull('documents_changed_at')
@@ -546,6 +548,14 @@ class Rider extends Model
     }
 
     /**
+     * 🚫 ถูกปิดรับงานชั่วคราวเพราะใช้รถไม่ตรงกับที่ลงทะเบียน (ครบกำหนดแล้วรับงานได้เอง ไม่ต้องรอ cron)
+     */
+    public function isWorkBlocked(): bool
+    {
+        return $this->work_blocked_until !== null && $this->work_blocked_until->gt(now());
+    }
+
+    /**
      * เหตุผลที่ "เปิดรับงาน (online)" ไม่ได้ — null = เปิดได้
      *
      * @return array{code: string, message: string}|null
@@ -572,6 +582,10 @@ class Rider extends Model
             return ['code' => 'USER_BLOCKED', 'message' => 'บัญชีผู้ใช้ถูกระงับ'];
         }
 
+        if ($this->isWorkBlocked()) {
+            return ['code' => 'VEHICLE_MISMATCH_BLOCKED', 'message' => 'ปิดรับงานถึง '.$this->work_blocked_until->thaidate('j M Y H:i').' น. เพราะใช้รถไม่ตรงกับที่ลงทะเบียน หากทำอีก บัญชีไรเดอร์จะถูกแบน'];
+        }
+
         // เปลี่ยนยานพาหนะ/บัตรประชาชน/ใบขับขี่/ทะเบียนรถหลังอนุมัติ → รอแอดมินตรวจก่อนรับงานต่อ
         // (กันเปลี่ยนเป็นมอเตอร์ไซค์โดยไม่มีใบขับขี่ หรือเปลี่ยนรูปบัตรเป็นของคนอื่นแล้ววิ่งงานต่อ)
         $grace = $this->inDocumentsGrace();
@@ -580,7 +594,7 @@ class Rider extends Model
         }
 
         if (! $grace && VehicleSpec::isMotor($this->vehicle_type) && VehicleDocuments::missing($this) !== []) {
-            return ['code' => 'VEHICLE_DOCUMENTS_REQUIRED', 'message' => 'กรุณาอัปโหลด พ.ร.บ. ที่ยังใช้ได้ และหน้าเล่มทะเบียนหรือป้ายภาษีที่ยังใช้ได้ในหน้าเอกสารไรเดอร์'];
+            return ['code' => 'VEHICLE_DOCUMENTS_REQUIRED', 'message' => 'กรุณาอัปโหลดรูปรถด้านหน้าและด้านหลัง พ.ร.บ. และหน้าเล่มทะเบียนหรือป้ายภาษีที่ยังใช้ได้ ในหน้าเอกสารไรเดอร์'];
         }
 
         // (2026-10-13) ด่าน eKYC ฝั่งเซิร์ฟเวอร์ — ไม่ขึ้นกับ header แอป ครอบทุกช่องทาง (API/เว็บ/LINE/แอดมินมอบหมาย)

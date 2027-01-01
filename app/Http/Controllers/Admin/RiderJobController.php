@@ -716,6 +716,7 @@ class RiderJobController extends Controller
         $riders = Rider::query()
             ->approved()
             ->whereNull('suspended_at')
+            ->where(fn ($q) => $q->whereNull('work_blocked_until')->orWhere('work_blocked_until', '<=', now()))
             ->when($job->rider_id, fn ($q) => $q->where('id', '!=', $job->rider_id))
             ->when($partyUserIds !== [], fn ($q) => $q->whereNotIn('user_id', $partyUserIds))
             ->whereNotExists(function ($q) {

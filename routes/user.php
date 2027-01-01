@@ -488,6 +488,7 @@ Route::prefix('ranks')->name('ranks.')->group(function () {
     Route::post('/request-promotion', [RankController::class, 'requestPromotion'])->name('request-promotion');
     Route::get('/id-card', [\App\Http\Controllers\User\IdCardController::class, 'member'])->name('id-card');
     Route::get('/id-card/photo', [\App\Http\Controllers\User\IdCardController::class, 'memberPhoto'])->name('id-card.photo');
+    Route::post('/id-card/crop', [\App\Http\Controllers\User\IdCardController::class, 'memberCrop'])->middleware('throttle:60,1,web-id-card-crop')->name('id-card.crop');
 });
 
 // 🏆 ทำเนียบคนเก่ง — 50 อันดับแรกของแต่ละด้าน

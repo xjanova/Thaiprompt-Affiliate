@@ -1,7 +1,7 @@
 {{--
     บัตรสมาชิก (ธีมโนวาเต็ม) — User\IdCardController::member
     ตัวแปร: $user, $currentRank, $hasPhoto, $card (ชุดข้อมูลของตัววาด), $fontsUrl
-    แบบบัตรแอดมินเป็นคนเลือกที่ /admin/id-card หน้านี้ดู ดาวน์โหลด พิมพ์ และแชร์ได้อย่างเดียว
+    แบบบัตรแอดมินเป็นคนเลือกที่ /admin/id-card หน้านี้ดู ดาวน์โหลด พิมพ์ แชร์ และจัดตำแหน่งรูปของตัวเองได้
 --}}
 @extends('layouts.user-nova')
 
@@ -35,7 +35,7 @@
     </div>
 </section>
 
-@include('user.partials.id-card-panel', ['file' => 'thaiprompt-member-card', 'photoHint' => $hasPhoto ? null : ['บัตรยังไม่มีรูปของคุณ ใส่รูปในโปรไฟล์แล้วรูปจะขึ้นบนบัตรเอง', route('user.profile'), 'ไปที่โปรไฟล์']])
+@include('user.partials.id-card-panel', ['file' => 'thaiprompt-member-card', 'cropUrl' => route('user.ranks.id-card.crop'), 'photoHint' => $hasPhoto ? null : ['บัตรยังไม่มีรูปของคุณ ใส่รูปในโปรไฟล์แล้วรูปจะขึ้นบนบัตรเอง', route('user.profile'), 'ไปที่โปรไฟล์']])
 
 {{-- ── ข้อมูลระดับ ─────────────────────────────────────────── --}}
 <section class="nvm-kpis nvm-kpis--3" data-tour="network.id-card.stats" aria-label="ข้อมูลสมาชิก">

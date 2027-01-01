@@ -287,7 +287,7 @@ class IdCardService
             'stars' => min(10, max(0, (int) $rank?->stars)),
             'since' => $user->created_at ? 'เป็นสมาชิกตั้งแต่ '.$user->created_at->thaidate('M Y') : null,
             'photo' => $this->photoUrl($photoUrl, $this->cards->photoSignature($user)),
-        ] + $this->qr($user, self::MEMBER);
+        ] + $this->issued($user, self::MEMBER, $this->cards->photoSignature($user));
     }
 
     /**
@@ -303,7 +303,7 @@ class IdCardService
             'vehicle' => $rider->vehicle_type_text,
             'plate' => trim((string) $rider->vehicle_plate) ?: null,
             'photo' => $this->photoUrl($photoUrl, $this->riderPhotoSignature($rider)),
-        ] + $this->qr($rider->user, self::RIDER);
+        ] + $this->issued($rider->user, self::RIDER, $this->riderPhotoSignature($rider));
     }
 
     /**
@@ -359,12 +359,46 @@ class IdCardService
         $this->issue($user, $type)->update(['token' => IdCard::newToken()]);
     }
 
-    /** @return array{qr: list<string>, url: string} */
-    private function qr(User $user, string $type): array
+    /**
+     * ส่วนที่เก็บไว้กับบัตร: QR และตำแหน่งรูปที่เจ้าของบัตรปรับเอง (ปรับไว้กับรูปเก่า = ไม่ใช้)
+     *
+     * @return array{qr: list<string>, url: string, crop: array{z: float, x: float, y: float}|null}
+     */
+    private function issued(User $user, string $type, ?string $signature): array
     {
-        $url = route('id-card.verify', $this->issue($user, $type)->token);
+        $card = $this->issue($user, $type);
+        $url = route('id-card.verify', $card->token);
+        $crop = $card->photo_crop;
+        $usable = $signature && is_array($crop) && ($crop['photo'] ?? null) === substr($signature, 0, 12);
 
-        return ['qr' => $this->cards->qrMatrix($url), 'url' => $url];
+        return [
+            'qr' => $this->cards->qrMatrix($url),
+            'url' => $url,
+            'crop' => $usable ? ['z' => (float) $crop['z'], 'x' => (float) $crop['x'], 'y' => (float) $crop['y']] : null,
+        ];
+    }
+
+    /**
+     * บันทึกซูมและตำแหน่งรูปบนบัตรของเจ้าของบัญชี (ค่าตรวจแล้วจาก controller) — false = ยังไม่มีรูปให้ปรับ
+     *
+     * @param  array{z: float|int|string, x: float|int|string, y: float|int|string}  $crop
+     */
+    public function savePhotoCrop(User $user, string $type, array $crop): bool
+    {
+        $rider = $type === self::RIDER ? $this->riders->findForUser($user) : null;
+        $signature = $rider ? $this->riderPhotoSignature($rider) : $this->cards->photoSignature($user);
+        if (! $signature) {
+            return false;
+        }
+
+        $this->issue($user, $type)->update(['photo_crop' => [
+            'z' => round((float) $crop['z'], 3),
+            'x' => round((float) $crop['x'], 4),
+            'y' => round((float) $crop['y'], 4),
+            'photo' => substr($signature, 0, 12),
+        ]]);
+
+        return true;
     }
 
     /**

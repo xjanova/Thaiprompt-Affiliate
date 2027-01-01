@@ -20,6 +20,13 @@
 .nvm-idc-show img.is-tall { width: 62%; border-radius: 5.9% / 3.7%; }
 .nvm-idc-show canvas { display: block; width: min(210px, 60%); height: auto; margin: 16px auto 8px; border-radius: 10px; }
 
+.nvm-idc-stage { position: relative; }
+.nvm-idc-hit { position: absolute; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: move; touch-action: none; outline: 2px solid #2f7bff; outline-offset: 2px; box-shadow: 0 0 0 3.5px rgba(255, 255, 255, .85); }
+.nvm-idc-hit:focus-visible { outline-width: 3px; }
+.nvm-idc-tune { display: grid; gap: 12px; max-width: 460px; margin: 18px auto 0; }
+.nvm-idc-tune p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nvm-ink-2); }
+.nvm-idc-tune__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--nvm-ink-2); }
+
 @media (max-width: 767px) {
     .nvm-idc { grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .nvm-idc--tall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

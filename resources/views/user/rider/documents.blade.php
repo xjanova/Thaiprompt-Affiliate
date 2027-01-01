@@ -22,6 +22,8 @@
     $docHints = [
         'id_card' => 'ถ่ายด้านหน้าบัตรให้เห็นชื่อ เลขบัตร และรูปชัดเจน',
         'driver_license' => 'ใบขับขี่ที่ยังไม่หมดอายุ ตรงกับประเภทรถที่ใช้',
+        'vehicle_front' => 'ถ่ายรถคันที่ใช้วิ่งงานจากด้านหน้าให้เห็นทั้งคัน รถยนต์ต้องเห็นป้ายทะเบียนด้วย',
+        'vehicle_rear' => 'ถ่ายรถคันเดียวกันจากด้านหลังให้เห็นทั้งคัน และอ่านป้ายทะเบียนได้ชัด',
         'vehicle_registration' => 'ถ่ายหน้าเล่มให้เห็นเลขทะเบียน หากไม่มีหน้าเล่มให้ใช้ป้ายภาษีแทน',
         'vehicle_tax' => 'ถ่ายแผ่นป้ายวงกลมของกรมการขนส่งทางบกให้เห็นทะเบียนและวันหมดอายุ ใช้แทนหน้าเล่มได้',
         'vehicle_insurance' => 'ถ่ายหลักฐาน พ.ร.บ. ของรถคันนี้ให้เห็นเลขทะเบียนและวันหมดอายุ',
@@ -32,7 +34,7 @@
         'isApproved' => $isApproved,
         // มีคำขอเปลี่ยนรถค้าง → เอกสารรถแนบกับคำขอ ไม่ปิดรับงาน จึงไม่ต้องเตือน
         'vehicleRequestPending' => $vehicleRequestPending = ($vehicleRequest['status'] ?? null) === 'pending',
-        'sensitive' => $vehicleRequestPending ? ['id_card'] : ['id_card', 'driver_license', 'vehicle_registration', 'vehicle_tax', 'vehicle_insurance'],
+        'sensitive' => $vehicleRequestPending ? ['id_card'] : ['id_card', 'driver_license', 'vehicle_registration', 'vehicle_tax', 'vehicle_insurance', 'vehicle_front', 'vehicle_rear'],
         'docs' => collect($documents)->mapWithKeys(fn ($d) => [$d['type'] => [
             'uploaded' => (bool) $d['uploaded'],
             'required' => (bool) $d['required'],
@@ -86,6 +88,11 @@
         <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>เลือกให้ตรงว่าเอกสารเป็นของรถคันใหม่หรือรถที่ใช้อยู่</p>
     @endif
 
+    @if($requiredDocs !== [])
+        <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>บัตรประชาชนและรูปถ่ายคู่กับบัตรใช้จากการยืนยันตัวตน (KYC) ไม่ต้องส่งซ้ำ</p>
+    @endif
+    @include('user.rider.partials.same-vehicle-rule')
+
     {{-- ── สถานะ ──────────────────────────────────────────────── --}}
     @if($rider->status === 'rejected')
         <section class="nvm-card nvm-alert nvm-alert--bad" role="alert" data-tour="rider.documents.alert">
@@ -105,7 +112,7 @@
     @elseif($rider->inDocumentsGrace() && ! $documentsComplete)
         <section class="nvm-card nvm-alert" role="status" data-tour="rider.documents.alert">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
-            <div class="nvm-alert__txt"><b>ส่ง พ.ร.บ. ภายใน {{ $rider->documents_grace_until->thaidate('j M Y') }}</b><p>ส่ง พ.ร.บ. หรือป้ายภาษีช่วงนี้ ยังรับงานต่อได้ระหว่างรอตรวจ</p></div>
+            <div class="nvm-alert__txt"><b>ส่งเอกสารรถและรูปรถภายใน {{ $rider->documents_grace_until->thaidate('j M Y') }}</b><p>ส่ง พ.ร.บ. ป้ายภาษี หรือรูปรถช่วงนี้ ยังรับงานต่อได้ระหว่างรอตรวจ</p></div>
         </section>
     @endif
 
@@ -123,7 +130,7 @@
         </section>
     </template>
     @if($isApproved)
-        <p class="nvm-note" data-tour="rider.documents.approved-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>อัปโหลดใหม่ได้เมื่อเอกสารหมดอายุหรือเปลี่ยนแปลง — การเปลี่ยนบัตรประชาชน ใบขับขี่ หรือทะเบียนรถหลังอนุมัติ ต้องรอทีมงานตรวจใหม่ และระบบจะปิดรับงานชั่วคราว</p>
+        <p class="nvm-note" data-tour="rider.documents.approved-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>อัปโหลดใหม่ได้เมื่อเอกสารหมดอายุหรือเปลี่ยนแปลง — การเปลี่ยนใบขับขี่ เอกสารรถ หรือรูปรถหลังอนุมัติ ต้องรอทีมงานตรวจใหม่ และระบบจะปิดรับงานชั่วคราว</p>
     @endif
 
     {{-- ── การ์ดเอกสาร ────────────────────────────────────────── --}}

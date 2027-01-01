@@ -108,6 +108,11 @@ class VehicleRequestService
         if ($newVehicle || in_array('vehicle_insurance', $currentMissing, true)) {
             $required[] = 'vehicle_insurance';
         }
+        foreach (VehicleDocuments::PHOTO_TYPES as $photo) {
+            if ($newVehicle || in_array($photo, $currentMissing, true)) {
+                $required[] = $photo;
+            }
+        }
         // ใบขับขี่มอเตอร์ไซค์กับรถยนต์เป็นคนละใบ
         if ($typeChanged || ! $rider->driver_license_image) {
             $required[] = 'driver_license';

@@ -13,11 +13,14 @@ use Illuminate\Support\Str;
  * @property int $user_id
  * @property string $type member|rider
  * @property string $token รหัสใน QR
+ * @property array{z: float, x: float, y: float, photo: string}|null $photo_crop ซูมและตำแหน่งรูปที่เจ้าของบัตรปรับเอง
  * @property \Carbon\Carbon $updated_at
  */
 class IdCard extends Model
 {
-    protected $fillable = ['user_id', 'type', 'token'];
+    protected $fillable = ['user_id', 'type', 'token', 'photo_crop'];
+
+    protected $casts = ['photo_crop' => 'array'];
 
     /** รหัสใหม่ เดาไล่เลขไม่ได้ */
     public static function newToken(): string

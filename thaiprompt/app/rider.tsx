@@ -57,6 +57,7 @@ import { useRiderPresenceStore } from '@/components/rider/riderPresenceStore';
 import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
 import { WorkModeBar } from '@/components/work/WorkModeBar';
 import { NoticeCard } from '@/components/rider/RiderVisuals';
+import { SAME_VEHICLE_RULE } from '@/components/rider/riderHelpers';
 import { purgeHandoverCache } from '@/components/rider/handoverCache';
 import { RiderRegisterForm } from '@/components/rider/RiderRegisterForm';
 import { pendingRiderMessage, pendingRiderTodo } from '@/components/rider/pendingRider';
@@ -448,7 +449,8 @@ export default function RiderScreen() {
           <Card3D variant="inset" style={styles.block} padding={spacing.lg}>
             <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>สิ่งที่ต้องเตรียม</Text>
             <Text style={[typography.bodySm, { color: colors.textMuted }]}>
-              บัตรประชาชน · ใบขับขี่ (มอเตอร์ไซค์/รถยนต์) · เล่มทะเบียนรถ · รูปหน้าตรง
+              มอเตอร์ไซค์/รถยนต์: ใบขับขี่ · รูปรถด้านหน้าและด้านหลังที่เห็นป้ายทะเบียน · พ.ร.บ. · เล่มทะเบียนหรือป้ายภาษี{'\n'}
+              บัตรประชาชนใช้จากการยืนยันตัวตน (KYC) ไม่ต้องส่งซ้ำ
             </Text>
             <Text style={[typography.bodySm, { color: colors.textMuted, marginTop: spacing.sm }]}>
               แอปจะขอใช้ตำแหน่งตอนคุณออนไลน์รับงาน และกล้องตอนถ่ายรูปเอกสาร/หลักฐานการส่ง
@@ -493,7 +495,7 @@ export default function RiderScreen() {
       case 'rejected':
         return { icon: 'note-pencil', title: 'ใบสมัครยังไม่ผ่าน', tone: 'danger' as Tone, gradient: gradients.surface };
       case 'suspended':
-        return { icon: 'prohibit', title: 'บัญชีถูกระงับชั่วคราว', tone: 'danger' as Tone, gradient: gradients.surface };
+        return { icon: 'prohibit', title: 'บัญชีถูกระงับ', tone: 'danger' as Tone, gradient: gradients.surface };
       case 'inactive':
         return { icon: 'moon', title: 'บัญชีไม่ได้ใช้งาน', tone: 'neutral' as Tone, gradient: gradients.surface };
       default:
@@ -593,6 +595,17 @@ export default function RiderScreen() {
           </LinearGradient>
         </Card3D>
       </TourTarget>
+
+      {/* ---------- เตือนใช้รถคันที่ลงทะเบียน (จักรยานและเดินเท้าไม่มีป้าย แต่เปลี่ยนรถก็ต้องแจ้งเหมือนกัน) ---------- */}
+      {isApproved && !isBusy && (
+        <NoticeCard
+          icon="moped"
+          tone="warning"
+          title="ใช้รถคันที่ลงทะเบียนไว้เท่านั้น"
+          message={SAME_VEHICLE_RULE}
+          style={styles.block}
+        />
+      )}
 
       {/* ---------- ระบบปิดรับงานให้ไปแล้ว (ไม่ได้กดหยุดเอง) — ปุ่มเริ่มรับงานอยู่ถัดลงไป ---------- */}
       {isApproved && !isBusy && !isOnline && autoOffline && (

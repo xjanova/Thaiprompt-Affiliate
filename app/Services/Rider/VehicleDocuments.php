@@ -15,6 +15,12 @@ final class VehicleDocuments
         'vehicle_tax' => 'vehicle_tax_expires_at',
     ];
 
+    /** 📸 รูปรถที่ใช้วิ่งงาน (ไม่มีวันหมดอายุ) */
+    public const PHOTO_TYPES = ['vehicle_front', 'vehicle_rear'];
+
+    /** ไรเดอร์เดิมส่งเพิ่มระหว่างผ่อนผันได้โดยไม่ต้องหยุดรับงาน */
+    public const GRACE_TYPES = ['vehicle_insurance', 'vehicle_tax', ...self::PHOTO_TYPES];
+
     /** @return array<string, mixed> */
     public static function proof(string $type, string $path, ?string $expiresAt): array
     {
@@ -62,6 +68,8 @@ final class VehicleDocuments
                 $motor->whereNotNull('vehicle_insurance_image')
                     ->where('vehicle_insurance_image', '!=', '')
                     ->where('vehicle_insurance_expires_at', '>=', $today)
+                    ->where('vehicle_front_image', '!=', '')
+                    ->where('vehicle_rear_image', '!=', '')
                     ->where(function (Builder $registration) use ($today) {
                         $registration->where('vehicle_registration_image', '!=', '')
                             ->orWhere(function (Builder $tax) use ($today) {
@@ -81,6 +89,11 @@ final class VehicleDocuments
         }
         if (! self::valid($owner, 'vehicle_insurance')) {
             $missing[] = 'vehicle_insurance';
+        }
+        foreach (self::PHOTO_TYPES as $type) {
+            if (! $owner->getAttribute($type.'_image')) {
+                $missing[] = $type;
+            }
         }
 
         return $missing;

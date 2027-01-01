@@ -7,9 +7,11 @@ use App\Models\RiderJob;
 use App\Models\RiderLocation;
 use App\Models\RiderTripCost;
 use App\Models\RiderVehicleRequest;
+use App\Models\RiderVehicleViolation;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Rider\TripCostService;
+use App\Services\Rider\VehicleViolationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -57,7 +59,7 @@ class RiderVehicleRequestTest extends TestCase
             'vehicle_plate' => '1กข 1234',
             'vehicle_registration_image' => 'riders/old/reg.jpg',
             'vehicle_insurance_image' => 'riders/old/insurance.jpg',
-            'vehicle_insurance_expires_at' => today()->addYear(),
+            'vehicle_insurance_expires_at' => today()->addYear(), 'vehicle_front_image' => 'riders/test/front.jpg', 'vehicle_rear_image' => 'riders/test/rear.jpg',
             'driver_license_image' => 'riders/old/lic.jpg',
             'approved_at' => now(),
         ], $overrides))->save();
@@ -121,7 +123,7 @@ class RiderVehicleRequestTest extends TestCase
         $this->putJson('/api/v1/rider/profile', $electric)->assertOk()
             ->assertJsonPath('data.vehicle_requested', true)
             ->assertJsonPath('data.rider.vehicle_symbol', '🏍️')
-            ->assertJsonPath('data.rider.vehicle_request.documents_missing', ['vehicle_registration', 'vehicle_insurance']);
+            ->assertJsonPath('data.rider.vehicle_request.documents_missing', ['vehicle_registration', 'vehicle_insurance', 'vehicle_front', 'vehicle_rear']);
         // กดซ้ำ = คำขอเดิม
         $this->putJson('/api/v1/rider/profile', $electric)->assertOk();
         $this->assertSame(1, RiderVehicleRequest::count());
@@ -133,6 +135,11 @@ class RiderVehicleRequestTest extends TestCase
 
         // รูปป้ายภาษีและ พ.ร.บ. ของคันใหม่อยู่กับคำขอจนกว่าจะอนุมัติ
         Sanctum::actingAs($rider->user);
+        foreach (['vehicle_front', 'vehicle_rear'] as $photo) {
+            $this->postJson('/api/v1/rider/document', ['type' => $photo, 'image' => UploadedFile::fake()->image('bike.jpg')])->assertOk();
+        }
+        $this->assertSame('riders/test/front.jpg', $rider->fresh()->vehicle_front_image);
+        $newFront = $request->fresh()->vehicle_front_image;
         $tax = ['type' => 'vehicle_tax', 'image' => UploadedFile::fake()->image('tax.jpg')];
         $this->postJson('/api/v1/rider/document', $tax)->assertStatus(422)->assertJsonValidationErrors('expires_at');
         $this->postJson('/api/v1/rider/document', $tax + ['expires_at' => today()->subDay()->toDateString()])
@@ -159,6 +166,7 @@ class RiderVehicleRequestTest extends TestCase
         $this->assertSame('🏍️⚡', $fresh->vehicle_symbol);
         $this->assertNull($fresh->vehicle_registration_image);
         $this->assertSame($newPath, $fresh->vehicle_tax_image);
+        $this->assertSame($newFront, $fresh->vehicle_front_image);
         $this->assertSame($expires, $fresh->vehicle_insurance_expires_at->toDateString());
         $this->assertNull($fresh->onlineBlockReason());
         $fresh->forceFill(['availability' => 'online', 'last_location_update' => now(), 'share_location_consent_at' => now()])->save();
@@ -183,8 +191,8 @@ class RiderVehicleRequestTest extends TestCase
         $available = fn () => Rider::query()->availableForDelivery()->whereKey($rider->id)->exists();
         $this->assertNull($rider->onlineBlockReason());
         $this->assertTrue($available());
-        $this->actingAs($rider->user)->get(route('user.rider.dashboard'))->assertOk()->assertSee('ส่ง พ.ร.บ. ภายใน');
-        $this->actingAs($rider->user)->get(route('user.rider.documents'))->assertOk()->assertSee('ส่ง พ.ร.บ. ภายใน');
+        $this->actingAs($rider->user)->get(route('user.rider.dashboard'))->assertOk()->assertSee('ส่งเอกสารรถและรูปรถภายใน');
+        $this->actingAs($rider->user)->get(route('user.rider.documents'))->assertOk()->assertSee('ส่งเอกสารรถและรูปรถภายใน');
 
         // ส่ง พ.ร.บ. → เข้าคิวตรวจ แต่ยังออนไลน์และรับงานได้
         Sanctum::actingAs($rider->user);
@@ -192,6 +200,7 @@ class RiderVehicleRequestTest extends TestCase
             'type' => $type, 'image' => UploadedFile::fake()->image('doc.jpg'), 'expires_at' => today()->addYear()->toDateString(),
         ])->assertOk();
         $upload('vehicle_insurance');
+        $upload('vehicle_front');
         $this->assertNotNull($rider->fresh()->documents_changed_at);
         $this->assertSame('online', $rider->fresh()->availability);
         $this->assertNull($rider->fresh()->onlineBlockReason());
@@ -208,6 +217,60 @@ class RiderVehicleRequestTest extends TestCase
         $this->assertNull($rider->fresh()->documents_grace_until);
         $this->assertSame('offline', $rider->fresh()->availability);
         $this->assertSame('DOCUMENTS_REVIEW_PENDING', $rider->fresh()->onlineBlockReason()['code']);
+    }
+
+    public function test_missing_vehicle_photo_blocks_motor_rider_but_not_bicycle(): void
+    {
+        $rider = $this->makeRider(['vehicle_rear_image' => null]);
+        $this->assertSame('VEHICLE_DOCUMENTS_REQUIRED', $rider->onlineBlockReason()['code']);
+        $this->assertNull($this->makeRider(['vehicle_type' => 'bicycle', 'vehicle_front_image' => null, 'vehicle_rear_image' => null])->onlineBlockReason());
+        $this->actingAs($rider->user)->get(route('user.rider.documents'))->assertOk()
+            ->assertSee('รูปรถด้านหน้า')->assertSee('ไม่ต้องส่งซ้ำ')->assertSee(VehicleViolationService::RULE);
+        $this->actingAs($rider->user)->get(route('user.rider.settings'))->assertOk()->assertSee(VehicleViolationService::RULE);
+    }
+
+    public function test_unregistered_vehicle_blocks_three_days_then_bans_and_can_be_cancelled(): void
+    {
+        Http::fake();
+        $rider = $this->makeRider(['availability' => 'online', 'last_location_update' => now(), 'share_location_consent_at' => now()]);
+        $admin = $this->admin();
+        $record = fn (string $penalty) => $this->actingAs($admin)->postJson(route('admin.riders.vehicle-violations.store', $rider),
+            ['reason' => 'ใช้รถทะเบียน 9กข 999', 'expected_penalty' => $penalty]);
+
+        $this->actingAs($rider->user)->postJson(route('admin.riders.vehicle-violations.store', $rider), ['reason' => 'ลองเอง', 'expected_penalty' => 'block'])->assertForbidden();
+        $record('ban')->assertStatus(409);
+        $record('block')->assertOk();
+        // กดซ้ำระหว่างถูกปิด ต้องไม่กลายเป็นแบน
+        $record('block')->assertStatus(409);
+        $record('ban')->assertStatus(409);
+
+        $fresh = $rider->fresh();
+        $this->assertSame('approved', $fresh->status);
+        $this->assertSame('offline', $fresh->availability);
+        $this->assertSame('VEHICLE_MISMATCH_BLOCKED', $fresh->onlineBlockReason()['code']);
+        $this->assertEqualsWithDelta(3 * 86400, now()->diffInSeconds($fresh->work_blocked_until), 60);
+        $fresh->forceFill(['availability' => 'online'])->save();
+        $available = fn () => Rider::query()->availableForDelivery()->whereKey($rider->id)->exists();
+        $this->assertFalse($available());
+        $this->actingAs($admin)->get(route('admin.riders.show', $rider))->assertOk()->assertSee('ใช้รถทะเบียน 9กข 999');
+
+        // ครบ 3 วันเปิดเอง · ทำอีก = แบนบัญชีไรเดอร์ ไม่แตะบัญชีสมาชิก
+        $this->travel(3)->days();
+        $this->travel(1)->minutes();
+        $this->assertNull($rider->fresh()->onlineBlockReason());
+        $rider->fresh()->forceFill(['last_location_update' => now()])->save();
+        $this->assertTrue($available());
+        $this->actingAs($admin)->get(route('admin.riders.show', $rider))->assertOk()->assertSee('บันทึกว่าตรวจพบ');
+        $record('ban')->assertOk();
+        $this->assertSame('suspended', $rider->fresh()->status);
+        $this->assertNull($rider->user->fresh()->blocked_at);
+        $this->actingAs($rider->user)->get(route('user.rider.dashboard'))->assertOk()->assertSee('บัญชีไรเดอร์ถูกระงับ');
+
+        // บันทึกผิด → ยกเลิกจากรายการล่าสุด
+        [$first, $second] = RiderVehicleViolation::orderBy('id')->get()->all();
+        $this->actingAs($admin)->postJson(route('admin.riders.vehicle-violations.cancel', $first))->assertStatus(409);
+        $this->actingAs($admin)->postJson(route('admin.riders.vehicle-violations.cancel', $second))->assertOk();
+        $this->assertSame('approved', $rider->fresh()->status);
     }
 
     public function test_reject_keeps_old_vehicle_and_rider_sees_reason(): void

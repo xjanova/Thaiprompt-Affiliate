@@ -46,6 +46,8 @@ class RiderAccountService
     public const DOCUMENT_TYPES = [
         'id_card' => ['column' => 'id_card_image', 'label' => 'บัตรประชาชน'],
         'driver_license' => ['column' => 'driver_license_image', 'label' => 'ใบอนุญาตขับขี่'],
+        'vehicle_front' => ['column' => 'vehicle_front_image', 'label' => 'รูปรถด้านหน้า'],
+        'vehicle_rear' => ['column' => 'vehicle_rear_image', 'label' => 'รูปรถด้านหลัง (เห็นป้ายทะเบียน)'],
         'vehicle_registration' => ['column' => 'vehicle_registration_image', 'label' => 'หน้าเล่มทะเบียนรถ'],
         'vehicle_tax' => ['column' => 'vehicle_tax_image', 'label' => 'ป้ายภาษีรถ (ป้ายวงกลม)'],
         'vehicle_insurance' => ['column' => 'vehicle_insurance_image', 'label' => 'พ.ร.บ. รถ'],
@@ -55,7 +57,7 @@ class RiderAccountService
     /**
      * เอกสารที่เปลี่ยนหลังอนุมัติแล้วต้องให้แอดมินตรวจซ้ำ
      */
-    private const REVIEW_SENSITIVE_TYPES = ['id_card', 'driver_license', 'vehicle_registration', 'vehicle_insurance', 'vehicle_tax'];
+    private const REVIEW_SENSITIVE_TYPES = ['id_card', 'driver_license', 'vehicle_registration', 'vehicle_insurance', 'vehicle_tax', 'vehicle_front', 'vehicle_rear'];
 
     /**
      * ประเภทยานพาหนะ (value => ชื่อไทย)
@@ -277,7 +279,9 @@ class RiderAccountService
     // =====================================================
 
     /**
-     * เอกสารที่ต้องมีก่อนอนุมัติ: ใช้รถ = บัตรประชาชน + รูปหน้าตรง + ใบขับขี่ + ทะเบียนรถ · จักรยาน/เดินเท้า = ไม่ต้องอัปโหลด
+     * เอกสารที่ต้องมีก่อนอนุมัติ: ใช้รถ = ใบขับขี่ + รูปรถหน้า/หลัง + ทะเบียนรถ + พ.ร.บ. · จักรยาน/เดินเท้า = ไม่ต้องอัปโหลด
+     *
+     * (เจ้าของสั่ง 2027-01-01) บัตรประชาชนกับรูปถ่ายคู่บัตรใช้ของ KYC ไม่ขอซ้ำ — KYC ต้องผ่านก่อนอนุมัติอยู่แล้ว (approvalBlockers)
      *
      * @return array<int, string>
      */
@@ -289,10 +293,10 @@ class RiderAccountService
             return [];
         }
 
-        $required = ['id_card', 'profile'];
+        $required = [];
 
         if (in_array($vehicle, ['motorcycle', 'car'], true)) {
-            $required[] = 'driver_license';
+            $required = ['driver_license', ...VehicleDocuments::PHOTO_TYPES];
             $required[] = $riderOrVehicle instanceof Rider && ! $riderOrVehicle->vehicle_registration_image && VehicleDocuments::valid($riderOrVehicle, 'vehicle_tax')
                 ? 'vehicle_tax' : 'vehicle_registration';
             $required[] = 'vehicle_insurance';
@@ -420,6 +424,11 @@ class RiderAccountService
         $list = [];
 
         foreach (self::DOCUMENT_TYPES as $type => $meta) {
+            // บัตรประชาชนใช้ของ KYC → แสดงเฉพาะไฟล์ที่เคยส่งไว้
+            if ($type === 'id_card' && ! $rider->getAttribute($meta['column'])) {
+                continue;
+            }
+
             $list[] = [
                 'type' => $type,
                 'label' => $meta['label'],
@@ -505,8 +514,8 @@ class RiderAccountService
                 $proof = VehicleDocuments::proof($type, $path, $expiresAt);
                 if ($review) {
                     $proof['documents_changed_at'] = now();
-                    // ส่ง พ.ร.บ./ป้ายภาษีระหว่างผ่อนผัน = เข้าคิวตรวจแต่ยังรับงานได้ · เปลี่ยนเอกสารอื่น = หมดสิทธิ์ผ่อนผัน ต้องรอตรวจก่อน
-                    if (! $locked->inDocumentsGrace() || ! isset(VehicleDocuments::EXPIRY_COLUMNS[$type])) {
+                    // ส่ง พ.ร.บ./ป้ายภาษี/รูปรถระหว่างผ่อนผัน = เข้าคิวตรวจแต่ยังรับงานได้ · เปลี่ยนเอกสารอื่น = หมดสิทธิ์ผ่อนผัน ต้องรอตรวจก่อน
+                    if (! $locked->inDocumentsGrace() || ! in_array($type, VehicleDocuments::GRACE_TYPES, true)) {
                         $proof['documents_grace_until'] = null;
                         if ($locked->availability === 'online') {
                             $proof['availability'] = 'offline';
@@ -757,7 +766,7 @@ class RiderAccountService
     /** @return array<string, null> */
     private function clearVehicleProofs(Rider $rider): array
     {
-        $fields = ['vehicle_registration_image', 'vehicle_tax_image', 'vehicle_insurance_image'];
+        $fields = ['vehicle_registration_image', 'vehicle_tax_image', 'vehicle_insurance_image', 'vehicle_front_image', 'vehicle_rear_image'];
         $paths = array_map(fn (string $field) => $rider->getAttribute($field), $fields);
         DB::afterCommit(function () use ($paths) {
             foreach ($paths as $path) {
@@ -943,6 +952,7 @@ class RiderAccountService
             'documents_complete' => $missing === [],
             'documents_pending_review' => $documentsChangedAt !== null,
             'documents_grace_until' => $rider->inDocumentsGrace() ? $rider->documents_grace_until->toIso8601String() : null,
+            'work_blocked_until' => $rider->isWorkBlocked() ? $rider->work_blocked_until->toIso8601String() : null,
             'document_urls' => $documentUrl
                 ? collect($this->documentList($rider, $documentUrl))->mapWithKeys(fn ($d) => [$d['type'] => $d['url']])->all()
                 : null,
