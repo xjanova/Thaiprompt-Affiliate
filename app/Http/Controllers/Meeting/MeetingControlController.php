@@ -25,12 +25,32 @@ class MeetingControlController extends Controller
     public function index(Request $request): View
     {
         $this->authorizeAdmin($request);
+        $data = $request->validate(['show' => ['nullable', 'in:all,live,booked,stuck'], 'q' => ['nullable', 'string', 'max:60']]);
+        $show = $data['show'] ?? 'all';
+        $search = trim($data['q'] ?? '');
+        $day = 'coalesce(starts_at, created_at)';
+        $open = fn () => MeetingRoom::query()->where('status', '!=', MeetingRoom::STATUS_ENDED);
+        $only = [
+            'all' => fn ($q) => $q,
+            'live' => fn ($q) => $q->where('status', MeetingRoom::STATUS_LIVE),
+            'booked' => fn ($q) => $q->where('status', MeetingRoom::STATUS_OPEN)->whereRaw("$day >= ?", [today()]),
+            // ปิดไม่สำเร็จ หรือเลยวันจองแล้วยังไม่มีใครปิด
+            'stuck' => fn ($q) => $q->where(fn ($w) => $w->where('status', MeetingRoom::STATUS_CLOSING)
+                ->orWhere(fn ($old) => $old->where('status', MeetingRoom::STATUS_OPEN)->whereRaw("$day < ?", [today()]))),
+        ];
+        $like = '%'.addcslashes($search, '%_\\').'%';
 
         return view('meeting.control', [
             'limit' => MeetingLimit::current(),
-            'rooms' => MeetingRoom::with('host')->where('status', '!=', MeetingRoom::STATUS_ENDED)
+            'show' => $show,
+            'search' => $search,
+            'counts' => array_map(fn ($filter) => $filter($open())->count(), $only),
+            'today' => MeetingRoom::scheduledBetween(today(), today()->addDay())->count(),
+            'rooms' => $only[$show]($open())->with('host')
+                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('title', 'like', $like)
+                    ->orWhereHas('host', fn ($host) => $host->where('name', 'like', $like))))
                 ->orderByRaw("case status when 'closing' then 0 when 'live' then 1 else 2 end")
-                ->orderByDesc('id')->paginate(30),
+                ->orderByRaw($day)->orderBy('id')->paginate(20)->withQueryString(),
         ]);
     }
 
@@ -142,14 +162,19 @@ class MeetingControlController extends Controller
         ksort($changes);
         $peak = $running = 0;
         $at = null;
+        $steps = [];
         foreach ($changes as $time => $delta) {
             $running += $delta;
+            // [นาทีนับจากตอนนี้, จำนวนคน] ใช้วาดกราฟ 24 ชั่วโมง
+            if ($time < $until->timestamp) {
+                $steps[] = [intdiv($time - $now->timestamp, 60), $running];
+            }
             if ($running > $peak) {
                 $peak = $running;
                 $at = $now->setTimestamp($time)->format('d/m H:i');
             }
         }
 
-        return compact('peak', 'at', 'unknown');
+        return compact('peak', 'at', 'unknown', 'steps');
     }
 }

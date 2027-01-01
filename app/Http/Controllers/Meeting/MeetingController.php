@@ -37,7 +37,10 @@ class MeetingController extends Controller
         abort_unless($this->access->canHost($request->user()), 403, 'เปิดห้องประชุมได้เฉพาะผู้ดูแลระบบสูงสุด CEO และผู้จัดการเขตที่อนุมัติแล้ว');
 
         $mine = MeetingRoom::where('host_id', $request->user()->id);
-        $open = (clone $mine)->where('status', '!=', MeetingRoom::STATUS_ENDED)->latest('id')->paginate(20)->withQueryString();
+        // กำลังประชุมก่อน ตามด้วยนัดที่ใกล้ที่สุด ห้องที่เหลือแค่รอปิดอยู่ท้าย
+        $open = (clone $mine)->where('status', '!=', MeetingRoom::STATUS_ENDED)
+            ->orderByRaw("case when status = 'live' then 0 when status = 'closing' then 2 when coalesce(starts_at, created_at) < ? then 3 else 1 end", [today()])
+            ->orderByRaw('coalesce(starts_at, created_at)')->orderBy('id')->paginate(20)->withQueryString();
         // ห้องข้ามวันอาจเหลือสถานะ live แม้ทุกคนออกไปแล้ว ตรวจพร้อมกันเฉพาะหน้าปัจจุบัน
         $overnight = $open->getCollection()
             ->filter(fn ($room) => $room->status === MeetingRoom::STATUS_LIVE && $room->pastBookingDay())
@@ -51,8 +54,16 @@ class MeetingController extends Controller
             }
         }
 
+        $limit = MeetingLimit::current();
+        $booked = MeetingRoom::scheduledBetween(today(), today()->addDays(14))->get(['starts_at', 'created_at'])
+            ->countBy(fn ($room) => ($room->starts_at ?? $room->created_at)->toDateString());
+
         return view('meeting.index', [
-            'limit' => MeetingLimit::current(),
+            'limit' => $limit,
+            // ที่ว่างของ 14 วันข้างหน้า ให้เลือกวันจองได้โดยไม่ต้องเปิดปฏิทิน
+            'days' => collect(range(0, 13))->map(fn ($i) => ['date' => ($date = today()->addDays($i))->toDateString(),
+                'left' => max(0, $limit->daily_rooms - $booked->get($date->toDateString(), 0))]),
+            'created' => session('created') ? (clone $mine)->where('code', session('created'))->first() : null,
             'admin' => $request->user()->hasRole('super_admin'),
             'booking' => $request->validate(['day' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today']])['day'] ?? null,
             'open' => $open,
