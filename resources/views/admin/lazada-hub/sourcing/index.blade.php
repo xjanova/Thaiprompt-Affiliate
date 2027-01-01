@@ -248,7 +248,7 @@
                             <tr>
                                 <td><div class="max-w-[340px]"><a class="tr-link" href="{{ route('admin.official-shop.products.edit', $s->product_id) }}">{{ \Illuminate\Support\Str::limit($s->product->name, 70) }}</a><div class="tr-hint">{{ $originText[$s->origin] ?? $s->origin }} · {{ $s->created_at->diffForHumans() }}</div></div></td>
                                 <td class="tr-num">{{ number_format($s->cost + $s->shipping_cost, 2) }}</td>
-                                <td class="tr-num">{{ number_format((float) $s->product->price, 2) }}</td>
+                                <td class="tr-num">{{ number_format((float) $s->product->price, 2) }}@if(($latestPrices[$s->product_id][1] ?? 0) > (float) $s->product->price)<div class="tr-hint">แบบถูกสุด แพงสุด {{ number_format($latestPrices[$s->product_id][1], 2) }}</div>@endif</td>
                                 <td class="tr-num">{{ number_format($s->profit, 2) }}</td>
                                 <td>@if($s->status === 'active')<x-royal.status tone="success" icon="fa-circle-check" label="ขายอยู่" />@else<x-royal.status tone="warning" icon="fa-circle-pause" :label="$s->status_note ?: 'หยุดขาย'" />@endif</td>
                                 <td><a class="tr-btn tr-btn-sm" href="{{ $s->url }}" target="_blank" rel="noopener noreferrer">ดูต้นทาง</a></td>

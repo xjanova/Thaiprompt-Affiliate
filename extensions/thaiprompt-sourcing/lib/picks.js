@@ -40,7 +40,8 @@ function cleanItem(item, siteUrl) {
   } catch {
     // ไม่มีลิงก์
   }
-  return { state: String(item.state), price: Number(item.price) || null, note: item.note ? String(item.note) : null, url };
+  const price = Number(item.price) || null;
+  return { state: String(item.state), price, priceMax: Number(item.price_max) || price, note: item.note ? String(item.note) : null, url };
 }
 
 /** อ่านหน้าสินค้าที่คนเปิดดูอยู่ รอจนราคาทุกตัวเลือกนิ่ง */

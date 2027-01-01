@@ -3,7 +3,7 @@
   "name": "Thaiprompt Sourcing",
   "short_name": "TP Sourcing",
   "description": "เลือกสินค้าเข้าร้าน Thaiprompt ได้จากหน้า Lazada และรับงานหาสินค้ากับสั่งซื้อจากเว็บให้ตลอดเวลา",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "minimum_chrome_version": "120",
   "permissions": ["storage", "alarms", "scripting", "tabs", "notifications"],
   "host_permissions": [

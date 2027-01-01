@@ -36,6 +36,9 @@
         $pcImage = $product->primary_image_url ?? ($product->image ?? null);
     }
 
+    // ตัวเลือกราคาไม่เท่ากัน: ราคาบนการ์ดเป็นของแบบที่ถูกสุด ต้องบอกว่าเป็นราคาเริ่มต้น
+    $pcFrom = $pcModel && $product->hasPriceRange();
+
     $pcDiscount = 0;
     if ($pcModel && (int) ($product->deal_discount_percent ?? 0) > 0) {
         $pcDiscount = (int) $product->deal_discount_percent;
@@ -130,6 +133,9 @@
         <div class="sf-body">
             <div class="sf-name">{{ $pcName }}</div>
             <div style="display:flex; align-items:baseline; gap:7px; flex-wrap:wrap;">
+                @if($pcFrom)
+                    <span class="tp-muted" style="font-size:12px;">เริ่มต้น</span>
+                @endif
                 <span class="sf-price">฿{{ number_format($pcPrice, $pcPrice == floor($pcPrice) ? 0 : 2) }}</span>
                 @if($pcCompare !== null && $pcCompare > $pcPrice)
                     <span class="sf-compare">฿{{ number_format($pcCompare, 0) }}</span>

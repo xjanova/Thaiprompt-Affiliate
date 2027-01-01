@@ -855,6 +855,9 @@ class SourcingTest extends TestCase
         $this->assertEquals([265, 312], $quote['cost']);
         $this->assertEquals([38, 38], $quote['shipping']);
         $this->assertNull($quote['problem']);
+        $data['fields']['primaryKey']['skuId'] = '24968497533';
+        $open = $this->api('picks/preview', ['platform' => 'lazada', 'data' => $data])->json('quote.selected');
+        $this->assertEquals(['เงิน', 312, 38, $quote['price'][1]], [$open['name'], $open['cost'], $open['shipping'], $open['price']], 'ต้องบอกราคาของแบบที่เปิดอยู่ ไม่ใช่แบบถูกสุด');
         $this->assertSame(0, SourcedProduct::count(), 'ดูราคาอย่างเดียวต้องไม่ลงขาย');
 
         $item = $this->api('picks/add', ['platform' => 'lazada', 'data' => $data, 'category_id' => $this->category->id])->assertOk()->json('item');
@@ -862,6 +865,9 @@ class SourcingTest extends TestCase
         $this->assertSame('selling', $item['state']);
         $this->assertEquals([265, 38, 'manual'], [$source->cost, $source->shipping_cost, $source->origin]);
         $this->assertEquals($quote['price'][0], $source->product->price, 'ราคาที่ให้ดูก่อนกับราคาที่ลงขายต้องตรงกัน');
+        $this->assertEquals($quote['price'], [$item['price'], $item['price_max']], 'ของหลายตัวเลือกต้องบอกทั้งราคาต่ำสุดและสูงสุด');
+        $this->assertTrue($source->product->hasPriceRange());
+        $this->blade('<x-theme-v4.product-card :product="$product" />', ['product' => $source->product])->assertSee('เริ่มต้น');
         $this->assertSame($this->category->id, $source->product->category_id);
 
         // เครื่องที่ใช้ซื้อจริงต้องเปิดยืนยันราคาอีกรอบ เผื่อคนเลือกเห็นราคาเฉพาะตัว

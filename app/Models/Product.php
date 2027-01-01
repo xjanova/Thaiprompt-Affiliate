@@ -331,6 +331,31 @@ class Product extends Model
     }
 
     /**
+     * ราคาต่ำสุดและสูงสุดของตัวเลือกที่ซื้อได้ตอนนี้ ตามสินค้าหลัก (ไม่มีตัวเลือกที่ซื้อได้ = ไม่อยู่ในผลลัพธ์)
+     *
+     * ราคาของสินค้าหลักคือราคาตัวเลือกที่ถูกสุด โชว์ตัวเดียวจะดูเหมือนขายทุกแบบราคานั้น
+     *
+     * @param  array<int, int>  $parentIds
+     * @return array<int, array{0: float, 1: float}>
+     */
+    public static function optionPriceRanges(array $parentIds): array
+    {
+        return $parentIds === [] ? [] : static::query()->toBase()
+            ->whereIn('parent_product_id', $parentIds)->whereNull('deleted_at')->where('is_active', true)
+            ->where(fn ($q) => $q->where('track_inventory', false)->orWhere('stock_quantity', '>', 0))
+            ->groupBy('parent_product_id')->selectRaw('parent_product_id, MIN(price) as low, MAX(price) as high')->get()
+            ->mapWithKeys(fn ($r) => [(int) $r->parent_product_id => [(float) $r->low, (float) $r->high]])->all();
+    }
+
+    /** ตัวเลือกที่ซื้อได้มีราคาไม่เท่ากัน (การ์ดสินค้าต้องบอกว่าเป็นราคาเริ่มต้น) */
+    public function hasPriceRange(): bool
+    {
+        [$low, $high] = $this->hasVariantOptions() ? (self::optionPriceRanges([$this->id])[$this->id] ?? [0, 0]) : [0, 0];
+
+        return $high > $low;
+    }
+
+    /**
      * สินค้าหลักของแถวตัวเลือก (รวมที่ถูกลบแล้ว เพื่อบอกเหตุผลได้ถูก)
      */
     public function variantParent(): ?Product
