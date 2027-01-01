@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *   accepted → ended (ฝั่งใดวาง / ครบเวลาสูงสุด / ฝั่งใดหายไป)
  *   ringing|accepted → failed (เชื่อมต่อเสียงไม่สำเร็จ)
  *
- * ไม่บันทึกเสียงสนทนา — เก็บแค่ SDP/ICE สำหรับเชื่อมต่อ (ล้างทิ้งโดย order-chat:purge-media)
+ * SDP/ICE เก็บไว้เชื่อมต่อเท่านั้น (ล้างทิ้งโดย order-chat:purge-media)
+ * เสียงสนทนาอยู่ที่ OrderCallRecording — มีได้เฉพาะสายที่ recording_notice = true (จอสายบอกทั้งสองฝั่งแล้วว่าบันทึก)
  *
  * @property int $id
  * @property int $conversation_id
@@ -34,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $caller_seen_at
  * @property \Illuminate\Support\Carbon|null $callee_seen_at
  * @property int|null $log_message_id
+ * @property bool $recording_notice
  */
 class OrderCall extends Model
 {
@@ -85,6 +87,7 @@ class OrderCall extends Model
         'caller_seen_at',
         'callee_seen_at',
         'log_message_id',
+        'recording_notice',
     ];
 
     protected $casts = [
@@ -99,6 +102,7 @@ class OrderCall extends Model
         'caller_seen_at' => 'datetime',
         'callee_seen_at' => 'datetime',
         'log_message_id' => 'integer',
+        'recording_notice' => 'boolean',
     ];
 
     /**
@@ -126,6 +130,11 @@ class OrderCall extends Model
     public function candidates(): HasMany
     {
         return $this->hasMany(OrderCallCandidate::class, 'call_id');
+    }
+
+    public function recordings(): HasMany
+    {
+        return $this->hasMany(OrderCallRecording::class, 'call_id');
     }
 
     /**

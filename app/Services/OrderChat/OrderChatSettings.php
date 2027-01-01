@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Cache;
  */
 class OrderChatSettings
 {
-    private const CACHE_KEY = 'order_chat:settings:v2';
+    private const CACHE_KEY = 'order_chat:settings:v3';
 
     /** คีย์ → [ชนิด, ค่าต่ำสุด, ค่าสูงสุด] */
     public const KEYS = [
@@ -25,6 +25,8 @@ class OrderChatSettings
         'media_retention_days' => ['integer', 1, 365],
         'max_call_minutes' => ['integer', 1, 120],
         'read_only_after_hours' => ['integer', 1, 168],
+        'call_recording_enabled' => ['boolean', null, null],
+        'call_recording_days' => ['integer', 1, 7],
     ];
 
     private const MEMO_SECONDS = 5;
@@ -37,7 +39,7 @@ class OrderChatSettings
     /**
      * ค่าทั้งหมด (ค่าเริ่มต้น + ที่แอดมินตั้ง)
      *
-     * @return array{enabled: bool, calls_enabled: bool, shop_calls_enabled: bool, media_retention_days: int, max_call_minutes: int, read_only_after_hours: int}
+     * @return array{enabled: bool, calls_enabled: bool, shop_calls_enabled: bool, media_retention_days: int, max_call_minutes: int, read_only_after_hours: int, call_recording_enabled: bool, call_recording_days: int}
      */
     public function all(): array
     {
@@ -99,6 +101,17 @@ class OrderChatSettings
     public function readOnlyAfterHours(): int
     {
         return (int) $this->all()['read_only_after_hours'];
+    }
+
+    /** แอดมินเปิดบันทึกเสียงสายไว้ (จะอัดจริงไหมดู CallRecordingService::enabled — ต้องมี R2 ด้วย) */
+    public function callRecordingEnabled(): bool
+    {
+        return (bool) $this->all()['call_recording_enabled'];
+    }
+
+    public function callRecordingDays(): int
+    {
+        return (int) $this->all()['call_recording_days'];
     }
 
     /**

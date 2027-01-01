@@ -100,12 +100,13 @@
                                 · {{ $call->created_at?->format('d/m H:i') }}
                                 @if($call->end_reason) · {{ $call->end_reason }} @endif
                             </p>
+                            @include('admin.order-chat._call-audio', ['call' => $call])
                         </div>
                     @empty
                         <p class="text-sm text-tr-muted">ยังไม่มีการโทร</p>
                     @endforelse
                 </div>
-                <p class="tr-hint mt-3"><i class="fas fa-circle-info" aria-hidden="true"></i> ระบบไม่บันทึกเสียงสนทนา</p>
+                <p class="tr-hint mt-3"><i class="fas fa-circle-info" aria-hidden="true"></i> เสียงสายเก็บไม่เกิน 7 วัน ทุกครั้งที่เปิดฟังระบบจดชื่อคนฟังไว้</p>
             </x-royal.card>
         </div>
     </div>

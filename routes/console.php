@@ -1257,6 +1257,14 @@ Schedule::command('order-chat:sweep-calls')
     ->name('order-chat-sweep-calls')
     ->runInBackground();
 
+// 🎙️ (2027-01-01) เสียงสายโทร: ส่งไฟล์ที่อัดเสร็จขึ้น R2 + ลบไฟล์ที่ครบกำหนด (ไม่เกิน 7 วัน)
+Schedule::command('order-chat:call-recordings')
+    ->everyMinute()
+    ->withoutOverlapping(15)
+    ->onOneServer()
+    ->name('order-chat-call-recordings')
+    ->runInBackground();
+
 // ════════════════════════════════════════════════════════════════
 // 🪪 (2026-10-04) AI eKYC: ลบรอบยืนยันตัวตนที่ทำค้างจนหมดอายุ (แถว + รูปบัตรเข้ารหัส) — PDPA เก็บเท่าที่จำเป็น
 // ════════════════════════════════════════════════════════════════

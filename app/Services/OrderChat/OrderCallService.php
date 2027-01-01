@@ -10,7 +10,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * 📞 สายโทรเสียงในระบบ (WebRTC) — signaling ผ่าน API ของเรา (ดึงเอง/polling) · ไม่บันทึกเสียง
+ * 📞 สายโทรเสียงในระบบ (WebRTC) — signaling ผ่าน API ของเรา (ดึงเอง/polling) · บันทึกเสียงดู CallRecordingService
  *
  * ขั้นตอน:
  *   1. ผู้โทร: GET ice-servers → สร้าง offer → POST calls {callee_user_id, offer_sdp} (สถานะ ringing + push สายเข้า)
@@ -48,6 +48,7 @@ class OrderCallService
         private readonly OrderChatSettings $settings,
         private readonly OrderChatNotifier $notifier,
         private readonly TurnCredentialService $turn,
+        private readonly CallRecordingService $recordings,
     ) {}
 
     // =====================================================
@@ -121,6 +122,8 @@ class OrderCallService
                 'offer_sdp' => $offerSdp,
                 'ring_expires_at' => now()->addSeconds((int) config('order_chat.calls.ring_seconds', 45)),
                 'caller_seen_at' => now(),
+                // จดไว้ตอนเริ่มสาย: จอของทั้งสองฝั่งขึ้นป้ายตามค่านี้ และเซิร์ฟเวอร์รับเสียงเฉพาะสายที่ขึ้นป้ายแล้ว
+                'recording_notice' => $this->recordings->enabled(),
             ]);
         });
 
@@ -342,6 +345,15 @@ class OrderCallService
 
         $maxSeconds = $this->settings->maxCallMinutes() * 60;
 
+        $peerRole = $isCaller ? $call->callee_role : $call->caller_role;
+        $peerLabel = $context->roleLabel($peerRole);
+        $peerName = $context->nameOf($otherId) ?? $peerLabel;
+        // แอปที่ติดตั้งไปแล้วไม่มีช่องป้าย "บันทึกเสียง" แต่จอสายโชว์ role_label ทั้งก่อนรับและระหว่างคุย
+        // จึงต่อข้อความตรงนี้ให้ทุกรุ่นเห็นโดยไม่ต้องอัปเดต (หน้าเว็บมีป้ายของตัวเองจาก recorded)
+        if ($call->recording_notice && request()->is('api/*')) {
+            $peerLabel .= ' · '.CallRecordingService::NOTICE_SHORT;
+        }
+
         return [
             'id' => (int) $call->id,
             'status' => $call->status,
@@ -350,10 +362,11 @@ class OrderCallService
             'order' => ['type' => $context->orderType, 'id' => $context->orderId(), 'number' => $context->orderNumber()],
             'peer' => [
                 'user_id' => $otherId,
-                'role' => $isCaller ? $call->callee_role : $call->caller_role,
-                'role_label' => $context->roleLabel($isCaller ? $call->callee_role : $call->caller_role),
-                'name' => $context->nameOf($otherId) ?? $context->roleLabel($isCaller ? $call->callee_role : $call->caller_role),
+                'role' => $peerRole,
+                'role_label' => $peerLabel,
+                'name' => $peerName,
             ],
+            'recorded' => (bool) $call->recording_notice,
             // ผู้รับได้ offer · ผู้โทรได้ answer หลังรับสาย — SDP ไม่ถูกส่งหลังสายจบ
             'offer_sdp' => ! $isCaller && $call->isActive() ? $call->offer_sdp : null,
             'answer_sdp' => $isCaller && $call->status === OrderCall::STATUS_ACCEPTED ? $call->answer_sdp : null,
@@ -376,7 +389,10 @@ class OrderCallService
      */
     public function iceServersFor(User $user): array
     {
-        return $this->turn->iceServersFor((int) $user->id);
+        $ice = $this->turn->iceServersFor((int) $user->id);
+        $ice['ice_servers'] = $this->recordings->attachUploadUrl($ice['ice_servers'], (int) $user->id);
+
+        return $ice;
     }
 
     // =====================================================
