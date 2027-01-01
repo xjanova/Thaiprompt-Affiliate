@@ -472,6 +472,8 @@ function eveWidget() {
         _searchTimer: null,
         speaking: false,
         emotion: 'idle',
+        HAPPY_MS: 2600,      // เท่ากับ HAPPY_MS ใน EveAvatar.tsx ของแอป
+        _happyTimer: null,
         // 👄 รูปปากปัจจุบัน (viseme) — ผูกเป็นคลาส eve-v-<viseme> บนอวาตาร์
         //    rest = แง้มพัก · mbp = ปิด · aa = อ้ากว้าง · ee = กว้างแบน · oo = กลมเล็ก · eh = อ้ากลาง · fv = ฟันแตะริมฝีปาก
         viseme: 'rest',
@@ -625,7 +627,6 @@ function eveWidget() {
                     this.emotion = 'happy';
                     this.speak(this.noEmoji(greeting));
                     this.pop('👋'); setTimeout(() => this.pop('🌸'), 480);
-                    setTimeout(() => { if (!this.speaking) this.emotion = 'idle'; }, 2600);
                 }
                 // ⚠️ กลับมาต่อบทสนทนาเก่า = ห้ามอ่านข้อความเก่าออกเสียงซ้ำ (speak() จึงไม่ถูกเรียก)
 
@@ -637,8 +638,9 @@ function eveWidget() {
             }
         },
 
+        // หน้าหลังตอบเสร็จ — ท่าคิดใช้เฉพาะระหว่างรอคำตอบ ตอบแล้วต้องไม่ค้างตาเหลือบบน
         moodToEmotion(mood) {
-            return ({ happy: 'happy', thinking: 'thinking', surprise: 'happy', concerned: 'idle', talking: 'idle' })[mood] || 'idle';
+            return ({ happy: 'happy', thinking: 'idle', surprise: 'happy', concerned: 'idle', talking: 'idle' })[mood] || 'idle';
         },
 
         startDots() {
@@ -690,6 +692,11 @@ function eveWidget() {
         //    ตัวขับอยู่ที่ public/eve/eve-tour.js (window.EveTour) ข้อมูลจาก x-eve.tour
         init() {
             this.$watch('speaking', () => this.syncTourSpeaking());
+            // หน้าดีใจ (ตาปิดโค้ง ปากอ้า) เป็นท่าชั่วครู่ — ครบ HAPPY_MS แล้วกลับหน้าปกติเอง ไม่ค้าง
+            this.$watch('emotion', (now) => {
+                clearTimeout(this._happyTimer);
+                if (now === 'happy') this._happyTimer = setTimeout(() => { if (this.emotion === 'happy') this.emotion = 'idle'; }, this.HAPPY_MS);
+            });
             // อ่านคำอธิบายแต่ละขั้นออกเสียงด้วย (ถ้าเปิดเสียงไว้) — ใช้พร็อกซี TTS ฟรีตัวเดิม ไม่ใช่ AI
             window.addEventListener('eve-tour:step', (e) => {
                 const d = e.detail || {};
@@ -973,9 +980,8 @@ function eveWidget() {
             const seq = this._speakSeq; // stopSpeak() เพิ่ง ++ ให้แล้ว = เซสชันพูดปัจจุบัน
             this._ttsQueue = chunks.slice();
             this.speaking = true;
-            const prev = this.emotion;
             this.emotion = 'talking';
-            this._playNext(seq, () => { if (seq !== this._speakSeq) return; this.speaking = false; this.emotion = (prev === 'happy' ? 'happy' : 'idle'); });
+            this._playNext(seq, () => { if (seq !== this._speakSeq) return; this.speaking = false; this.emotion = 'idle'; });   // พูดจบ = กลับหน้าปกติเสมอ
         },
 
         _ttsUrl(text) { return this.TTS_ENDPOINT + '?q=' + encodeURIComponent(text); },

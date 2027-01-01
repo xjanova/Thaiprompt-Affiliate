@@ -57,7 +57,8 @@ interface Message {
   retry?: { text: string; photo?: string };
 }
 
-const EMOTION: Record<EveMood, EveEmotion> = { happy: 'happy', thinking: 'thinking', concerned: 'idle', calm: 'idle' };
+/** หน้าหลังตอบเสร็จ — ท่าคิดมาจาก busy เท่านั้น ตอบแล้วต้องไม่ค้างตาเหลือบบน */
+const EMOTION: Record<EveMood, EveEmotion> = { happy: 'happy', thinking: 'idle', concerned: 'idle', calm: 'idle' };
 
 export default function EveChatScreen() {
   const { colors } = useTheme();
