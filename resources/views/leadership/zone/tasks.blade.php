@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="nvm-stack">
+    @include('leadership.partials.viewing')
     <section class="ld-top"><div class="ld-top__head"><div><h1>งานที่ได้รับ</h1><p>งานจาก CEO เรียงงานด่วนและใกล้ครบกำหนดก่อน</p></div></div></section>
     <nav class="nvm-tabs ld-tabs" aria-label="สถานะงาน" data-tour="network.zone-tasks.tabs">
         @foreach($tabs as $t => $label)<a class="{{ $t === $tab ? 'is-on' : '' }}" @if($t === $tab) aria-current="true" @endif href="{{ route('user.zone-office.tasks', ['tab' => $t]) }}">{{ $label }} <span class="nvm-chip">{{ number_format($counts[$t]) }}</span></a>@endforeach
@@ -16,7 +17,7 @@
             <div class="ld-task__m">@include('leadership.partials.task-meta')<span>จาก {{ $task->creator?->name ?? 'ผู้บริหาร' }}</span></div>
             @if($task->details)<p class="ld-text">{{ $task->details }}</p>@endif
             @if($task->report)<div class="ld-report"><b>{{ $task->isOpen() ? 'ผลที่เคยรายงาน' : 'รายงานผล' }}</b><br>{{ $task->report }}</div>@endif
-            @if($task->isOpen())
+            @if($task->isOpen() && ! $viewing)
                 <div class="ld-acts" x-show="!report">
                     @if($task->status === 'todo')<form method="POST" action="{{ route('user.zone-office.tasks.update', $task) }}" @submit="busy = true">@csrf<input type="hidden" name="status" value="doing"><button class="nvm-btn nvm-btn--line" :disabled="busy">เริ่มงาน</button></form>@endif
                     <button type="button" class="nvm-btn nvm-btn--gold" @click="report = true; $nextTick(() => $refs.text.focus())">รายงานว่าเสร็จ</button>

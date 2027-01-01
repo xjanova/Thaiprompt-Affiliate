@@ -529,7 +529,7 @@ class EvePageContext
                     'kyc_open' => ! $user->isKycVerified() && ! $user->isKycPending(),
                     'zone_issuer' => app(ZoneAppointmentService::class)->canManage($user),
                     'ceo_panel' => LeadershipPanel::isCeo($user),
-                    'zone_panel' => LeadershipPanel::zoneStage($user) !== null,
+                    'zone_panel' => LeadershipPanel::canOpenZone($user),
                     'meeting_host' => app(MeetingAccess::class)->canHost($user),
                     'not_seller' => $user->role !== 'seller',
                     'bot_package' => VendorStore::userHasBotPackage($user),

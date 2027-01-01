@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\ZoneClaim;
 use App\Services\ZoneAppointmentService;
 use App\Services\ZoneMapService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
@@ -26,6 +27,8 @@ final class LeadershipPanel
     public const WAITING = 'waiting';
 
     private const SESSION = 'leadership_panel';
+
+    private const SESSION_SUBJECT = 'leadership_zone_subject';
 
     /** หน้าเครื่องมือเดิมที่เปิดจากแผงแล้วเมนูของแผงต้องอยู่ต่อ (ชื่อเต็ม หรือขึ้นต้นด้วย ถ้าลงท้ายจุด) */
     private const SHARED = [
@@ -55,7 +58,38 @@ final class LeadershipPanel
 
     public static function allows(string $area, ?User $user): bool
     {
-        return $area === self::CEO ? self::isCeo($user) : self::zoneStage($user) !== null;
+        return $area === self::CEO ? self::isCeo($user) : self::canOpenZone($user);
+    }
+
+    /** แผงผู้จัดการเขต: ผู้จัดการเขตเอง หรือผู้ดูแลระบบสูงสุด (เห็นทุกแดชบอร์ด — เจ้าของสั่ง 2027-01-01) */
+    public static function canOpenZone(?User $user): bool
+    {
+        return $user !== null && ($user->isSuperAdmin() || self::zoneStage($user) !== null);
+    }
+
+    /**
+     * แผงเขตที่กำลังเปิดเป็นของใคร: คนทั่วไป = ตัวเองเสมอ
+     * ผู้ดูแลระบบสูงสุด = คนที่เลือกด้วย ?manager= (จำไว้ตอนเปลี่ยนหน้า) ไม่ได้เลือก = เขตของตัวเอง ไม่มีก็คนแรกในทีม
+     *
+     * @param  array<int, int>  $ids  ไอดีที่เลือกดูได้
+     */
+    public static function zoneSubject(Request $request, array $ids): User
+    {
+        $viewer = $request->user();
+        if (! $viewer->isSuperAdmin()) {
+            return $viewer;
+        }
+
+        $asked = $request->integer('manager');
+        if (in_array($asked, $ids, true)) {
+            $request->session()->put(self::SESSION_SUBJECT, $asked);
+        }
+        $id = (int) $request->session()->get(self::SESSION_SUBJECT);
+        if (! in_array($id, $ids, true)) {
+            $id = self::zoneStage($viewer) !== null ? (int) $viewer->id : ($ids[0] ?? 0);
+        }
+
+        return $id === (int) $viewer->id ? $viewer : (User::query()->find($id) ?? $viewer);
     }
 
     /**
@@ -105,7 +139,7 @@ final class LeadershipPanel
             ];
         }
 
-        $approved = self::zoneStage($user) === self::APPROVED;
+        $approved = self::zoneStage($user) === self::APPROVED || $user?->isSuperAdmin();
 
         return [
             ['route' => 'user.zone-office.dashboard', 'label' => 'ภาพรวม', 'icon' => 'grid', 'match' => ['user.zone-office.dashboard']],

@@ -239,8 +239,8 @@ class MenuService
                 return LeadershipPanel::isCeo($user);
 
             case 'zonePanel':
-                // แผงผู้จัดการเขต: อนุมัติแล้ว หรือถือเขตอยู่
-                return LeadershipPanel::zoneStage($user) !== null;
+                // แผงผู้จัดการเขต: อนุมัติแล้ว ถือเขตอยู่ หรือผู้ดูแลระบบสูงสุด
+                return LeadershipPanel::canOpenZone($user);
 
             case 'zoneWaiting':
                 return LeadershipPanel::zoneStage($user) === LeadershipPanel::WAITING;
