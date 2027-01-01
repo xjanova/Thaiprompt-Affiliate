@@ -98,7 +98,7 @@
                                 {{ $callStatus[$call->status] ?? $call->status }}
                                 @if($call->duration_seconds > 0) · {{ intdiv($call->duration_seconds, 60) }}:{{ str_pad((string) ($call->duration_seconds % 60), 2, '0', STR_PAD_LEFT) }} นาที @endif
                                 · {{ $call->created_at?->format('d/m H:i') }}
-                                @if($call->end_reason) · {{ $call->end_reason }} @endif
+                                @if($call->end_reason) · {{ \App\Services\Analytics\CallStats::REASON_LABELS[$call->end_reason] ?? $call->end_reason }} @endif
                             </p>
                             @include('admin.order-chat._call-audio', ['call' => $call])
                         </div>

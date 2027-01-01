@@ -8,6 +8,7 @@
 
 @section('content')
 <x-royal.page-header title="แชท & โทรระหว่างออเดอร์" icon="fa-comments" sub="ผู้ซื้อ · ร้าน · ไรเดอร์ คุยกันในห้องของออเดอร์ ส่งรูป ข้อความเสียง ปักหมุด และโทรผ่านแอป/เว็บได้ฟรี (ไม่ใช้เบอร์โทร)">
+    <a href="{{ route('admin.calls.index') }}" class="tr-btn"><i class="fas fa-chart-line" aria-hidden="true"></i> สถิติการโทร</a>
     <a href="{{ route('admin.order-chat.recordings') }}" class="tr-btn"><i class="fas fa-headphones" aria-hidden="true"></i> เสียงสายที่บันทึก</a>
 </x-royal.page-header>
 

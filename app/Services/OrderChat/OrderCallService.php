@@ -281,6 +281,26 @@ class OrderCallService
     }
 
     /**
+     * แอดมินวางสายที่ยังไม่จบ (สายก่อกวน/สายค้าง) — ผู้เรียกต้องตรวจสิทธิ์แอดมินมาก่อน · จบไปแล้ว = คืนสายเดิม
+     *
+     * @throws OrderChatException
+     */
+    public function endByAdmin(User $admin, int $callId): OrderCall
+    {
+        $call = OrderCall::query()->find($callId);
+        if (! $call) {
+            throw OrderChatException::make(OrderChatException::CALL_NOT_FOUND, 'ไม่พบสายนี้', 404);
+        }
+        if (! $call->isActive()) {
+            return $call;
+        }
+
+        $to = $call->status === OrderCall::STATUS_RINGING ? OrderCall::STATUS_CANCELLED : OrderCall::STATUS_ENDED;
+
+        return $this->transition($call, $this->contextFor($call), $to, 'admin_ended', (int) $admin->id);
+    }
+
+    /**
      * รับ ICE candidate จากฝั่งหนึ่ง
      *
      * @param  array<int, mixed>  $candidates
