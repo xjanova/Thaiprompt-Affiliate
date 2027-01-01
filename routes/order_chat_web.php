@@ -10,8 +10,11 @@
  *   /order-chat/shop-calls/*         ลูกค้าโทรสอบถามร้านตอนร้านเปิด (2026-12-30)
  *   /order-chat/*                    JSON เดียวกับแอป (session + CSRF)
  *   /admin/order-chat/*              ตั้งค่า + ดูห้องแชทของออเดอร์ (แอดมิน)
+ *   /admin/calls/*                   สถิติ สายสด และประวัติการโทร (แอดมิน)
  */
 
+use App\Http\Controllers\Admin\CallAdminController;
+use App\Http\Controllers\Admin\CallRecordingAdminController;
 use App\Http\Controllers\Admin\OrderChatAdminController;
 use App\Http\Controllers\OrderChat\OrderChatPageController;
 use App\Http\Controllers\OrderChat\ShopCallController;
@@ -42,7 +45,16 @@ Route::prefix('order-chat')->name('order-chat.')->group(function () {
 Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin/order-chat')->name('admin.order-chat.')->group(function () {
     Route::get('/settings', [OrderChatAdminController::class, 'settings'])->name('settings');
     Route::post('/settings', [OrderChatAdminController::class, 'saveSettings'])->name('settings.save');
+    Route::get('/recordings', [CallRecordingAdminController::class, 'index'])->name('recordings');
+    Route::get('/recordings/{recording}/audio', [CallRecordingAdminController::class, 'audio'])->whereNumber('recording')->name('recordings.audio');
     Route::get('/{type}/{order}', [OrderChatAdminController::class, 'thread'])
         ->where(['type' => 'shop|fresh-market|service', 'order' => '[0-9]+'])
         ->name('thread');
+});
+
+Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin/calls')->name('admin.calls.')->controller(CallAdminController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/live', 'live')->middleware('throttle:60,1,admin-calls-live')->name('live');
+    Route::get('/history', 'history')->name('history');
+    Route::post('/{call}/end', 'end')->whereNumber('call')->middleware('throttle:30,1,admin-calls-end')->name('end');
 });
