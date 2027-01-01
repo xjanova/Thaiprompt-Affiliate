@@ -214,6 +214,15 @@
                 <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.rider.documents') }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ตรวจสอบเอกสาร</a>
             @endif
         </section>
+    @elseif($rider->inDocumentsGrace() && !empty($rd['documents_missing']))
+        <section class="nvm-card nvm-alert" role="status" data-tour="rider.dashboard.alert">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
+            <div class="nvm-alert__txt">
+                <b>ส่ง พ.ร.บ. ภายใน {{ $rider->documents_grace_until->thaidate('j M Y') }}</b>
+                <p>ตอนนี้ยังรับงานได้ตามปกติ หลังวันดังกล่าว ถ้าเอกสารรถไม่ครบหรือยังไม่ผ่านการตรวจ ระบบจะหยุดให้รับงานใหม่</p>
+            </div>
+            <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.rider.documents') }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ส่งเอกสาร</a>
+        </section>
     @endif
 
     @if($mustStudy)

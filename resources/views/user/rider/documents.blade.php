@@ -100,7 +100,12 @@
     @elseif($documentsPendingReview)
         <section class="nvm-card nvm-alert" role="status" data-tour="rider.documents.alert">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
-            <div class="nvm-alert__txt"><b>เอกสารที่เปลี่ยนใหม่รอทีมงานตรวจสอบ</b><p>ระหว่างนี้ยังเปิดรับงานไม่ได้ ทีมงานจะแจ้งผลผ่านการแจ้งเตือน</p></div>
+            <div class="nvm-alert__txt"><b>เอกสารที่เปลี่ยนใหม่รอทีมงานตรวจสอบ</b><p>{{ $rider->inDocumentsGrace() ? 'ระหว่างนี้ยังรับงานได้ถึง '.$rider->documents_grace_until->thaidate('j M Y') : 'ระหว่างนี้ยังเปิดรับงานไม่ได้' }} ทีมงานจะแจ้งผลผ่านการแจ้งเตือน</p></div>
+        </section>
+    @elseif($rider->inDocumentsGrace() && ! $documentsComplete)
+        <section class="nvm-card nvm-alert" role="status" data-tour="rider.documents.alert">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
+            <div class="nvm-alert__txt"><b>ส่ง พ.ร.บ. ภายใน {{ $rider->documents_grace_until->thaidate('j M Y') }}</b><p>ส่ง พ.ร.บ. หรือป้ายภาษีช่วงนี้ ยังรับงานต่อได้ระหว่างรอตรวจ</p></div>
         </section>
     @endif
 
