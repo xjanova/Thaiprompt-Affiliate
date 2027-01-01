@@ -16,9 +16,8 @@ import {
 } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { isTrustedWebUrl } from '@/utils/linking';
-import { EmptyState, Icon, Screen, iconFromLegacy, type IconName } from '@/components/ui';
+import { EmptyState, Icon, Screen, iconFromLegacy, openWebUrl, type IconName } from '@/components/ui';
 import { useTheme, shadowStyle, spacing, typography } from '@/theme';
 
 const safeDecode = (value?: string): string | null => {
@@ -64,7 +63,8 @@ export default function WebViewScreen() {
   useEffect(() => {
     if (!url || openedRef.current) return;
     openedRef.current = true;
-    WebBrowser.openBrowserAsync(url)
+    // เว็บของเรา = ล็อกอินให้เอง
+    openWebUrl(url)
       .catch(() => {
         // เปิดไม่ได้ก็กลับหน้าเดิม
       })

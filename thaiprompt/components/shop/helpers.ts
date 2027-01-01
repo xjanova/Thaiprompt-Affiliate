@@ -3,8 +3,8 @@
  */
 
 import { Alert, Linking } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
-import { palette, type Tone } from '@/theme';
+import { openWebUrl } from '@/components/ui/WebsiteButton';
+import { type Tone } from '@/theme';
 
 /** วันที่/เวลาแบบไทยสั้นๆ เช่น "25 ก.ย. 69 14:05" (ค่าไม่ถูกต้อง = '') */
 export const formatThaiDateTime = (iso: string | null | undefined, withTime: boolean = true): string => {
@@ -37,13 +37,7 @@ export const openHttpsLink = async (url: unknown, title: string = 'เปิด�
     Alert.alert(title, 'ลิงก์นี้ยังเปิดไม่ได้ ลองใหม่ภายหลังนะ');
     return;
   }
-  try {
-    await WebBrowser.openBrowserAsync(url, {
-      toolbarColor: palette.navy800,
-      controlsColor: palette.gold300,
-      showTitle: true,
-    });
-  } catch {
+  if ((await openWebUrl(url)) === 'failed') {
     Alert.alert(title, 'เปิดลิงก์ไม่สำเร็จ ลองใหม่อีกครั้งนะ');
   }
 };
