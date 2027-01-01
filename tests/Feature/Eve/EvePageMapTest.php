@@ -22,7 +22,7 @@ class EvePageMapTest extends TestCase
         'user.', 'seller.', 'provider.', 'user.line-required', 'user.user-guide.index',
         'gifts.catalog', 'gifts.targets', 'gifts.received', 'gifts.sent', 'gifts.cosmetics',
         'user.zone-map.chat.threads', 'user.zone-map.admin.members', 'user.zone-map.suggest', 'user.zone-map.report.print', 'user.zone-map.report.csv',
-        'user.mlm.settings', 'user.mlm.plan-team', 'user.mlm.management.level', 'user.mlm.management.search', 'user.mlm.consumer.children', 'user.mlm.consumer.search',
+        'user.mlm.settings', 'user.mlm.plan-team', 'user.mlm.management.level', 'user.mlm.management.search', 'user.mlm.consumer.children', 'user.mlm.consumer.search', 'user.ceo.org.nodes',
         'user.moderation.reports.index', 'user.moderation.blocks.index', 'user.favorite-riders.lock-options',
         'user.wallet.deposit.bank-qr', 'user.two-factor.generate-authenticator',
         'taladsod.seller.order-alerts', 'taladsod.seller.presence', 'taladsod.login-continue',

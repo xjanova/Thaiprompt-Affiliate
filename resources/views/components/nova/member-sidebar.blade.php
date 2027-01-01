@@ -11,7 +11,7 @@
  --}}
 @props(['menus' => [], 'area' => 'user'])
 @php
-    $nvmArea = in_array($area, ['seller', 'rider', 'provider'], true) ? $area : 'user';
+    $nvmArea = in_array($area, ['seller', 'rider', 'provider', 'ceo', 'zone'], true) ? $area : 'user';
     $nvmSideRider = $nvmArea === 'rider' ? \App\Support\RiderPanel::riderOf(auth()->user()) : null;
     $nvmSideProvider = $nvmArea === 'provider' ? \App\Support\ProviderPanel::providerOf(auth()->user()) : null;
 
@@ -87,7 +87,7 @@
         : e($icon ?: '•');
 @endphp
 
-<nav id="nvm-side" class="nvm-side" :class="menuOpen ? 'is-open' : ''" aria-label="{{ match ($nvmArea) { 'seller' => 'เมนูร้านค้า', 'rider' => 'เมนูไรเดอร์', 'provider' => 'เมนูงานช่างและบริการ', default => 'เมนูสมาชิก' } }}" @if($nvmArea === 'seller') data-tour="shop.nav.menu" @elseif($nvmArea === 'rider') data-tour="rider.nav" @elseif($nvmArea === 'provider') data-tour="provider.nav" @endif
+<nav id="nvm-side" class="nvm-side" :class="menuOpen ? 'is-open' : ''" aria-label="{{ match ($nvmArea) { 'seller' => 'เมนูร้านค้า', 'rider' => 'เมนูไรเดอร์', 'provider' => 'เมนูงานช่างและบริการ', 'ceo' => 'เมนู CEO', 'zone' => 'เมนูผู้จัดการเขต', default => 'เมนูสมาชิก' } }}" @if($nvmArea === 'seller') data-tour="shop.nav.menu" @elseif($nvmArea === 'rider') data-tour="rider.nav" @elseif($nvmArea === 'provider') data-tour="provider.nav" @elseif(in_array($nvmArea, ['ceo', 'zone'], true)) data-tour="network.leadership.nav" @endif
      x-data="{ openId: @js($nvmActiveGroup) }"
      x-init="$nextTick(() => {
          {{-- เลื่อนเฉพาะในเมนู (ไม่ใช้ scrollIntoView เพราะจะลากทั้งหน้าเลื่อนตาม) และเลื่อนเมื่อเมนูที่เปิดอยู่ตกขอบล่างเท่านั้น --}}
@@ -157,7 +157,7 @@
         </div>
     </template>
 
-    <div class="nvm-side__label">{{ match ($nvmArea) { 'seller' => 'Shop · ร้านค้าของฉัน', 'rider' => 'Rider · แผงไรเดอร์', 'provider' => 'Service · งานช่างและบริการ', default => 'Member · เมนูของฉัน' } }}</div>
+    <div class="nvm-side__label">{{ match ($nvmArea) { 'seller' => 'Shop · ร้านค้าของฉัน', 'rider' => 'Rider · แผงไรเดอร์', 'provider' => 'Service · งานช่างและบริการ', 'ceo' => 'CEO · แผงบริหาร', 'zone' => 'Zone · ผู้จัดการเขต', default => 'Member · เมนูของฉัน' } }}</div>
 
     @foreach($menus as $gi => $group)
         @continue(! empty($group['featured']))

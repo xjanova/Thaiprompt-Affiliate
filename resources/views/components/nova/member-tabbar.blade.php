@@ -9,7 +9,7 @@
 @props(['area' => 'user'])
 @php
     $nvmTabRoute = request()->route()?->getName() ?? '';
-    $nvmTabs = collect(in_array($area, ['rider', 'provider'], true) ? ($area === 'rider' ? \App\Support\RiderPanel::tabs(auth()->user()) : \App\Support\ProviderPanel::tabs(auth()->user())) : ($area === 'seller' ? [
+    $nvmTabs = collect(in_array($area, ['ceo', 'zone'], true) ? \App\Support\LeadershipPanel::tabs($area, auth()->user()) : (in_array($area, ['rider', 'provider'], true) ? ($area === 'rider' ? \App\Support\RiderPanel::tabs(auth()->user()) : \App\Support\ProviderPanel::tabs(auth()->user())) : ($area === 'seller' ? [
         ['route' => 'seller.dashboard', 'label' => 'แดชบอร์ด', 'icon' => 'grid', 'match' => ['seller.dashboard']],
         // ปุ่มกลางคือเพิ่มสินค้า จึงไม่ติด active ที่ปุ่มสินค้าตอนอยู่หน้าเพิ่มสินค้า
         ['route' => 'seller.products.index', 'label' => 'สินค้า', 'icon' => 'bag', 'match' => ['seller.products.index', 'seller.products.edit']],
@@ -22,7 +22,7 @@
         ['route' => 'qr-barcode.scanner', 'label' => 'สแกน', 'icon' => 'qr', 'mid' => true, 'match' => ['qr-barcode.scanner']],
         ['route' => 'user.wallet.index', 'label' => 'กระเป๋า', 'icon' => 'wallet', 'match' => ['user.wallet.']],
         ['route' => 'user.mlm.team', 'label' => 'ทีม', 'icon' => 'users', 'match' => ['user.mlm.team', 'user.mlm.genealogy']],
-    ]))->filter(fn ($t) => \Illuminate\Support\Facades\Route::has($t['route']));
+    ])))->filter(fn ($t) => \Illuminate\Support\Facades\Route::has($t['route']));
 
     // จุดชี้ของน้อง Eve โหมดสอน (data-tour) — ฝั่งร้านค้าใช้คีย์เดียวกับเมนูข้าง (จอไหนเห็นอันไหนก็ชี้อันนั้น)
     $nvmTabTour = $area === 'seller' ? [

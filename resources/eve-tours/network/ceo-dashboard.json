@@ -1,0 +1,84 @@
+{
+  "id": "network.ceo-dashboard",
+  "group": "network",
+  "title": "แผง CEO",
+  "summary": "ดูภาพรวมแพลตฟอร์ม เรื่องที่ต้องดูแล และเครื่องมือบริหาร",
+  "pages": {
+    "web": [
+      "user.ceo.dashboard"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "nav",
+      "title": "เมนูของแผง",
+      "body": "เมนูชุดนี้มีเฉพาะเครื่องมือบริหาร เปิดห้องประชุม แผนที่ หรือผังแล้วเมนูยังอยู่ กด กลับหน้าสมาชิก เมื่อใช้เสร็จ",
+      "target": {
+        "web": "network.leadership.nav"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "period",
+      "title": "เลือกช่วงเวลา",
+      "body": "เลือก 7, 30 หรือ 90 วัน ยอดขายและจำนวนใหม่จะเทียบกับช่วงก่อนที่ยาวเท่ากัน",
+      "target": {
+        "web": "network.ceo.period"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "sales",
+      "title": "ยอดขายรายวัน",
+      "body": "ชี้หรือแตะแท่งเพื่อดูยอดของวันนั้น นับเฉพาะบิลที่ลูกค้าจ่ายแล้วและไม่ถูกยกเลิก",
+      "target": {
+        "web": "network.ceo.sales"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "attention",
+      "title": "เรื่องที่ต้องดูแล",
+      "body": "รายการนี้ขึ้นเฉพาะเรื่องที่มีจริง กดเพื่อไปยังรายชื่อหรืองานนั้น",
+      "target": {
+        "web": "network.ceo.attention"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "meetings",
+      "title": "นัดประชุมทั้งทีม",
+      "body": "สร้างห้องก่อน แล้วกด เชิญผู้จัดการเขตทุกคน ลิงก์จะไปที่กล่องแจ้งเตือน คนที่ได้ลิงก์แล้วจะไม่ได้ซ้ำ",
+      "target": {
+        "web": "network.leadership.meetings"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "coverage",
+      "title": "การดูแลเขต",
+      "body": "แถบสีบอกสัดส่วนเขตที่มีผู้ดูแลและรออนุมัติของแต่ละภาค ส่วนที่เหลือคือเขตว่าง",
+      "target": {
+        "web": "network.ceo.coverage"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "tools",
+      "title": "เครื่องมือ",
+      "body": "ทางลัดไปผังองค์กร ประกาศ แผนที่ การแต่งตั้ง และรายงาน",
+      "target": {
+        "web": "network.ceo.tools"
+      },
+      "action": "info",
+      "optional": true
+    }
+  ]
+}

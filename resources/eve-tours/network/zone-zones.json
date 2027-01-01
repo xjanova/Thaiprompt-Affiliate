@@ -1,0 +1,24 @@
+{
+  "id": "network.zone-zones",
+  "group": "network",
+  "title": "ผังเขตของฉัน",
+  "summary": "ดูร้านและบิลแยกตามจังหวัดและอำเภอ",
+  "pages": {
+    "web": [
+      "user.zone-office.zones"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "tree",
+      "title": "จังหวัดและอำเภอ",
+      "body": "กดจังหวัดเพื่อเปิดหรือพับ แล้วกดอำเภอเพื่อดูรายชื่อร้าน",
+      "target": {
+        "web": "network.zone-zones.tree"
+      },
+      "action": "info",
+      "optional": true
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\DirectPayment;
+use App\Support\LeadershipPanel;
 use App\Support\ProviderPanel;
 use App\Support\RiderPanel;
 use Illuminate\Support\Facades\Route;
@@ -232,6 +233,17 @@ class MenuService
             case 'hasBotPackage':
                 // ระบบบอทแชท/ตลาดบอท: เฉพาะร้านที่ซื้อแพ็กเกจหรือฟีเจอร์เสริมที่มีแชทบอท AI
                 return \App\Models\VendorStore::userHasBotPackage($user);
+
+            case 'ceoPanel':
+                // แผง CEO: ไอดี CEO หรือผู้ดูแลระบบสูงสุด
+                return LeadershipPanel::isCeo($user);
+
+            case 'zonePanel':
+                // แผงผู้จัดการเขต: อนุมัติแล้ว หรือถือเขตอยู่
+                return LeadershipPanel::zoneStage($user) !== null;
+
+            case 'zoneWaiting':
+                return LeadershipPanel::zoneStage($user) === LeadershipPanel::WAITING;
 
             case 'canHostMeetings':
                 // เปิดห้องประชุมได้: ผู้ดูแลระบบสูงสุด · CEO · ผู้จัดการเขตที่อนุมัติแล้ว
