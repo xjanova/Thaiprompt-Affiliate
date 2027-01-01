@@ -1,101 +1,145 @@
 @extends('layouts.user-nova')
 @section('title', 'จัดการห้องประชุมและรีเลย์')
 @section('content')
-@php
-    $button = 'px-3 py-2 rounded-lg text-sm font-semibold ring-1 ring-slate-300 dark:ring-slate-600 hover:ring-amber-500';
-    $input = 'block mt-1 w-full rounded-xl border-slate-300 dark:border-slate-600 dark:bg-slate-900';
-@endphp
-<div class="max-w-6xl mx-auto px-3 py-6 space-y-5 text-slate-900 dark:text-slate-100" x-data="{
-    s: null, problem: '', busy: false, timer: null,
-    init() { this.read(); this.timer = setInterval(() => { if(!document.hidden) this.read() }, 30000) },
-    destroy() { clearInterval(this.timer) },
-    async read() {
-        if(this.busy) return
-        this.busy = true
-        try {
-            const r = await fetch({{ Js::from(route('meeting.control.status', [], false)) }}, {headers: {Accept: 'application/json'}})
-            if (!r.ok) throw new Error()
-            this.s = await r.json()
-            this.problem = this.s.problem
-        } catch { this.s = null; this.problem = 'อ่านสถานะไม่ได้ ลองโหลดหน้าอีกครั้ง' }
-        finally { this.busy = false }
-    }
-}">
-    <header class="flex gap-3 items-center flex-wrap">
-        <a href="{{ route('meeting.index') }}" class="{{ $button }}">‹ ห้องของฉัน</a>
-        <h1 class="text-2xl font-bold">จัดการห้องประชุมและรีเลย์</h1>
-    </header>
-    @if (session('notice'))<p role="status" class="font-semibold text-emerald-700 dark:text-emerald-300">{{ session('notice') }}</p>@endif
-    @if ($errors->any())<p role="alert" class="text-red-600">{{ $errors->first() }}</p>@endif
-    <section class="bg-slate-950 text-white rounded-2xl p-5 sm:p-7 space-y-5">
-        <div class="flex gap-3 justify-between items-center flex-wrap">
-            <h2 class="font-bold text-lg !text-white">LiveKit <span class="text-amber-300" x-show="s?.paused" x-cloak>· พักการเข้าห้อง</span></h2>
-            <button type="button" @click="read()" :disabled="busy" class="{{ $button }}" x-text="busy ? 'กำลังตรวจ…' : 'ตรวจอีกครั้ง ' + (s?.checked || '')"></button>
+<div class="mtg" x-data="mtgControl">
+    @include('meeting._top', ['title' => 'จัดการห้องประชุม', 'lead' => 'ดูทุกห้องที่เปิดอยู่ กำลังของรีเลย์ และกำหนดเพดานการใช้งาน', 'tab' => 'control', 'canHost' => true, 'admin' => true])
+
+    <section class="mtg-console" aria-label="สถานะรีเลย์">
+        <div class="mtg-row mtg-row--ends">
+            <h2 x-text="!s ? (problem ? 'อ่านสถานะรีเลย์ไม่ได้' : 'กำลังตรวจรีเลย์…') : (s.paused ? 'พักการเข้าห้องอยู่' : (s.online ? 'รีเลย์พร้อมใช้งาน' : 'รีเลย์ไม่ตอบ'))">กำลังตรวจรีเลย์…</h2>
+            <button type="button" class="mtg-act" @click="read()" :disabled="busy">@include('meeting._icon', ['name' => 'refresh'])<span class="mtg-num" x-text="busy ? 'กำลังตรวจ…' : 'ตรวจอีกครั้ง' + (s ? ' ล่าสุด ' + s.checked.slice(0, 5) : '')">ตรวจอีกครั้ง</span></button>
         </div>
-        <p role="alert" x-show="problem" x-text="problem" class="text-red-300"></p>
-        <div class="grid gap-6 md:grid-cols-2">
-            <template x-if="s?.online">
-                <div>
-                    <p class="text-3xl font-bold" x-text="'เหลือ ' + s.available + ' เครื่อง'"></p>
-                    <p class="my-2 text-sm" x-text="'ใช้อยู่ ' + s.devices + ' จาก ' + s.capacity + ' เครื่อง (' + s.load + '%)'"></p>
-                    <div class="rounded-full overflow-hidden bg-slate-700 h-3">
-                        <div class="h-full" :class="s.load >= 90 ? 'bg-red-400' : 'bg-teal-400'" :style="{width: Math.min(100, s.load) + '%'}"></div>
+        <p role="alert" x-show="problem" x-cloak x-text="problem" style="color:#ffb3ac"></p>
+        <div class="mtg-console__in">
+            <div class="mtg-gauge" :class="load >= 90 ? 'is-hot' : (load >= 70 && 'is-warm')">
+                <svg viewBox="0 0 200 112" aria-hidden="true"><path d="M14 102a86 86 0 0 1 172 0"/><path d="M14 102a86 86 0 0 1 172 0" pathLength="100" :stroke-dasharray="Math.min(100, load) + ' 200'" stroke-dasharray="0 200" :style="{ opacity: load ? 1 : 0 }"/></svg>
+                <strong class="mtg-num" x-text="s?.online ? s.available : '–'">–</strong>
+                <p>เครื่องที่ยังรับได้</p>
+                <p class="mtg-num" x-text="s?.online ? 'ใช้อยู่ ' + s.devices + ' จาก ' + s.capacity + ' (' + s.load + '%)' : ''"></p>
+            </div>
+            <div>
+                <p>คนที่คาดว่าจะเข้าพร้อมกัน ใน 24 ชั่วโมงข้างหน้า</p>
+                <h2 x-text="!s ? '…' : (s.forecast.at ? 'สูงสุด ' + s.forecast.peak + ' คน เวลา ' + s.forecast.at.slice(-5) + ' น.' : 'ไม่มีนัดในช่วงนี้')">…</h2>
+                <p x-show="s && s.forecast.peak > s.capacity" x-cloak style="color:#ffb3ac" x-text="s && 'เกินความจุที่ตั้งไว้ ' + (s.forecast.peak - s.capacity) + ' เครื่อง'"></p>
+                <div class="mtg-plot" role="img" :aria-label="s?.forecast.at ? 'กราฟคาดการณ์ สูงสุด ' + s.forecast.peak + ' คน จากความจุ ' + s.capacity + ' เครื่อง' : 'ไม่มีนัดใน 24 ชั่วโมงข้างหน้า'"
+                     @pointermove="point($event)" @pointerdown="point($event)" @pointerleave="at = null">
+                    <svg viewBox="0 0 1440 100" preserveAspectRatio="none" aria-hidden="true">
+                        <path class="area" :d="area"/><path class="line" :d="line"/><path class="base" d="M0 100H1440"/><path class="cap" :d="s ? 'M0 ' + y(s.capacity) + 'H1440' : ''"/>
+                    </svg>
+                    <span class="mtg-plot__cap" x-show="s" x-cloak :style="{ top: (s ? y(s.capacity) : 0) + '%' }" x-text="s && 'ความจุ ' + s.capacity"></span>
+                    <div class="mtg-plot__at" x-show="at !== null && s" x-cloak :class="at > 960 && 'is-end'" :style="{ left: (at || 0) / 14.4 + '%' }"><span class="mtg-num" x-text="hour(at || 0) + ' น. ' + people(at || 0) + ' คน'"></span></div>
+                </div>
+                <div class="mtg-axis mtg-num" aria-hidden="true"><template x-for="m in [0, 360, 720, 1080, 1440]" :key="m"><span x-text="m ? hour(m) : 'ตอนนี้'"></span></template></div>
+            </div>
+        </div>
+        <div class="mtg-facts">
+            <p x-show="s?.online" x-cloak x-text="s?.online && 'เปิดไมค์ กล้อง หรือแชร์อยู่ ' + s.publishers + ' เครื่อง'"></p>
+            <p x-show="s?.online" x-cloak x-text="s?.online && 'รีเลย์ตอบใน ' + s.ms + ' ms'"></p>
+            <p>คิดจากจำนวนเครื่องที่ตั้งไว้ ไม่ใช่ CPU หรือแบนด์วิดท์ ห้องที่ไม่ระบุจำนวนคนนับเต็มเพดาน</p>
+        </div>
+    </section>
+
+    <div class="mtg-admin">
+        <section class="nvm-card mtg-card">
+            <nav class="mtg-filter" aria-label="กรองห้อง">
+                @foreach (['all' => 'ห้องทั้งหมด', 'live' => 'กำลังประชุม', 'booked' => 'จองไว้', 'stuck' => 'รอจัดการ'] as $key => $label)
+                    <a href="{{ route('meeting.control', array_filter(['show' => $key === 'all' ? null : $key, 'q' => $search])) }}" @if ($show === $key) aria-current="page" @endif @class(['has-work' => $key === 'stuck' && $counts[$key]])>{{ $label }} <span class="mtg-num">{{ $counts[$key] }}</span></a>
+                @endforeach
+            </nav>
+            <form method="GET" action="{{ route('meeting.control') }}" class="mtg-search" role="search">
+                @if ($show !== 'all')<input type="hidden" name="show" value="{{ $show }}">@endif
+                @include('meeting._icon', ['name' => 'search'])<input type="search" name="q" value="{{ $search }}" maxlength="60" class="nvm-input" placeholder="ค้นหาชื่อห้องหรือผู้จัด แล้วกด Enter" aria-label="ค้นหาชื่อห้องหรือผู้จัด">
+            </form>
+            <div>
+                @forelse ($rooms as $room)
+                    @php
+                        $at = $room->starts_at ?? $room->created_at;
+                        $old = $room->status === 'open' && $room->bookingExpired();
+                        [$chip, $word] = $room->isClosing() ? ['bad', 'รอปิดห้อง'] : ($old ? ['warn', 'เลยวันจอง'] : ($room->status === 'live' ? ['ok', 'กำลังประชุม'] : ['', 'จองไว้']));
+                    @endphp
+                    <article @class(['mtg-item', 'is-live' => $room->status === 'live']) x-data="{ code: {{ Js::from($room->code) }} }">
+                        <img src="{{ asset('images/meeting/'.(isset(\App\Models\MeetingRoom::THEMES[$room->theme]) ? $room->theme : 'royal').'-thumb.webp') }}" alt="" loading="lazy">
+                        <div>
+                            <h3>{{ $room->title }}</h3>
+                            <p class="mtg-sub">{{ $room->host?->name ?? 'ไม่พบผู้จัด' }}, {{ $at->isToday() ? 'วันนี้' : $at->locale('th')->translatedFormat('j M').' '.($at->year + 543) }} {{ $at->format('H:i') }} น.</p>
+                            <p class="mtg-row"><span class="nvm-chip {{ $chip ? 'nvm-chip--'.$chip : '' }}">{{ $word }}</span>@if ($room->locked)<span class="nvm-chip nvm-chip--warn">ล็อกอยู่</span>@endif</p>
+                            @if ($room->isClosing())<p class="nvm-err">รีเลย์ยังไม่ยืนยันการปิดห้อง ตอนนี้ไม่รับคนเพิ่ม</p>@endif
+                        </div>
+                        <div class="mtg-count mtg-num" x-show="s?.online && (s.rooms[code] || {{ Js::from($room->status === 'live') }})" x-cloak>
+                            <span><b x-text="s?.rooms?.[code] || 0"></b> เครื่อง</span>
+                            <span class="mtg-bar"><i :style="{ width: Math.min(100, 100 * (s?.rooms?.[code] || 0) / {{ $limit->people() }}) + '%' }"></i></span>
+                            <template x-if="s?.quality?.[code]"><span :class="s.quality[code].poor && 'nvm-err'" x-text="s.quality[code].poor ? 'สัญญาณอ่อน ' + s.quality[code].poor : 'สัญญาณดี'"></span></template>
+                        </div>
+                        <form method="POST" action="{{ route('meeting.control.manage', $room) }}">
+                            @csrf
+                            @unless ($old || $room->isClosing())
+                                <button name="action" class="mtg-act" value="{{ $room->locked ? 'unlock' : 'lock' }}">@include('meeting._icon', ['name' => $room->locked ? 'unlock' : 'lock']){{ $room->locked ? 'ปลดล็อก' : 'ล็อกห้อง' }}</button>
+                            @endunless
+                            @if ($room->status === 'live')
+                                <button name="action" class="mtg-act" value="mute" data-ask="ปิดไมค์ทุกคนไหม" data-ask-text="ไมค์ของสมาชิกทุกคนใน {{ $room->title }} จะปิดทันที" data-ask-ok="ปิดไมค์">@include('meeting._icon', ['name' => 'mic-off'])ปิดไมค์สมาชิก</button>
+                            @endif
+                            <button name="action" class="mtg-act mtg-act--bad" value="end" data-ask="ปิดห้องนี้ไหม" data-ask-text="{{ $room->title }} จะจบทุกเครื่องทันที และลิงก์นี้ใช้ไม่ได้อีก" data-ask-ok="ปิดห้อง">{{ $room->isClosing() ? 'ลองปิดห้องอีกครั้ง' : 'ปิดห้อง' }}</button>
+                        </form>
+                    </article>
+                @empty
+                    <p class="mtg-empty">{{ $search !== '' ? 'ไม่พบห้องที่ตรงกับ "'.$search.'"' : ($show === 'stuck' ? 'ไม่มีห้องค้าง ทุกห้องปิดเรียบร้อย' : 'ยังไม่มีห้องในกลุ่มนี้') }}</p>
+                @endforelse
+            </div>
+            <div class="nvm-pager">{{ $rooms->links() }}</div>
+        </section>
+
+        <form method="POST" action="{{ route('meeting.control.settings') }}" class="nvm-card mtg-card mtg-settings" x-data="{ dirty: false }" @input="dirty = true" @change="dirty = true">
+            @csrf
+            <h2>เพดานการใช้งาน</h2>
+            @foreach ([
+                'daily_rooms' => ['ห้องต่อวัน รวมทุกทีม', $limit->daily_rooms, 1000, 'วันนี้ใช้ไป '.$today.' ห้อง'],
+                'room_people' => ['คนต่อห้อง รวมผู้จัด', $limit->people(), 10000, 'คนถัดไปจะเข้าไม่ได้เมื่อครบ'],
+                'relay_devices' => ['ความจุของรีเลย์ (เครื่อง)', $limit->relay_devices, 100000, 'ใช้ประเมินโหลด ไม่ได้กันคนเข้า'],
+            ] as $key => [$label, $value, $max, $hint])
+                <div class="nvm-field"><label class="nvm-label" for="mtg-{{ $key }}">{{ $label }}</label>
+                    <div class="mtg-step">
+                        <button type="button" aria-label="ลด {{ $label }}" @click="$refs.{{ $key }}.stepDown(); dirty = true">@include('meeting._icon', ['name' => 'minus'])</button>
+                        <input id="mtg-{{ $key }}" x-ref="{{ $key }}" type="number" inputmode="numeric" name="{{ $key }}" required min="1" max="{{ $max }}" value="{{ old($key, $value) }}">
+                        <button type="button" aria-label="เพิ่ม {{ $label }}" @click="$refs.{{ $key }}.stepUp(); dirty = true">@include('meeting._icon', ['name' => 'plus'])</button>
                     </div>
-                    <p class="mt-3 text-sm text-slate-300" x-text="'ส่งสัญญาณ ' + s.publishers + ' เครื่อง · API ตอบใน ' + s.ms + ' ms'"></p>
+                    <span class="nvm-help">{{ $hint }}</span>
                 </div>
-            </template>
-            <template x-if="s">
-                <div>
-                    <p class="text-amber-300">คาดการณ์สูงสุดใน 24 ชั่วโมง</p>
-                    <p class="text-xl font-semibold my-1" x-text="s.forecast.at ? s.forecast.at + ' น. · ' + s.forecast.peak + ' คน' : 'ไม่มีนัดในช่วงนี้'"></p>
-                    <p x-show="s.forecast.peak > s.capacity" class="text-red-300" x-text="'เกินความจุที่ตั้งไว้ ' + (s.forecast.peak - s.capacity) + ' เครื่อง'"></p>
-                    <p class="text-sm text-slate-300">รวมยอดที่ผู้จัดคาดไว้เมื่อนัดซ้อนกัน คิดคนละเครื่อง ห้องที่ไม่ระบุจำนวนใช้เพดานต่อห้อง</p>
-                </div>
-            </template>
-        </div>
-        <p class="text-xs text-slate-300">ตรวจทุก 30 วินาที · ความจุอิงจำนวนเครื่องที่ตั้งไว้ ไม่ใช่ค่า CPU หรือแบนด์วิดท์</p>
-    </section>
-    <form method="POST" action="{{ route('meeting.control.settings') }}" class="space-y-4">
-        @csrf
-        <div class="grid sm:grid-cols-3 gap-4">
-            @foreach (['daily_rooms' => ['ห้องต่อวัน รวมทุกทีม', $limit->daily_rooms, 1000], 'room_people' => ['คนต่อห้อง รวมผู้จัด', $limit->people(), 10000], 'relay_devices' => ['ความจุเพื่อประเมินโหลด (เครื่อง)', $limit->relay_devices, 100000]] as $key => [$label, $value, $max])
-                <label class="text-sm font-semibold">{{ $label }}<input class="{{ $input }}" type="number" name="{{ $key }}" required min="1" max="{{ $max }}" value="{{ old($key, $value) }}"></label>
             @endforeach
-        </div>
-        <div class="flex items-center flex-wrap gap-4 justify-between">
-            <label><input type="checkbox" value="1" name="paused" @checked($limit->paused)> พักการเข้าห้องใหม่ทุกห้อง คนที่อยู่ในห้องยังประชุมต่อได้</label>
-            <button class="px-4 py-3 bg-amber-300 text-slate-950 rounded-xl font-bold">บันทึกการตั้งค่า</button>
-        </div>
-    </form>
-    <section>
-        <header class="flex items-center justify-between border-b border-slate-300 py-3 gap-2">
-            <h2 class="font-bold text-lg">ห้องที่ยังไม่ปิด ({{ $rooms->total() }})</h2>
-            <a href="{{ route('meeting.control') }}" class="{{ $button }}">โหลดรายชื่อใหม่</a>
-        </header>
-        @forelse ($rooms as $room)
-            <article class="flex flex-wrap gap-3 items-center py-4 border-b border-slate-300 dark:border-slate-700">
-                <div class="flex-1 min-w-48">
-                    <strong class="break-words">{{ $room->title }}</strong>
-                    @if ($room->isClosing())<p class="text-red-600 dark:text-red-300">รอรีเลย์ยืนยันการปิดห้อง · ไม่รับคนเพิ่ม</p>@endif
-                    <p class="text-sm opacity-80">{{ $room->host?->name }} · {{ ($room->starts_at ?? $room->created_at)->format('d/m/Y H:i') }} น.</p>
-                </div>
-                <div class="text-sm" x-data="{ code: {{ Js::from($room->code) }} }">
-                    <strong x-text="s?.online ? (s.rooms[code] || 0) + ' เครื่องออนไลน์' : 'ไม่ทราบจำนวน'"></strong>
-                    <template x-if="s?.quality?.[code]">
-                        <p :class="s.quality[code].poor && 'text-red-500'" x-text="'สัญญาณดี ' + s.quality[code].good + ' · อ่อนหรือหลุด ' + s.quality[code].poor"></p>
-                    </template>
-                </div>
-                <form class="flex flex-wrap gap-2" method="POST" action="{{ route('meeting.control.manage', $room) }}">
-                    @csrf
-                    <button name="action" class="{{ $button }}" value="{{ $room->locked ? 'unlock' : 'lock' }}">{{ $room->locked ? 'ปลดล็อก' : 'ล็อกห้อง' }}</button>
-                    <button name="action" class="{{ $button }}" value="mute" onclick="return confirm('ปิดไมค์สมาชิกในห้องนี้?')">ปิดไมค์สมาชิก</button>
-                    <button name="action" class="{{ $button }} text-red-600 dark:text-red-300" value="end" onclick="return confirm('จบการประชุมทุกเครื่องและยกเลิกลิงก์นี้?')">{{ $room->isClosing() ? 'ลองปิดห้องอีกครั้ง' : 'ปิดห้อง' }}</button>
-                </form>
-            </article>
-        @empty
-            <p class="py-6">ยังไม่มีห้องที่เปิดหรือจองไว้</p>
-        @endforelse
-        {{ $rooms->links() }}
-    </section>
+            <label class="mtg-switch"><span>พักการเข้าห้องใหม่ทุกห้อง<small>คนที่อยู่ในห้องยังประชุมต่อได้</small></span><input type="checkbox" role="switch" value="1" name="paused" @checked($limit->paused)></label>
+            <button class="nvm-btn nvm-btn--gold" x-text="dirty ? 'บันทึกที่แก้ไว้' : 'บันทึกการตั้งค่า'">บันทึกการตั้งค่า</button>
+        </form>
+    </div>
 </div>
+
+<script>
+document.addEventListener('alpine:init', () => Alpine.data('mtgControl', () => ({
+    s: null, problem: '', busy: false, timer: null, at: null,
+    init() { this.read(); this.timer = setInterval(() => { if (!document.hidden) this.read(); }, 30000); },
+    destroy() { clearInterval(this.timer); },
+    async read() {
+        if (this.busy) return;
+        this.busy = true;
+        try {
+            const r = await fetch({{ Js::from(route('meeting.control.status', [], false)) }}, { headers: { Accept: 'application/json' } });
+            if (!r.ok) throw new Error();
+            this.s = await r.json();
+            this.problem = this.s.problem;
+        } catch { this.s = null; this.problem = 'อ่านสถานะไม่ได้ ลองโหลดหน้าอีกครั้ง'; }
+        finally { this.busy = false; }
+    },
+    get load() { return this.s?.online ? this.s.load : 0; },
+    // แกนตั้งรวมความจุเสมอ จึงเห็นว่าเหลือที่ว่างเท่าไร
+    y(n) { return 100 - 100 * n / (Math.max(this.s.capacity, this.s.forecast.peak, 1) * 1.06); },
+    get line() {
+        if (!this.s?.forecast.at) return '';
+        let d = '', last = 0;
+        for (const [m, n] of this.s.forecast.steps) { d += (d ? 'H' + m : 'M0 ' + this.y(0) + 'H' + m) + 'V' + this.y(n); last = n; }
+        return d + 'H1440';
+    },
+    get area() { return this.line && this.line + 'V100H0Z'; },
+    people(m) { let n = 0; for (const [at, count] of this.s?.forecast.steps || []) if (at <= m) n = count; return n; },
+    hour(m) { const [h, i] = (this.s?.checked || '00:00').split(':'); const t = +h * 60 + +i + m; return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); },
+    point(e) { const box = e.currentTarget.getBoundingClientRect(); this.at = Math.round(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * 1440); },
+})));
+</script>
 @endsection

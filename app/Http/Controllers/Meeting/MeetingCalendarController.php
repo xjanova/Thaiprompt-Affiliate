@@ -34,12 +34,19 @@ class MeetingCalendarController extends Controller
             ->groupBy(fn ($room) => ($room->starts_at ?? $room->created_at)->toDateString());
         $agenda = $rooms->get($day->toDateString(), collect())->sortBy(fn ($room) => $room->starts_at ?? $room->created_at);
         $hosts = User::whereKey($agenda->pluck('host_id')->unique()->all())->get()->keyBy('id');
-        $agenda = $agenda->map(function ($room) use ($hosts, $meetings) {
+        $me = $request->user()->id;
+        $agenda = $agenda->map(function ($room) use ($hosts, $meetings, $me) {
             $start = $room->starts_at ?? $room->created_at;
+            $minute = $start->hour * 60 + $start->minute;
 
             return [
                 'host' => ($host = $hosts->get($room->host_id)) ? $meetings->displayName($host) : 'สมาชิก',
                 'time' => $start->format('H:i').' – '.$start->copy()->addMinutes($room->duration_minutes ?? 60)->format('H:i'),
+                // ตำแหน่งบนแถบเวลา 24 ชั่วโมง (%) นัดที่เลยเที่ยงคืนตัดที่ปลายแถบ
+                'left' => round($minute / 14.4, 2),
+                'width' => round(min(1440 - $minute, $room->duration_minutes ?? 60) / 14.4, 2),
+                'mine' => $room->host_id === $me,
+                'state' => $room->status === MeetingRoom::STATUS_OPEN && $room->bookingExpired() ? 'expired' : $room->status,
                 'status' => match ($room->status) {
                     MeetingRoom::STATUS_ENDED => 'จบแล้ว',
                     MeetingRoom::STATUS_CLOSING => 'กำลังปิดห้อง',
@@ -52,6 +59,7 @@ class MeetingCalendarController extends Controller
         return view('meeting.calendar', [
             'day' => $day, 'first' => $first, 'agenda' => $agenda, 'daily' => $limit->daily_rooms,
             'counts' => $rooms->map->count(), 'canHost' => $access->canHost($request->user()),
+            'admin' => $request->user()->hasRole('super_admin'),
         ]);
     }
 
