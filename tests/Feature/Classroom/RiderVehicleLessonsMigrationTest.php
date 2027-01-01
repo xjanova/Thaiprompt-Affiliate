@@ -102,7 +102,7 @@ class RiderVehicleLessonsMigrationTest extends TestCase
         $photo = require database_path('migrations/'.self::PHOTO_FILE);
         // seeder ไม่ใส่บทเรียน (เว็บจริงได้จาก migration) → สร้างจากไฟล์ต้นทางเดียวกัน
         $source = collect(ClassroomSeeder::gate('rider')['module']['lessons'])->firstWhere('title', 'ข้อตกลงการรับงาน (อ่านก่อนสอบ)');
-        $lesson = $gate->lessons()->create(['title' => $source['title'], 'content' => $source['content'], 'type' => 'article', 'is_active' => true]);
+        $lesson = $gate->lessons()->create(['title' => $source['title'], 'content' => $source['content'], 'type' => 'article', 'youtube_id' => '', 'is_active' => true]);
         $fresh = $lesson->content;
         $questions = (fn () => $this->gateQuestions())->call($photo);
         $freshQuestions = $gate->questions()->orderBy('question')->get(['question', 'choices', 'correct_index', 'topic'])->toArray();

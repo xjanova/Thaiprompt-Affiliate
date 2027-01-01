@@ -63,8 +63,8 @@ function tpIdCard(cfg) {
 
         boxStyle() {
             const b = this.box;
-            if (! b) return '';
-            return 'left:' + b.x / size.w * 100 + '%;top:' + b.y / size.h * 100 + '%;width:' + b.w / size.w * 100 + '%;height:' + b.h / size.h * 100 + '%';
+            // คืนเป็น object: ถ้าเป็นข้อความ Alpine จะเขียนทับ display:none ของ x-show
+            return b ? { left: b.x / size.w * 100 + '%', top: b.y / size.h * 100 + '%', width: b.w / size.w * 100 + '%', height: b.h / size.h * 100 + '%' } : {};
         },
 
         /** วาดด้านหน้าใหม่ระหว่างลาก ทีละรอบ ไม่ให้คิวค้าง */
