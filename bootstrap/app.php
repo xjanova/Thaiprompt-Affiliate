@@ -113,6 +113,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // LINE OA Security middleware
             'line.webhook.throttle' => \App\Http\Middleware\LineWebhookThrottle::class,
             // Provider LINE connection middleware
+            'leadership' => \App\Http\Middleware\EnsureLeadership::class,
             'provider.line.required' => \App\Http\Middleware\EnsureProviderLineConnected::class,
             // User LINE connection middleware (general use)
             'require.line.uid' => \App\Http\Middleware\RequireLineUid::class,

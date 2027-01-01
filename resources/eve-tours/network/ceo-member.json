@@ -1,0 +1,24 @@
+{
+  "id": "network.ceo-member",
+  "group": "network",
+  "title": "ผลงานผู้จัดการเขต",
+  "summary": "ดูเขต ผลงาน และงานของผู้จัดการเขตหนึ่งคน",
+  "pages": {
+    "web": [
+      "user.ceo.team.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "head",
+      "title": "ติดต่อและมอบงาน",
+      "body": "มอบงาน แชท หรือโทรหาผู้จัดการเขตคนนี้ได้จากตรงนี้ ด้านล่างมีเขตที่ดูแล คุณสมบัติ และงานล่าสุด",
+      "target": {
+        "web": "network.ceo-member.head"
+      },
+      "action": "info",
+      "optional": true
+    }
+  ]
+}

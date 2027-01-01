@@ -16,6 +16,7 @@
     $nvmIsSeller = $area === 'seller';
     $nvmIsRider = $area === 'rider';
     $nvmIsProvider = $area === 'provider';
+    $nvmIsLead = in_array($area, ['ceo', 'zone'], true); // แผง CEO / แผงผู้จัดการเขต
     $nvmRoute = fn (string $name) => NvmRoute::has($name) ? route($name) : null;
 
     // ยอดกระเป๋าเงินจริงอยู่ที่ตาราง wallets (users ไม่มีคอลัมน์ wallet_balance)
@@ -41,9 +42,11 @@
     $nvmCanAdmin = $nvmUser && $nvmUser->hasRole(['admin', 'super_admin']);
     $nvmCanSeller = $nvmUser && $nvmUser->hasRole(['seller', 'super_admin']);
     // อยู่หน้าร้านค้า/แผงไรเดอร์/แผงงานช่าง → ลิงก์สลับไปบัญชีสมาชิกเสมอ (ทุกคนที่ล็อกอินมีพื้นที่สมาชิก)
-    $nvmCanUser = ($nvmIsSeller || $nvmIsRider || $nvmIsProvider) && $nvmUser;
+    $nvmCanUser = ($nvmIsSeller || $nvmIsRider || $nvmIsProvider || $nvmIsLead) && $nvmUser;
     // เคยสมัครไรเดอร์แล้ว → มีทางลัดเข้าแผงไรเดอร์จากหน้าสมาชิกและหน้าร้าน
     $nvmCanRider = ! $nvmIsRider && \App\Support\RiderPanel::riderOf($nvmUser) !== null;
+    $nvmCanCeo = $area !== 'ceo' && \App\Support\LeadershipPanel::isCeo($nvmUser);
+    $nvmCanZone = $area !== 'zone' && \App\Support\LeadershipPanel::zoneStage($nvmUser) !== null;
     $nvmCanProvider = ! $nvmIsProvider && \App\Support\ProviderPanel::providerOf($nvmUser) !== null;
 
     // รายการค้นหาเมนู: เมนูเดี่ยว + เมนูย่อยที่มีลิงก์จริง (ข้ามเส้นคั่น/หัวข้อ)
@@ -64,7 +67,7 @@
 
     // ฝั่งร้านค้าไม่แสดงตะกร้า (หน้าจัดการร้านไม่ได้ใช้ซื้อของ) และชี้กระเป๋า/แจ้งเตือน/โปรไฟล์ไปหน้าของร้าน
     // ฝั่งร้านแสดงยอดกระเป๋าร้าน e-commerce ฝั่งสมาชิกแสดงกระเป๋าส่วนตัว
-    $nvmCartUrl = $nvmIsSeller || $nvmIsRider || $nvmIsProvider ? null : $nvmRoute('cart.index');
+    $nvmCartUrl = $nvmIsSeller || $nvmIsRider || $nvmIsProvider || $nvmIsLead ? null : $nvmRoute('cart.index');
     $nvmCartCountUrl = $nvmCartUrl ? $nvmRoute('cart.count') : null;
     $nvmWalletUrl = $nvmRoute(match ($area) { 'seller' => 'seller.wallet.index', 'rider' => 'user.rider.earnings', default => 'user.wallet.index' });
     $nvmNotiUrl = $nvmRoute($nvmIsSeller ? 'seller.notifications.index' : 'user.notifications.index');
@@ -74,12 +77,16 @@
         'seller' => 'ค้นหาเมนูร้าน เช่น เพิ่มสินค้า คำสั่งซื้อ…',
         'rider' => 'ค้นหาเมนูไรเดอร์ เช่น รายได้ เอกสาร…',
         'provider' => 'ค้นหาเมนูงานช่าง เช่น งานใหม่ รายได้…',
+        'ceo' => 'ค้นหาเมนู CEO เช่น ทีม ประชุม ผัง…',
+        'zone' => 'ค้นหาเมนูเขต เช่น ร้าน งาน ประชุม…',
         default => 'ค้นหาเมนู เช่น ถอนเงิน ทีมของฉัน…',
     };
     $nvmRoleText = match (true) {
         $nvmIsSeller => 'ร้านค้าของฉัน',
         $nvmIsRider => 'แผงไรเดอร์',
         $nvmIsProvider => 'แผงงานช่างและบริการ',
+        $area === 'ceo' => 'แผง CEO',
+        $area === 'zone' => 'แผงผู้จัดการเขต',
         default => $nvmRankName ? 'ระดับ'.$nvmRankName : 'สมาชิก',
     };
 @endphp
@@ -87,7 +94,7 @@
 <header class="nvm-top">
     <div class="nvm-top__in">
         @php $nvmLearnFirst = app(\App\Services\Classroom\ClassroomFirstVisit::class)->pending($nvmUser); @endphp
-        <button class="nvm-ibtn nvm-top__burger {{ $nvmLearnFirst ? 'is-learn-first' : '' }}" type="button" @if($nvmIsSeller) data-tour="shop.nav.burger" @elseif($nvmIsRider) data-tour="rider.nav" @elseif($nvmIsProvider) data-tour="provider.nav" @endif @click="openMenu()" aria-label="เปิดเมนู" aria-controls="nvm-side" :aria-expanded="menuOpen">
+        <button class="nvm-ibtn nvm-top__burger {{ $nvmLearnFirst ? 'is-learn-first' : '' }}" type="button" @if($nvmIsSeller) data-tour="shop.nav.burger" @elseif($nvmIsRider) data-tour="rider.nav" @elseif($nvmIsProvider) data-tour="provider.nav" @elseif($nvmIsLead) data-tour="network.leadership.nav" @endif @click="openMenu()" aria-label="เปิดเมนู" aria-controls="nvm-side" :aria-expanded="menuOpen">
             <svg class="nvm-ico"><use href="#nvm-i-menu"/></svg>
         </button>
 
@@ -173,13 +180,19 @@
                             </span>
                         </div>
 
-                        @if($nvmCanAdmin || ($nvmCanSeller && ! $nvmIsSeller) || $nvmCanUser || $nvmCanRider || $nvmCanProvider)
+                        @if($nvmCanAdmin || ($nvmCanSeller && ! $nvmIsSeller) || $nvmCanUser || $nvmCanRider || $nvmCanProvider || $nvmCanCeo || $nvmCanZone)
                             <div class="nvm-drop__label nvm-latin">สลับแดชบอร์ด</div>
                             @if($nvmCanAdmin && $nvmRoute('admin.dashboard'))
                                 <a class="nvm-drop__item" href="{{ route('admin.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>หลังบ้านแอดมิน</a>
                             @endif
                             @if($nvmCanSeller && ! $nvmIsSeller && $nvmRoute('seller.dashboard'))
                                 <a class="nvm-drop__item" href="{{ route('seller.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>ร้านค้าของฉัน</a>
+                            @endif
+                            @if($nvmCanCeo)
+                                <a class="nvm-drop__item" href="{{ route('user.ceo.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-crown"/></svg>แผง CEO</a>
+                            @endif
+                            @if($nvmCanZone)
+                                <a class="nvm-drop__item" href="{{ route('user.zone-office.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>แผงผู้จัดการเขต</a>
                             @endif
                             @if($nvmCanRider && $nvmRoute('user.rider.dashboard'))
                                 <a class="nvm-drop__item" href="{{ route('user.rider.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>แผงไรเดอร์</a>
