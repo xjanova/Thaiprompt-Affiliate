@@ -3,7 +3,7 @@
 @section('title', 'มอบหมายงาน')
 
 @section('content')
-@php $old = array_map('intval', (array) old('to', $picked)); @endphp
+@php $old = array_values(array_intersect(array_map('intval', (array) old('to', $picked)), array_keys($names))); @endphp
 <div class="nvm-stack">
     <section class="ld-top"><div class="ld-top__head"><div><h1>มอบหมายงาน</h1><p>ผู้รับงานได้แจ้งเตือนทันที และรายงานผลกลับมาที่นี่</p></div><div class="ld-acts"><a class="nvm-btn nvm-btn--gold" href="#new-task">งานใหม่</a></div></div></section>
 

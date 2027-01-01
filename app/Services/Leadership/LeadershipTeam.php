@@ -35,7 +35,10 @@ class LeadershipTeam
     {
         $ids = $this->zones->approvedIds();
         if ($waiting) {
-            $ids = array_merge($ids, ZoneClaim::query()->distinct()->pluck('user_id')->all());
+            // กติกาเดียวกับสิทธิ์เข้าแผง (ZoneMapService::canManage) — คนที่เปิดแผงไม่ได้ต้องไม่ได้รับงาน
+            $ids = array_merge($ids, ZoneClaim::query()
+                ->when(! $this->zones->openToAll(), fn ($q) => $q->whereIn('user_id', $this->zones->holderIds()))
+                ->distinct()->pluck('user_id')->all());
         }
 
         return User::query()->whereIn('id', array_unique($ids))->whereNull('blocked_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
