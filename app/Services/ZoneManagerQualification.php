@@ -47,6 +47,9 @@ class ZoneManagerQualification
     /** เจ้าของสั่ง 2026-12-30: ต้องผ่านก่อนวันที่ 18 มกราคม 2570 */
     public const DEFAULT_DEADLINE = '2027-01-18';
 
+    /** ส่งข้อความเตือนผู้ถือเขตก่อนหมดเวลา — ปิดไว้จนกว่าเจ้าของจะอนุมัติข้อความ */
+    public const KEY_REMINDERS = 'zone_map.qualification_reminders';
+
     /** เวลาทำผลงาน (วัน) นับจากวันที่จองเขตแรกหลังสอบผ่าน — ใช้เมื่อไม่มีวันกำหนด หรือพ้นวันกำหนดแล้ว */
     public const DEFAULT_TRIAL_DAYS = 60;
 
@@ -77,6 +80,11 @@ class ZoneManagerQualification
     public static function enabled(): bool
     {
         return filter_var(Setting::get(self::KEY_ENABLED, true), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public static function remindersOn(): bool
+    {
+        return self::enabled() && filter_var(Setting::get(self::KEY_REMINDERS, false), FILTER_VALIDATE_BOOLEAN);
     }
 
     public static function minBills(): int
@@ -172,25 +180,53 @@ class ZoneManagerQualification
             return [];
         }
 
+        return array_map(
+            fn (array $row) => $row['cutoff'],
+            $this->unqualified($userIds, fn (Carbon $cutoff) => $cutoff->lte(now()))
+        );
+    }
+
+    /**
+     * ในกลุ่มคนที่ยังไม่ได้รับอนุมัตินี้ ใครยังไม่ผ่านแต่ยังมีเวลาเหลือ (ใช้เตือนก่อนปล่อยเขต)
+     *
+     * @param  array<int, int>  $userIds
+     * @return array<int, array{cutoff: Carbon, check: array<string, mixed>}>
+     */
+    public function upcoming(array $userIds): array
+    {
+        return self::enabled() && $userIds !== [] ? $this->unqualified($userIds, fn (Carbon $cutoff) => $cutoff->isFuture()) : [];
+    }
+
+    /**
+     * คนที่ยังไม่ผ่าน พร้อมเวลาที่เขตจะถูกปล่อย — การเตือนกับการปล่อยเขตใช้เงื่อนไขเดียวกันที่นี่
+     *
+     * @param  array<int, int>  $userIds
+     * @param  \Closure(Carbon): bool  $when
+     * @return array<int, array{cutoff: Carbon, check: array<string, mixed>}>
+     */
+    private function unqualified(array $userIds, \Closure $when): array
+    {
         $deadline = self::deadline();
         $candidates = ZoneManagerCandidate::query()->whereIn('user_id', $userIds)->get()->keyBy('user_id');
-        $out = [];
+        $cutoffs = [];
         foreach ($userIds as $userId) {
             $candidate = $candidates->get($userId);
             $cutoff = $candidate?->trial_started_at !== null ? $candidate->trial_ends_at : $deadline;
-            if ($cutoff !== null && $cutoff->lte(now())) {
-                $out[$userId] = $cutoff;
+            if ($cutoff !== null && $when($cutoff)) {
+                $cutoffs[$userId] = $cutoff;
             }
         }
 
-        $checks = $this->evaluate(array_keys($out));
-
-        return array_filter($out, function (int $userId) use ($checks, $candidates) {
+        $out = [];
+        foreach ($this->evaluate(array_keys($cutoffs)) as $userId => $check) {
             $candidate = $candidates->get($userId);
-            $passedBefore = $candidate?->passed_at !== null && $checks[$userId]['bills'] >= (int) $candidate->passed_bills;
+            $passedBefore = $candidate?->passed_at !== null && $check['bills'] >= (int) $candidate->passed_bills;
+            if (! $check['passed'] && ! $passedBefore) {
+                $out[$userId] = ['cutoff' => $cutoffs[$userId], 'check' => $check];
+            }
+        }
 
-            return ! $checks[$userId]['passed'] && ! $passedBefore;
-        }, ARRAY_FILTER_USE_KEY);
+        return $out;
     }
 
     /**
