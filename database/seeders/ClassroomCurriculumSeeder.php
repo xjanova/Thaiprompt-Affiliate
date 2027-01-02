@@ -32,7 +32,8 @@ class ClassroomCurriculumSeeder extends Seeder
      * (หมวดพื้นฐานมากับ migration extend_classroom_lms)
      */
     private const NEW_CATEGORIES = [
-        'ai-video' => ['name' => 'สร้างคอนเทนต์วิดีโอด้วย AI', 'icon' => '🎬', 'sort_order' => 5, 'is_active' => true],
+        'ai-video' => ['name' => 'สร้างคอนเทนต์วิดีโอด้วย AI', 'icon' => '🎬', 'sort_order' => 5, 'is_active' => true, 'is_extra' => true],
+        'sales-skill' => ['name' => 'เทคนิคการขาย', 'icon' => '💬', 'sort_order' => 6, 'is_active' => true, 'is_extra' => true],
     ];
 
     /**
@@ -73,7 +74,11 @@ class ClassroomCurriculumSeeder extends Seeder
             DB::transaction(function () use ($data, $categories, &$sort) {
                 $slug = $data['category'];
                 if (! isset($categories[$slug]) && isset(self::NEW_CATEGORIES[$slug])) {
-                    $categories[$slug] = ClassroomCategory::query()->firstOrCreate(['slug' => $slug], self::NEW_CATEGORIES[$slug])->id;
+                    $category = self::NEW_CATEGORIES[$slug];
+                    if (! Schema::hasColumn('classroom_categories', 'is_extra')) {
+                        unset($category['is_extra']);   // migration รุ่นก่อนเรียก seeder นี้ก่อนมีคอลัมน์
+                    }
+                    $categories[$slug] = ClassroomCategory::query()->firstOrCreate(['slug' => $slug], $category)->id;
                 }
 
                 $hasExam = ! empty($data['exam']);

@@ -59,7 +59,7 @@
                         <span class="nvm-pill nvm-pill--gold">สำหรับ{{ $courseFor }}</span>
                     @endif
                     <span class="nvm-pill nvm-pill--glass">{{ $course['category']['name'] ?? 'หลักสูตรทั่วไป' }}</span>
-                    <span class="nvm-pill nvm-pill--glass">ระดับ{{ $course['level_label'] }}</span>
+                    <span class="nvm-pill nvm-pill--glass">{{ $course['level_label'] }}</span>
                     @if(! empty($course['course_completed']))
                         <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>เรียนจบแล้ว</span>
                     @endif

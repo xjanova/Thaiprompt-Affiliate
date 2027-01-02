@@ -5,7 +5,6 @@
  */
 
 import { msUntil } from '@/utils/serverClock';
-import { TRAINING_ROLES, type TrainingRole } from '@/components/badges/trainingBadge';
 import type { ClassroomCourse, ClassroomLesson, QuizAnswers, QuizQuestion } from '@/services/api/classroomApi';
 import type { IconName } from '@/components/ui/iconPaths';
 import type { LmsAnswers, LmsAnswerValue, LmsLessonType, LmsLevel, LmsQuestionType } from './lmsApi';
@@ -179,16 +178,6 @@ export const answeredCount = (questions: readonly QuizQuestion[], answers: QuizA
 /** คะแนนความประพฤติที่จะได้ เช่น "+10 คะแนนความประพฤติ" (0 = ว่าง) */
 export const pointsLabel = (points: number): string =>
   Number.isFinite(points) && points > 0 ? `+${Math.round(points)} คะแนนความประพฤติ` : '';
-
-/** เรียงหลักสูตร: บทบาทของผู้ใช้ขึ้นก่อน แล้วตามลำดับ ร้าน → ไรเดอร์ → ผู้ซื้อ (ไม่รู้จักบทบาท = ท้ายสุด) */
-export const orderCourses = <T extends Pick<ClassroomCourse, 'role' | 'id'>>(courses: readonly T[], myRoles: readonly TrainingRole[]): T[] => {
-  const rank = (c: T): number => {
-    const base = c.role ? TRAINING_ROLES.indexOf(c.role) : 99;
-    const mine = c.role && myRoles.includes(c.role) ? 0 : 10;
-    return mine + base;
-  };
-  return [...courses].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
-};
 
 export type CourseStatus = 'certified' | 'needs_refresh' | 'quiz_ready' | 'in_progress' | 'not_started';
 
@@ -391,18 +380,6 @@ const CATEGORY_ICON_BY_SLUG: Record<string, IconName> = {
 /** ไอคอนเส้นของหมวด (ไม่รู้จัก = หนังสือ) */
 export const categoryIconName = (slug: string | null | undefined): IconName =>
   (slug && CATEGORY_ICON_BY_SLUG[slug]) || 'book-open';
-
-/** ไอคอนเส้นของกลุ่มผู้เรียน (2026-12-20: ร้านค้า / ไรเดอร์ / ผู้ซื้อ / พาร์ทเนอร์) */
-const AUDIENCE_ICON: Record<string, IconName> = {
-  market: 'basket',
-  seller: 'storefront',
-  rider: 'moped',
-  buyer: 'shopping-bag',
-  partner: 'handshake',
-};
-
-export const audienceIconName = (key: string | null | undefined): IconName =>
-  (key && AUDIENCE_ICON[key]) || 'users-three';
 
 /** "เรียนต่อเนื่อง 3 วัน" (0 = "ยังไม่เริ่มนับ") */
 export const streakLabel = (days: number): string =>

@@ -5,6 +5,7 @@
  * prefix /api/v1/classroom · ทุกคำตอบ {success, data, message, code?} · ทุกฟิลด์ผ่านตัวแปลง (ค่าหาย = ค่าปลอดภัย)
  *
  *   GET  /classroom/catalog?audience=&category=&q=&mine=1  → กลุ่มผู้เรียน + หมวด + หลักสูตรทั่วไป
+ *   GET  /classroom/shelves?q=               → ชั้นเรียน: ระดับ → กลุ่มอาชีพ → หลักสูตร (ชุดเดียวกับหน้าเว็บ)
  *   GET  /classroom/my                           → สรุป XP/เลเวล/ตรา/ใบประกาศ + คอร์สที่ลงทะเบียน
  *   POST /classroom/courses/{id}/enroll          → รายละเอียดหลักสูตร
  *   GET  /classroom/lessons/{id}                 → บทเรียนเต็ม (เปิดแล้ว server เริ่มนับเวลาอ่านบทความ)
@@ -273,6 +274,42 @@ export interface LmsCatalog {
   audiences: LmsAudience[];
   categories: LmsCategory[];
   courses: LmsCourseSummary[];
+}
+
+/** หลักสูตรในชั้นเรียน (GET /classroom/shelves) */
+export interface LmsShelfCourse extends LmsCourseSummary {
+  /** ชื่อระดับที่หลักสูตรนี้อยู่ เช่น "ขั้นต้น" */
+  shelf_label: string;
+  /** ผู้ใช้คนนี้ต้องสอบผ่านก่อนเปิดร้าน/รับงาน */
+  required: boolean;
+}
+
+export interface LmsShelfGroup {
+  key: string;
+  label: string;
+  hint: string;
+  image: string | null;
+  /** ทุกหลักสูตรของกลุ่ม */
+  course_ids: number[];
+  /** เฉพาะหลักสูตรที่กลุ่มนี้เป็นกลุ่มหลัก — ใช้ตอนดูทั้งหมด จะได้ไม่เห็นซ้ำ */
+  home_ids: number[];
+}
+
+export interface LmsShelfLevel {
+  key: string;
+  label: string;
+  hint: string;
+  image: string | null;
+  course_count: number;
+  completed_count: number;
+  groups: LmsShelfGroup[];
+}
+
+export interface LmsShelves {
+  levels: LmsShelfLevel[];
+  courses: LmsShelfCourse[];
+  /** ผลค้นหาจากทุกระดับ · null = ไม่ได้ค้น */
+  results: number[] | null;
 }
 
 /** ถ้วยเกียรติยศของสายที่เรียนผ่าน (server: CourseHonours) */
@@ -704,6 +741,63 @@ export const withoutPartnerCourses = (catalog: LmsCatalog): LmsCatalog => ({
   courses: catalog.courses.filter((c) => c.audience !== 'partner'),
 });
 
+/**
+ * ตัดชั้นเรียนให้เหลือเฉพาะกลุ่มและหลักสูตรที่แสดงได้ แล้วนับใหม่ (กลุ่ม/ระดับที่ว่าง = ไม่แสดง)
+ * hidden = กลุ่มที่ไม่แสดง เช่น build Play ไม่มีเรื่องเครือข่าย
+ */
+const trimShelves = (shelves: LmsShelves, hidden: readonly string[]): LmsShelves => {
+  const courses = shelves.courses.filter((c) => !hidden.includes(c.audience));
+  const byId = new Map(courses.map((c) => [c.id, c]));
+  const known = (ids: number[]) => ids.filter((id) => byId.has(id));
+  const levels = shelves.levels
+    .map((level) => {
+      const groups = level.groups
+        .filter((g) => !hidden.includes(g.key))
+        .map((g) => ({ ...g, course_ids: known(g.course_ids), home_ids: known(g.home_ids) }))
+        .filter((g) => g.course_ids.length > 0);
+      const ids = [...new Set(groups.flatMap((g) => g.course_ids))];
+      return { ...level, groups, course_count: ids.length, completed_count: ids.filter((id) => byId.get(id)?.course_completed).length };
+    })
+    .filter((level) => level.groups.length > 0);
+  return { levels, courses, results: shelves.results ? known(shelves.results) : null };
+};
+
+/** ตัดเรื่องเครือข่าย (นักธุรกิจ ผู้จัดการเขต) ออก — ใช้กับ build Play */
+export const withoutNetworkShelves = (shelves: LmsShelves): LmsShelves => trimShelves(shelves, ['partner', 'zone']);
+
+const idList = (raw: unknown): number[] =>
+  (Array.isArray(raw) ? raw : []).map(posIdOrNull).filter((id): id is number => id !== null);
+
+const shelfHead = (raw: any): { key: string; label: string; hint: string; image: string | null } => ({
+  key: str(raw?.key) ?? '',
+  label: str(raw?.label) ?? '',
+  hint: str(raw?.hint) ?? '',
+  image: httpsOrNull(raw?.image),
+});
+
+export const normalizeShelves = (raw: any): LmsShelves => {
+  const list = (value: unknown): any[] => (Array.isArray(value) ? value : []);
+  return trimShelves(
+    {
+      courses: list(raw?.courses)
+        .map((c) => ({ ...normalizeCourseSummary(c), shelf_label: str(c?.shelf_label) ?? '', required: isTruthyFlag(c?.required) }))
+        .filter((c) => c.id > 0),
+      levels: list(raw?.levels)
+        .map((l) => ({
+          ...shelfHead(l),
+          course_count: 0,
+          completed_count: 0,
+          groups: list(l?.groups)
+            .map((g) => ({ ...shelfHead(g), course_ids: idList(g?.course_ids), home_ids: idList(g?.home_ids) }))
+            .filter((g) => g.key !== '' && g.label !== ''),
+        }))
+        .filter((l) => l.key !== '' && l.label !== ''),
+      results: Array.isArray(raw?.results) ? idList(raw.results) : null,
+    },
+    []
+  );
+};
+
 export const normalizeAchievements = (raw: any): LmsAchievements => ({
   summary: normalizeSummary(raw?.summary),
   badges: (Array.isArray(raw?.badges) ? raw.badges : [])
@@ -758,6 +852,15 @@ export const getLmsCatalog = async (
   return mapResult(await apiGet<any>(`${BASE}/catalog`, params), (raw) => {
     const catalog = normalizeCatalog(raw);
     return isFeatureEnabled('NETWORK_CONTENT_ENABLED') ? catalog : withoutPartnerCourses(catalog);
+  });
+};
+
+/** GET /classroom/shelves — q = ค้นทุกระดับพร้อมกัน (ได้ results) */
+export const getLmsShelves = async (q: string = ''): Promise<ApiResult<LmsShelves>> => {
+  const words = q.trim().slice(0, 100);
+  return mapResult(await apiGet<any>(`${BASE}/shelves`, words ? { q: words } : {}), (raw) => {
+    const shelves = normalizeShelves(raw);
+    return isFeatureEnabled('NETWORK_CONTENT_ENABLED') ? shelves : withoutNetworkShelves(shelves);
   });
 };
 

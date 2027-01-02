@@ -215,7 +215,7 @@ class ClassroomPathCurriculumTest extends TestCase
         $this->assertSame([], $service->build([]));
     }
 
-    public function test_classroom_home_shows_the_map_and_keeps_it_when_filtering(): void
+    public function test_classroom_home_shows_shelves_by_level_and_group(): void
     {
         (new ClassroomSeeder)->run();
         (new ClassroomCurriculumSeeder)->run();
@@ -223,18 +223,18 @@ class ClassroomPathCurriculumTest extends TestCase
         $first = ClassroomCourse::query()->where('seed_key', 'path-heart')->firstOrFail();
 
         $this->actingAs($user)->get(route('user.classroom.index'))->assertOk()
-            ->assertSee('คุณอยากไปทางไหน')
-            ->assertSee('เส้นทางนักธุรกิจ')
+            ->assertSee(['ขั้นต้น', 'ขั้นกลาง', 'ขั้นสูง', 'เสริมความรู้'])
+            ->assertSee(['ไรเดอร์', 'คนซื้อ', 'คนขาย', 'นักธุรกิจ', 'ผู้จัดการเขต'])
             ->assertSee('เริ่มเรียนบทแรก')
             ->assertSee('images/classroom/eve-teacher.webp', false)
             ->assertDontSee('สำหรับพาร์ทเนอร์');
 
-        // กรองจนไม่เจอหลักสูตร แผนที่ยังครบ · กลุ่มในลิงก์กำหนดแท็บที่เปิด · ค่ามั่วไม่พัง
-        $this->actingAs($user)->get(route('user.classroom.index', ['q' => 'ไม่มีหลักสูตรนี้แน่นอน', 'audience' => 'seller']))->assertOk()
-            ->assertSee('ไม่พบหลักสูตรที่ตรงกับการค้นหา')
-            ->assertSee('เส้นทางไรเดอร์')
-            ->assertSee("path: 'seller'", false);
-        $this->actingAs($user)->get(route('user.classroom.index').'?audience[]=x&q[]=y&category[]=z')->assertOk();
+        // ค้นไม่เจอบอกตรงๆ · ลิงก์เดิมที่ส่ง audience มาเปิดกลุ่มให้ถูก · ค่ามั่วไม่พัง
+        $this->actingAs($user)->get(route('user.classroom.index', ['q' => 'ไม่มีหลักสูตรนี้แน่นอน']))->assertOk()
+            ->assertSee('ไม่พบหลักสูตรที่ตรงกับการค้นหา');
+        $this->actingAs($user)->get(route('user.classroom.index', ['audience' => 'market']))->assertOk()
+            ->assertSee("group: 'seller'", false);
+        $this->actingAs($user)->get(route('user.classroom.index').'?audience[]=x&q[]=y&category[]=z&level[]=a&group[]=b')->assertOk();
 
         // เปิดบทแรกแล้วปุ่มหลักเปลี่ยนเป็นเรียนต่อ
         $lesson = $first->activeLessons()->firstOrFail();
@@ -244,6 +244,38 @@ class ClassroomPathCurriculumTest extends TestCase
         $this->actingAs($user)->get(route('user.classroom.index'))->assertOk()
             ->assertSee('ค้างไว้ที่')
             ->assertSee(route('user.classroom.lesson', $lesson->id), false);
+    }
+
+    public function test_shelves_place_every_course_once_and_match_the_app_api(): void
+    {
+        (new ClassroomSeeder)->run();
+        (new ClassroomCurriculumSeeder)->run();
+        $user = User::factory()->create(['role' => 'user']);
+
+        $data = $this->actingAs($user, 'sanctum')->getJson('/api/v1/classroom/shelves')->assertOk()->json('data');
+        $this->assertSame(['beginner', 'intermediate', 'advanced', 'extra'], array_column($data['levels'], 'key'));
+        $this->assertNull($data['results']);
+
+        $home = [];
+        foreach ($data['levels'] as $level) {
+            $this->assertFileExists(public_path('images/classroom/levels/'.$level['key'].'.webp'));
+            foreach ($level['groups'] as $group) {
+                $this->assertNotEmpty($group['course_ids']);
+                $this->assertSame([], array_diff($group['home_ids'], $group['course_ids']));
+                $this->assertStringNotContainsString('icons/book.webp', $group['image'], $group['key'].' ต้องมีภาพของตัวเอง');
+                $home = [...$home, ...$group['home_ids']];
+            }
+        }
+        sort($home);
+        $all = ClassroomCourse::query()->active()->orderBy('id')->pluck('id')->all();
+        $this->assertSame($all, $home, 'ทุกหลักสูตรต้องหาเจอ และเห็นครั้งเดียวในมุมมองทั้งหมด');
+
+        // ผู้จัดการเขตเห็นครบทุกหลักสูตรที่เกณฑ์เขตบังคับ
+        $zone = collect($data['levels'])->flatMap(fn ($l) => $l['groups'])->where('key', 'zone')->pluck('course_ids')->flatten()->sort()->values()->all();
+        $this->assertSame(app(\App\Services\ZoneManagerQualification::class)->requiredCourses()->pluck('id')->sort()->values()->all(), $zone);
+
+        $found = $this->actingAs($user, 'sanctum')->getJson('/api/v1/classroom/shelves?q='.urlencode('ไรเดอร์ ขั้นต้น'))->assertOk()->json('data.results');
+        $this->assertNotEmpty($found);
     }
 
     public function test_seeded_courses_have_covers_and_the_path_course_leads_the_catalog(): void

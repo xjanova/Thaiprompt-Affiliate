@@ -445,6 +445,30 @@ class ClassroomPresenter
     }
 
     /**
+     * 🗄️ ข้อมูลการ์ดของคอร์สทุกชนิดในชั้นเรียน (ClassroomShelves) — จบแล้ว = เรียนครบ หรือสอบผ่านคอร์สอบรม
+     *
+     * @param  Collection<int, ClassroomCourse>  $courses  โหลด activeLessons + category มาแล้ว
+     * @return array<int, array<string, mixed>> course_id => ข้อมูล
+     */
+    public function shelfCourses(User $user, Collection $courses): array
+    {
+        $progress = $this->progressFor($user, $courses->flatMap(fn (ClassroomCourse $c) => $c->activeLessons->pluck('id'))->all());
+        $enrollments = ClassroomEnrollment::query()->where('user_id', $user->id)->get()->keyBy('course_id');
+        $certs = ClassroomCertification::query()->where('user_id', $user->id)->get()->keyBy('role');
+
+        $out = [];
+        foreach ($courses as $course) {
+            $cert = $course->isRoleTraining() ? $certs->get($course->role) : null;
+            $out[(int) $course->id] = $this->courseSummary($course, $progress, $cert) + [
+                'enrolled' => $enrollments->has($course->id),
+                'course_completed' => $cert !== null || $enrollments->get($course->id)?->completed_at !== null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * 📖 คอร์สที่ลงทะเบียนไว้ทั้งหมด (ทุกชนิด) เรียงตามที่เรียนล่าสุด
      *
      * @return array<int, array<string, mixed>>

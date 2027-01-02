@@ -39,7 +39,6 @@ import {
   lessonWatchPct,
   missingAnswersMessage,
   nextLessonOf,
-  orderCourses,
   playerWindow,
   pointsLabel,
 } from '../classroomLogic';
@@ -199,18 +198,6 @@ describe('หลักสูตร', () => {
     expect(pointsLabel(10)).toBe('+10 คะแนนความประพฤติ');
     expect(pointsLabel(5)).toBe('+5 คะแนนความประพฤติ');
     expect(pointsLabel(0)).toBe('');
-  });
-
-  it('orderCourses: บทบาทของผู้ใช้ขึ้นก่อน แล้วตามลำดับมาตรฐาน · บทบาทไม่รู้จักท้ายสุด', () => {
-    const courses = [
-      { id: 1, role: 'buyer' as const },
-      { id: 2, role: null },
-      { id: 3, role: 'seller' as const },
-      { id: 4, role: 'rider' as const },
-    ];
-    expect(orderCourses(courses, []).map((c) => c.id)).toEqual([3, 4, 1, 2]);
-    expect(orderCourses(courses, ['rider']).map((c) => c.id)).toEqual([4, 3, 1, 2]);
-    expect(orderCourses(courses, ['rider', 'seller']).map((c) => c.id)).toEqual([3, 4, 1, 2]);
   });
 
   it('courseStatus', () => {

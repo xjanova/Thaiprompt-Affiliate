@@ -56,8 +56,8 @@ class ClassroomCourse extends Model
     public const GATE_ROLES = [self::ROLE_SELLER, self::ROLE_RIDER];
 
     public const LEVELS = [
-        'beginner' => 'เริ่มต้น',
-        'intermediate' => 'กลาง',
+        'beginner' => 'ขั้นต้น',
+        'intermediate' => 'ขั้นกลาง',
         'advanced' => 'ขั้นสูง',
     ];
 
@@ -259,7 +259,7 @@ class ClassroomCourse extends Model
 
     public function levelLabel(): string
     {
-        return self::LEVELS[$this->level ?? 'beginner'] ?? 'เริ่มต้น';
+        return self::LEVELS[$this->level ?? 'beginner'] ?? self::LEVELS['beginner'];
     }
 
     /**

@@ -58,7 +58,7 @@ class ClassroomCategoryController extends Controller
     }
 
     /**
-     * @return array{name: string, slug: string, icon: string|null, sort_order: int, is_active: bool}
+     * @return array{name: string, slug: string, icon: string|null, sort_order: int, is_active: bool, is_extra: bool}
      */
     private function validated(Request $request, string $bag, ?ClassroomCategory $category = null): array
     {
@@ -71,6 +71,7 @@ class ClassroomCategoryController extends Controller
             'icon' => 'nullable|string|max:16',
             'sort_order' => 'nullable|integer|min:0|max:9999',
             'is_active' => 'sometimes|boolean',
+            'is_extra' => 'sometimes|boolean',
         ], [
             'name.required' => 'กรุณากรอกชื่อหมวด',
             'name.max' => 'ชื่อหมวดยาวเกิน 100 ตัวอักษร',
@@ -99,6 +100,7 @@ class ClassroomCategoryController extends Controller
             'icon' => $request->filled('icon') ? trim((string) $request->input('icon')) : null,
             'sort_order' => (int) $request->input('sort_order', 0),
             'is_active' => $request->boolean('is_active', true),
+            'is_extra' => $request->boolean('is_extra', (bool) $category?->is_extra),
         ];
     }
 

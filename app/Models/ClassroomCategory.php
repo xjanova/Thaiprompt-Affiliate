@@ -15,16 +15,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $icon อีโมจิ
  * @property int $sort_order
  * @property bool $is_active
+ * @property bool $is_extra อยู่ชั้นเสริมความรู้ (ClassroomShelves)
  */
 class ClassroomCategory extends Model
 {
     protected $table = 'classroom_categories';
 
-    protected $fillable = ['name', 'slug', 'icon', 'sort_order', 'is_active'];
+    protected $fillable = ['name', 'slug', 'icon', 'sort_order', 'is_active', 'is_extra'];
 
     protected $casts = [
         'sort_order' => 'integer',
         'is_active' => 'boolean',
+        'is_extra' => 'boolean',
     ];
 
     public function courses(): HasMany

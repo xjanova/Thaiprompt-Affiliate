@@ -3,7 +3,6 @@
  *
  * - ProgressBar      : แถบความคืบหน้าทอง (มีเส้นเป้าได้ เช่น 90% = ดูจบ)
  * - RoleArt          : ภาพ 3D ประจำบทบาท (ร้าน = store · ไรเดอร์ = scooter · ผู้ซื้อ = bag)
- * - CourseCard       : การ์ดหลักสูตรในหน้าห้องเรียน
  * - TrainingInviteCard : การ์ดชวนอบรมบนแดชบอร์ดไรเดอร์/ร้าน + แบนเนอร์ผู้ซื้อในหน้าโปรไฟล์
  *   (ผ่านแล้ว = ไม่แสดง · server ยังไม่มีห้องเรียน/ไม่มีหลักสูตรของบทบาทนั้น = ไม่แสดง)
  */
@@ -13,16 +12,14 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { Text } from '@/components/ui/Text';
-import { BrandArt, Card3D, Icon, Pill, type BrandArtName } from '@/components/ui';
+import { BrandArt, Card3D, Icon, type BrandArtName } from '@/components/ui';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { TRAINING_ROLE_NAME, parseTrainingBadges, type TrainingRole } from '@/components/badges/trainingBadge';
 import { useAuthStore } from '@/stores/authStore';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import type { ClassroomCourse } from '@/services/api/classroomApi';
-import { formatThaiDateTime } from '@/components/shop/helpers';
 import { loadClassroomCourses, peekClassroomCourses } from './classroomCache';
 import {
-  COURSE_STATUS_LOOK,
   courseProgressPct,
   courseStatus,
   formatThaiDuration,
@@ -101,107 +98,6 @@ export const RoleArt: React.FC<{ role: TrainingRole | null; size?: number }> = (
   const { colors } = useTheme();
   if (!role) return <Icon name="graduation-cap" size={size * 0.6} color={colors.goldDeep} />;
   return <BrandArt name={ROLE_ART[role]} size={size} />;
-};
-
-// =====================================================
-// การ์ดหลักสูตร (หน้าห้องเรียน)
-// =====================================================
-
-export interface CourseCardProps {
-  course: ClassroomCourse;
-  /** บทบาทของผู้ใช้เอง → ป้าย "บทบาทของคุณ" + ขอบทอง */
-  mine?: boolean;
-  onPress: () => void;
-}
-
-export const CourseCard: React.FC<CourseCardProps> = ({ course, mine = false, onPress }) => {
-  const { colors } = useTheme();
-  const status = courseStatus(course);
-  const look = COURSE_STATUS_LOOK[status];
-  const pct = courseProgressPct(course);
-  const roleName = course.role ? TRAINING_ROLE_NAME[course.role] : null;
-  const points = pointsLabel(course.points_reward);
-  const certifiedDate = formatThaiDateTime(course.certified_at, false);
-
-  return (
-    <Card3D
-      onPress={onPress}
-      gradientBorder={mine}
-      padding={spacing.lg}
-      style={styles.courseCard}
-      accessibilityLabel={`${course.title} ${look.label}${roleName ? ` หลักสูตร${roleName}` : ''}`}
-      accessibilityHint="เปิดรายละเอียดหลักสูตร"
-    >
-      <View style={styles.courseTop}>
-        <View style={[styles.artTile, { backgroundColor: mine ? colors.goldSoft : colors.navySoft }]}>
-          <RoleArt role={course.role} size={50} />
-        </View>
-        <View style={styles.flex}>
-          <View style={styles.pillRow}>
-            {mine && <Pill label="บทบาทของคุณ" tone="gold" icon="crown-simple" />}
-            <Pill label={look.label} tone={look.tone} />
-          </View>
-          <Text numberOfLines={2} style={[typography.h3, styles.courseTitle, { color: colors.textStrong }]}>
-            {course.title}
-          </Text>
-        </View>
-      </View>
-
-      {!!course.description && (
-        <Text numberOfLines={2} style={[typography.bodySm, styles.gapTop, { color: colors.textMuted }]}>
-          {course.description}
-        </Text>
-      )}
-
-      <View style={[styles.metaRow, styles.gapTop]}>
-        <View style={styles.metaItem}>
-          <Icon name="play-circle" size={15} color={colors.textMuted} />
-          <Text style={[typography.caption, { color: colors.textMuted }]}>
-            {course.lesson_count} บท{course.total_seconds > 0 ? ` · ${formatThaiDuration(course.total_seconds)}` : ''}
-          </Text>
-        </View>
-        {course.question_count > 0 && (
-          <View style={styles.metaItem}>
-            <Icon name="exam" size={15} color={colors.textMuted} />
-            <Text style={[typography.caption, { color: colors.textMuted }]}>
-              แบบทดสอบ {course.question_count} ข้อ{course.pass_score > 0 ? ` (ผ่าน ${course.pass_score})` : ''}
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {status === 'certified' ? (
-        <View style={[styles.certRow, { backgroundColor: colors.successSoft }]}>
-          <TrainingSeal size={26} label={`ผ่านการอบรม${roleName ?? ''}`} />
-          <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-            ได้รับตรา "ผ่านการอบรม" แล้ว{certifiedDate ? ` เมื่อ ${certifiedDate}` : ''}
-          </Text>
-        </View>
-      ) : status === 'needs_refresh' ? (
-        <View style={[styles.certRow, { backgroundColor: colors.warningSoft }]}>
-          <TrainingSeal size={26} needsRefresh compact label={`ผ่านการอบรม${roleName ?? ''}`} />
-          <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-            กฎมีการปรับปรุง ดูบทเรียนใหม่และทำแบบทดสอบอีกครั้งเพื่อต่ออายุตรา
-          </Text>
-        </View>
-      ) : (
-        <View style={styles.gapTop}>
-          <View style={styles.progressHead}>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>
-              ดูแล้ว {Math.min(course.completed_lessons, course.lesson_count)}/{course.lesson_count} บท
-            </Text>
-            {!!points && (
-              <View style={styles.metaItem}>
-                <Icon name="star" size={13} color={colors.goldDeep} weight="fill" />
-                <Text style={[typography.caption, { color: colors.goldDeep }]}>{points}</Text>
-              </View>
-            )}
-          </View>
-          <ProgressBar pct={pct} style={styles.progressGap} accessibilityLabel={`ความคืบหน้า ${pct} เปอร์เซ็นต์`} />
-        </View>
-      )}
-    </Card3D>
-  );
 };
 
 // =====================================================
@@ -354,60 +250,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: 2,
     marginLeft: -1,
-  },
-  courseCard: {
-    marginBottom: spacing.md,
-  },
-  courseTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  artTile: {
-    width: 64,
-    height: 64,
-    borderRadius: radii.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  courseTitle: {
-    marginTop: spacing.xs,
-  },
-  gapTop: {
-    marginTop: spacing.md,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: spacing.lg,
-    rowGap: spacing.xs,
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  certRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    padding: spacing.sm + 2,
-    borderRadius: radii.md,
-  },
-  progressHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  progressGap: {
-    marginTop: spacing.xs + 2,
   },
   bannerRow: {
     flexDirection: 'row',
