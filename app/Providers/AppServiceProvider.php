@@ -387,10 +387,8 @@ class AppServiceProvider extends ServiceProvider
             'prefix' => config('passport.path', 'oauth'),
             'as' => 'passport.',
         ], function () {
-            // เซิร์ฟเวอร์ของเว็บในเครือแลก code แทนลูกค้าทุกคนจาก IP เดียว (จันทรา รังไทยพร้อม TPIX) 60/นาทีจึงไม่พอ
-            // เดาไม่ได้อยู่แล้ว: ต้องมีทั้ง client secret และ code ที่ใช้ได้ครั้งเดียว
             Route::post('/token', [SocialAccessTokenController::class, 'issueToken'])
-                ->middleware('throttle:600,1')
+                ->middleware('throttle')
                 ->name('token');
 
             Route::get('/authorize', [AuthorizationController::class, 'authorize'])
