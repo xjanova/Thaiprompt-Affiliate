@@ -28,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $multi_device ไอดีเดียวเข้าห้องพร้อมกันได้หลายเครื่อง
  * @property bool $spotlight จอใหญ่ตามคนที่กำลังพูด ทุกคนเห็นเหมือนกัน
  * @property array<string, mixed>|null $clip คลิป YouTube ที่กำลังฉาย (โครงสร้างอยู่ที่ MeetingClips)
+ * @property array<string, mixed>|null $activities โพล วงล้อ และจับเวลาพูด (โครงสร้างอยู่ที่ MeetingActivities)
+ * @property \Carbon\Carbon|null $reminded_at ส่งแจ้งเตือนก่อนประชุมแล้ว
  */
 class MeetingRoom extends Model
 {
@@ -54,7 +56,7 @@ class MeetingRoom extends Model
     protected $fillable = [
         'code', 'host_id', 'title', 'starts_at', 'status', 'theme', 'duration_minutes', 'expected_people',
         'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked', 'multi_device', 'spotlight',
-        'slides_path', 'slides_name', 'slides_page', 'slides_showing', 'clip', 'started_at', 'ended_at',
+        'slides_path', 'slides_name', 'slides_page', 'slides_showing', 'clip', 'activities', 'reminded_at', 'started_at', 'ended_at',
     ];
 
     protected $attributes = [
@@ -78,6 +80,8 @@ class MeetingRoom extends Model
         'slides_showing' => 'boolean',
         'slides_page' => 'integer',
         'clip' => 'array',
+        'activities' => 'array',
+        'reminded_at' => 'datetime',
     ];
 
     public function getRouteKeyName(): string
@@ -157,6 +161,11 @@ class MeetingRoom extends Model
         ] : null;
         // รายการที่ฉายไปแล้วใช้สุ่มฝั่งเซิร์ฟเวอร์เท่านั้น
         $state['clip'] = $this->clip ? array_diff_key($this->clip, ['seen' => 1]) : null;
+        foreach (['poll', 'draw', 'timer'] as $key) {
+            $state[$key] = $this->activities[$key] ?? null;
+        }
+        // ชื่อคนที่ได้ไปแล้ว (ไม่ส่งไอดี) แสดงเฉพาะตอนวงล้ออยู่บนจอ
+        $state['won'] = $state['draw'] ? array_slice(array_column($this->activities['won'] ?? [], 'name'), -10) : [];
 
         return $state;
     }

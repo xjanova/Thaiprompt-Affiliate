@@ -32,12 +32,12 @@ export class SoundMeter {
         return Math.min(1, peak);
     }
 
-    /** เสียงเตือนสั้น ๆ เบา ๆ: hand = ยกมือ (ขึ้นสูง) · door = มีคนรอหน้าห้อง (ลงต่ำ) */
+    /** เสียงเตือนสั้น ๆ เบา ๆ: hand = ยกมือ (ขึ้นสูง) · door = มีคนรอหน้าห้อง (ลงต่ำ) · time = หมดเวลาพูด · win = วงล้อหยุด */
     chime(kind) {
         this.#ctx ??= new AudioContext();
         const ctx = this.#ctx;
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-        (kind === 'door' ? [784, 587] : [659, 880]).forEach((hz, i) => {
+        ({ door: [784, 587], time: [880, 880, 880], win: [523, 659, 784, 1047] }[kind] || [659, 880]).forEach((hz, i) => {
             const at = ctx.currentTime + i * .16;
             const tone = ctx.createOscillator();
             const gain = ctx.createGain();

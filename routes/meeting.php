@@ -6,6 +6,7 @@
  *   /meeting/{code}     ลิงก์เชิญ = หน้าห้อง (สมาชิกที่ล็อกอินแล้ว)
  */
 
+use App\Http\Controllers\Meeting\MeetingActivityController;
 use App\Http\Controllers\Meeting\MeetingCalendarController;
 use App\Http\Controllers\Meeting\MeetingClipController;
 use App\Http\Controllers\Meeting\MeetingControlController;
@@ -28,6 +29,8 @@ Route::middleware('auth')->prefix('meeting')->name('meeting.')->controller(Meeti
         Route::post('/join', 'join')->middleware('throttle:60,1,meeting-join')->name('join');
         Route::post('/connected', 'connected')->middleware('throttle:60,1,meeting-connected')->name('connected');
         Route::post('/hand', 'hand')->middleware('throttle:30,1,meeting-hand')->name('hand');
+        Route::post('/vote', [MeetingActivityController::class, 'vote'])->middleware('throttle:40,1,meeting-vote')->name('vote');
+        Route::post('/remind', [MeetingActivityController::class, 'remind'])->middleware('throttle:10,1,meeting-remind')->name('remind');
         Route::get('/slides', 'slides')->name('slides');
         Route::get('/attendance', 'attendance')->middleware('throttle:30,1,meeting-attendance')->name('attendance');
         Route::get('/team', [MeetingCalendarController::class, 'teamList'])->middleware('throttle:60,1,meeting-team')->name('team');
@@ -44,6 +47,7 @@ Route::middleware('auth')->prefix('meeting')->name('meeting.')->controller(Meeti
             Route::post('/slides', 'uploadSlides')->name('slides.upload');
             Route::get('/clips', [MeetingClipController::class, 'index'])->name('clips');
             Route::post('/clip', [MeetingClipController::class, 'command'])->name('clip');
+            Route::post('/activity', [MeetingActivityController::class, 'command'])->name('activity');
             Route::post('/end', 'end')->name('end');
         });
     });

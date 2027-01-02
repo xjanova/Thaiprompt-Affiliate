@@ -54,6 +54,8 @@ export function clipPlayer({ api, part }) {
         clipTouch: APPLE_TOUCH,
 
         setClipClock(now) { if (now) offset = now - Date.now(); },
+        /** เวลาเซิร์ฟเวอร์ตอนนี้ (มิลลิวินาที) */
+        serverNow() { return Date.now() + offset; },
         clipTarget() {
             const c = this.state.clip;
             return c.paused ? c.pos : c.pos + Math.max(0, Date.now() + offset - c.at) / 1000;

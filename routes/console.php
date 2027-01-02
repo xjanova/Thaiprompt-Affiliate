@@ -67,6 +67,14 @@ Schedule::command('hive:status')
     ->name('hive-status')
     ->runInBackground();
 
+// 📅 (2027-01-03) เตือนก่อนประชุม 15 นาที เข้ากล่องแจ้งเตือนและแอป (ไม่ใช้โควตา LINE)
+Schedule::command('meeting:remind')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('meeting-remind')
+    ->runInBackground();
+
 // เฝ้าราคาต้นทางผ่าน API ทางการของ Lazada (ไม่เปิดหน้าเว็บ) ชิ้นที่ขยับส่งให้ Chrome ตรวจราคาจริงก่อน
 Schedule::command('sourcing:watch')
     ->hourlyAt(7)

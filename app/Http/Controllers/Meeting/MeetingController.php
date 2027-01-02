@@ -8,7 +8,9 @@ use App\Models\MeetingParticipant;
 use App\Models\MeetingRoom;
 use App\Services\Meeting\LiveKitClient;
 use App\Services\Meeting\MeetingAccess;
+use App\Services\Meeting\MeetingActivities;
 use App\Services\Meeting\MeetingClips;
+use App\Services\Meeting\MeetingReminders;
 use App\Services\Meeting\MeetingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,6 +32,7 @@ class MeetingController extends Controller
         private readonly MeetingService $meetings,
         private readonly MeetingAccess $access,
         private readonly LiveKitClient $relay,
+        private readonly MeetingActivities $activities,
     ) {}
 
     /** ห้องของฉัน + ฟอร์มสร้างห้อง (ผู้ดูแลระบบสูงสุด CEO ผู้จัดการเขต) */
@@ -105,7 +108,7 @@ class MeetingController extends Controller
     }
 
     /** หน้าห้องประชุม (เริ่มที่หน้าเตรียมกล้องและไมค์) */
-    public function show(Request $request, MeetingRoom $room): View
+    public function show(Request $request, MeetingRoom $room, MeetingReminders $reminders): View
     {
         $participant = $this->meetings->participantFor($room, $request->user());
 
@@ -129,6 +132,8 @@ class MeetingController extends Controller
                 'startsAt' => $room->starts_at?->locale('th')->translatedFormat('j M').($room->starts_at ? ' '.$room->starts_at->format('H:i').' น.' : ''),
                 // เหลืออีกกี่วินาทีถึงเวลานัด (นับจากเวลาเซิร์ฟเวอร์ นาฬิกาเครื่องผู้ใช้เพี้ยนก็ไม่ผิด)
                 'opensIn' => $room->starts_at ? max(0, $room->starts_at->timestamp - now()->timestamp) : 0,
+                // ปุ่มเตือนก่อนเริ่ม: null = ไม่ต้องมีปุ่ม · true = ตั้งไว้แล้ว
+                'remind' => $reminders->canKeep($room) ? $reminders->kept($room, $request->user()) : null,
                 'slidesMaxMb' => (int) round(config('meeting.slides_max_kb') / 1024),
             ],
         ]);
@@ -188,7 +193,8 @@ class MeetingController extends Controller
             return response()->json(['state' => 'error', 'message' => 'ต่อเครื่องประชุมไม่ได้ ลองใหม่อีกครั้ง'], 503);
         }
 
-        return response()->json(['state' => 'admitted', 'role' => $participant->role, 'room' => $room->fresh()->sharedState(), 'now' => MeetingClips::now()] + $pass);
+        return response()->json(['state' => 'admitted', 'role' => $participant->role, 'room' => $room->fresh()->sharedState(), 'now' => MeetingClips::now(),
+            'vote' => $this->activities->myVote($room, $participant)] + $pass);
     }
 
     /** เรียกหลังเชื่อมต่อสำเร็จ ตรวจเครื่องที่เข้ากับรีเลย์ก่อนลงเวลา */
@@ -244,6 +250,7 @@ class MeetingController extends Controller
     public function waiting(Request $request, MeetingRoom $room): JsonResponse
     {
         $this->moderatorOf($request, $room);
+        $this->activities->flushVotes($room);
         $rows = $room->participants()->with('user')->where('state', MeetingParticipant::WAITING)
             ->where('asked_at', '>', now()->subHours(3))->oldest('asked_at')->limit(100)->get();
 

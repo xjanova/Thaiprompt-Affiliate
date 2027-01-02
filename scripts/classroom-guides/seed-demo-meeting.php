@@ -8,15 +8,17 @@
  *   php scripts/classroom-guides/seed-demo-meeting.php --ids=/path/meeting.json
  *   แล้วรัน node scripts/classroom-guides/capture-meeting.cjs --base=http://127.0.0.1:8790 --ids=/path/meeting.json
  *
- * สร้าง: หัวห้อง 2 บัญชี (ผู้จัดการเขต) สมาชิก 6 คน และห้องตัวอย่าง (ทั่วไป · ต้องรออนุมัติ · มีสไลด์ · ต้องยกมือขอพูด · สปอตไลต์ · บันทึก)
+ * สร้าง: หัวห้อง 2 บัญชี (ผู้จัดการเขต) สมาชิก 6 คน และห้องตัวอย่าง (ทั่วไป · ต้องรออนุมัติ · มีสไลด์ · ต้องยกมือขอพูด · สปอตไลต์ · บันทึก · โพล · วงล้อ · จับเวลา · นัดพรุ่งนี้)
  * ชื่อทุกคนเป็นชื่อสมมติ รหัสผ่านทุกบัญชี demo-pass-1234 — รันซ้ำได้ (ลบห้องเก่าของหัวห้องตัวอย่างก่อน)
  */
 
+use App\Models\MeetingLimit;
 use App\Models\MeetingParticipant;
 use App\Models\MeetingRoom;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\GpSplitService;
+use App\Services\Meeting\MeetingActivities;
 use App\Services\Meeting\MeetingService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -63,6 +65,8 @@ Setting::set(GpSplitService::KEY_KEYMEN_USER_IDS, json_encode([$opener->id, $hos
 Cache::flush();
 
 MeetingRoom::query()->whereIn('host_id', [$opener->id, $host->id])->get()->each->delete();
+// ห้องตัวอย่างเปิดวันเดียวกันหลายห้อง เกินโควตาต่อวันที่ตั้งมา
+MeetingLimit::current()->update(['daily_rooms' => 50]);
 
 $ids = ['rooms' => [], 'people' => [], 'names' => ['host' => $host->name] + array_map(fn (User $u) => $u->name, $members)];
 $meetings = app(MeetingService::class);
@@ -75,6 +79,10 @@ foreach ([
     'spot' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
     'record' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
     'file' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
+    'poll' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
+    'wheel' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
+    'timer' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
+    'later' => ['title' => 'ประชุมทีมประจำสัปดาห์', 'starts_at' => now()->addDay()->setTime(19, 0)],
     'main' => ['title' => 'ประชุมทีมประจำสัปดาห์'],
 ] as $key => $over) {
     $room = $meetings->create($host, array_merge($base, $over));
@@ -90,6 +98,14 @@ foreach ([
             'user_id' => $user->id, 'state' => $waiting ? MeetingParticipant::WAITING : MeetingParticipant::ADMITTED, 'asked_at' => now(),
         ])->id;
     }
+}
+
+// โพลที่เปิดอยู่และมีคนโหวตไปบ้างแล้ว
+$activities = app(MeetingActivities::class);
+$pollRoom = MeetingRoom::where('code', $ids['rooms']['poll'])->firstOrFail();
+$activities->startPoll($pollRoom, 'ประชุมครั้งหน้าวันไหนดี', ['วันเสาร์เช้า', 'วันเสาร์บ่าย', 'วันอาทิตย์เช้า']);
+foreach (['mali' => 0, 'thana' => 0, 'pim' => 2, 'wira' => 1] as $name => $choice) {
+    $activities->vote($pollRoom, MeetingParticipant::findOrFail($ids['people']['poll'][$name]), $pollRoom->activities['poll']['id'], $choice);
 }
 
 file_put_contents($idsPath, json_encode($ids, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
