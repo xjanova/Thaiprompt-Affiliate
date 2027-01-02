@@ -270,6 +270,49 @@ class FortuneCommission extends Model
         };
     }
 
+    /**
+     * รหัสเหตุผลที่ยอดเข้ากระเป๋ากลางแทนผู้แนะนำ (null = จ่ายให้ผู้แนะนำตามปกติ)
+     *
+     * อ่านจาก [CENTRAL_FALLBACK:...] ที่ FortuneCommissionService::payToCentralWallet ใส่ใน notes
+     */
+    public function getCentralReasonCodeAttribute(): ?string
+    {
+        return preg_match('/\[CENTRAL_FALLBACK:([a-z_]+)\]/', (string) $this->notes, $m) ? $m[1] : null;
+    }
+
+    /**
+     * เหตุผลที่เข้ากระเป๋ากลาง ภาษาที่แอดมินอ่านเข้าใจ (null = ไม่ใช่รายการกระเป๋ากลาง)
+     */
+    public function getCentralReasonAttribute(): ?string
+    {
+        $code = $this->central_reason_code;
+
+        return match ($code) {
+            null => null,
+            'no_referrer' => 'ลูกค้าไม่มีผู้แนะนำ',
+            'sponsor_missing' => 'ไม่พบบัญชีผู้แนะนำ',
+            'sponsor_inactive' => 'ตำแหน่งผู้แนะนำถูกปิดหรือไม่มีสิทธิ์รับ',
+            'sponsor_no_paid_bill' => 'ผู้แนะนำยังไม่เคยมีบิลที่ชำระแล้ว',
+            'no_grandparent' => 'ผู้แนะนำไม่มีผู้แนะนำชั้นบน',
+            'grandparent_missing' => 'ไม่พบบัญชีผู้แนะนำชั้นบน',
+            'grandparent_inactive' => 'ตำแหน่งผู้แนะนำชั้นบนถูกปิดหรือไม่มีสิทธิ์รับ',
+            'grandparent_no_paid_bill' => 'ผู้แนะนำชั้นบนยังไม่เคยมีบิลที่ชำระแล้ว',
+            default => "ไม่มีผู้มีสิทธิ์รับ ({$code})",
+        };
+    }
+
+    /**
+     * ชื่อผู้รับสำหรับแสดงผล — กระเป๋ากลางขึ้นว่า "กระเป๋ากลาง", บัญชีที่ไม่ได้ตั้งชื่อใช้เลขผู้ใช้แทนช่องว่าง
+     */
+    public function getRecipientNameAttribute(): string
+    {
+        if ($this->central_reason_code !== null) {
+            return 'กระเป๋ากลาง';
+        }
+
+        return trim((string) $this->user?->name) ?: "ผู้ใช้ #{$this->user_id}";
+    }
+
     // ===== สถานะ Management Methods =====
 
     /**

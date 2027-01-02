@@ -86,7 +86,7 @@
                 <tbody>
                     @forelse($commissions as $c)
                         <tr>
-                            <td data-label="ผู้รับ"><span>{{ Str::limit($c->user?->name ?? '—', 20) }}<span class="sub">{{ $c->user?->email }}</span></span></td>
+                            <td data-label="ผู้รับ"><x-royal.fortune-recipient :commission="$c" /></td>
                             <td data-label="จากผู้ใช้">{{ Str::limit($c->fromUser?->name ?? '—', 20) }}</td>
                             <td data-label="บิล" class="tr-num">#{{ $c->fortune_reading_id ?? '—' }}</td>
                             <td data-label="ชั้น"><span class="tr-pill">{{ $c->level === 1 ? 'L1 สายตรง' : 'L2 หลาน' }}</span></td>
@@ -141,7 +141,9 @@ window.fortuneShowCommissionDetail = function (id) {
             const who = (u) => u ? `${esc(u.name)}<span class="tr-hint block">${esc(u.email)}</span>` : '-';
             content.innerHTML = '<dl class="tr-dl">'
                 + row('ID / สถานะ', `#${esc(d.id)} — ${esc(d.status_name)}`)
-                + row('ผู้รับคอมมิชชัน', who(d.user))
+                + row('ผู้รับคอมมิชชัน', d.central_reason
+                    ? `<span class="tr-pill is-info"><i class="fas fa-building-columns" aria-hidden="true"></i>${esc(d.recipient_name)}</span><span class="tr-hint block">${esc(d.central_reason)}</span><span class="tr-hint block">${esc(d.user?.email)}</span>`
+                    : who(d.user ? { ...d.user, name: d.recipient_name } : null))
                 + row('จากผู้ใช้ (คนดูดวง)', who(d.from_user))
                 + row('ชั้น', `L${esc(d.level)} (${esc(d.level_name)})`)
                 + row('ประเภท / อัตรา', d.commission_type === 'percent' ? esc(d.commission_rate) + '%' : '฿' + esc(d.commission_rate))
