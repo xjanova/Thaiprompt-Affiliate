@@ -40,6 +40,11 @@ Route::middleware(['auth:api-oauth', 'scopes:kyc', 'throttle:60,1,oauth-kyc'])
     ->get('/oauth/kyc', [\App\Http\Controllers\Api\OAuthKycStatusController::class, 'show'])
     ->name('api.oauth.kyc');
 
+// 🐝 (2027-01-02) ล็อกอินชุมชนรังไทยพร้อม (tphive.thaiprompt.online) — GET /api/oauth/hive
+Route::middleware(['auth:api-oauth', 'scopes:hive', 'throttle:60,1,oauth-hive'])
+    ->get('/oauth/hive', [\App\Http\Controllers\Api\OAuthHiveController::class, 'show'])
+    ->name('api.oauth.hive');
+
 // Webhooks (no CSRF, no auth)
 // LINE Webhook with rate limiting and signature verification
 Route::post('/webhook/line', [LineWebhookController::class, 'handle'])

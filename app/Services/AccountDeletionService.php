@@ -539,6 +539,15 @@ class AccountDeletionService
             // ไม่ถือว่าพัง — คำสั่ง profile-photo:purge-cache ล้างให้ภายใน 2 วัน
         }
 
+        // 🐝 (2027-01-02) ให้ชุมชนรังไทยพร้อมลบข้อมูลของคนนี้ด้วย (งานในคิว ลองซ้ำเองถ้าปลายทางล่ม)
+        if (\App\Jobs\NotifyHiveAccountDeleted::enabled()) {
+            try {
+                \App\Jobs\NotifyHiveAccountDeleted::dispatch((int) $user->id);
+            } catch (\Throwable $e) {
+                Log::error('Hive account-deleted webhook not queued', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+            }
+        }
+
         return $ref;
     }
 
