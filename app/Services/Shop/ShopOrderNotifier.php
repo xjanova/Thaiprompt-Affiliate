@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * แจ้งเตือนของระบบร้านค้า (CC-08 / SHOP-12)
  *
- * - ผู้ขาย: มีออเดอร์ที่ต้องทำ (จ่ายแล้ว / COD) · ผู้ซื้อยกเลิก
+ * - ผู้ขาย: มีออเดอร์ที่ต้องทำ (จ่ายแล้ว / COD) · ผู้ซื้อยกเลิก · ผู้ซื้อยืนยันรับของแล้ว
  * - ผู้ซื้อ: สถานะออเดอร์เปลี่ยน (ร้านยืนยัน, จัดส่ง, ส่งถึง, ยกเลิก, คืนเงิน, ชำระเงินสำเร็จ)
  *
  * ทุกแจ้งเตือนเขียนกล่องแจ้งเตือนในระบบผ่าน NotificationService::create ซึ่งส่งต่อเข้าแอป + Expo push ให้เอง
@@ -110,7 +110,7 @@ class ShopOrderNotifier
     /**
      * แจ้งผู้ขายทุกคนในออเดอร์ (ครั้งเดียวต่อเหตุการณ์)
      *
-     * @param  string  $kind  new | paid | cancelled_by_buyer | cancelled_no_rider | courier_accepted | courier_left
+     * @param  string  $kind  new | paid | cancelled_by_buyer | cancelled_no_rider | courier_accepted | courier_left | buyer_received
      *                        (ต่อท้ายด้วย ":อะไรก็ได้" = นับเป็นคนละครั้ง เช่น courier_accepted:{booking})
      */
     public function notifySellers(Order $order, string $kind): void
@@ -142,6 +142,11 @@ class ShopOrderNotifier
                 'cancelled_no_rider' => [
                     'ยกเลิกคำสั่งซื้อ: ไม่มีไรเดอร์รับงาน',
                     "คำสั่งซื้อ #{$order->order_number} ถูกระบบยกเลิกเพราะหาไรเดอร์ไม่ได้ตามเวลาที่กำหนด คืนเงินลูกค้าแล้ว กรุณาหยุดเตรียม/จัดส่งสินค้า",
+                ],
+                // ผู้ซื้อกดยืนยันรับของ → งานของร้านจบแล้ว
+                'buyer_received' => [
+                    'ลูกค้าได้รับของแล้ว',
+                    "คำสั่งซื้อ #{$order->order_number} สำเร็จแล้ว ลูกค้ากดยืนยันรับสินค้าเรียบร้อย ดูยอดที่ร้านได้รับในหน้าคำสั่งซื้อ",
                 ],
                 // 📦 ส่งของด่วน
                 'courier_accepted' => [
@@ -179,7 +184,8 @@ class ShopOrderNotifier
                         ] + ($dedupeKind === 'actionable' ? ['voice' => 'seller_new_order'] : []),
                         url('/seller/orders/'.$order->id),
                         'ดูคำสั่งซื้อ',
-                        'high'
+                        // งานจบแล้ว ร้านไม่ต้องรีบทำอะไร
+                        $kind === 'buyer_received' ? 'normal' : 'high'
                     );
 
                     // อีเมลแจ้งร้าน (เข้าคิว) เฉพาะออเดอร์ใหม่

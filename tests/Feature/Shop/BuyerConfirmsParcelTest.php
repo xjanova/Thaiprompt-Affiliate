@@ -81,15 +81,28 @@ class BuyerConfirmsParcelTest extends TestCase
         $this->assertSame('completed', $order->fresh()->status);
         $deliveredAt = $order->fresh()->delivered_at;
         $this->assertNotNull($deliveredAt, 'วันพักเงินร้านนับจากตอนนี้');
+        $this->assertSame(1, $this->receivedNotices($order), 'ร้านต้องรู้ว่าลูกค้าได้ของแล้ว');
         // กดซ้ำ = ตอบสำเร็จเหมือนเดิม ไม่ขยับวันส่งถึง
         $this->travel(1)->days();
         $this->postJson('/api/v1/orders/'.$order->id.'/confirm-received')->assertOk();
         $this->assertTrue($deliveredAt->equalTo($order->fresh()->delivered_at));
+        $this->assertSame(1, $this->receivedNotices($order), 'กดซ้ำไม่แจ้งซ้ำ');
 
         $web = $this->order();
         $this->actingAs($this->buyer)->get(route('orders.show', $web->id))->assertOk()->assertSee(route('orders.confirm-received', $web->id));
         $this->post(route('orders.confirm-received', $web->id))->assertRedirect();
         $this->assertSame('completed', $web->fresh()->status);
+        $this->assertSame(1, $this->receivedNotices($web));
+    }
+
+    /** จำนวนแจ้งเตือน "ลูกค้าได้รับของแล้ว" ที่ร้านของออเดอร์นี้ได้รับ */
+    private function receivedNotices(Order $order): int
+    {
+        return \App\Models\Notification::whereIn('user_id', $order->sellerIds())
+            ->where('type', 'shop_order')
+            ->where('data->event', 'buyer_received')
+            ->where('data->order_id', $order->id)
+            ->count();
     }
 
     public function test_orders_with_their_own_handover_or_no_money_cannot_be_confirmed_this_way(): void
