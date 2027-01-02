@@ -154,6 +154,8 @@ class AppServiceProvider extends ServiceProvider
             //   ส่งแค่ "ผ่าน/ไม่ผ่าน + วันที่" — ไม่มีเลขบัตร ชื่อ วันเกิด หรือรูป (ดู OAuthKycStatusController)
             //   ข้อความนี้คือสิ่งที่ลูกค้าเห็นบนหน้าขออนุญาต — แก้แล้วต้องตรงกับที่ส่งจริงเสมอ
             'kyc' => 'ดูผลการยืนยันตัวตน (ผ่านหรือยัง และวันที่ผ่าน) — ไม่รวมเลขบัตร ชื่อ วันเกิด หรือรูปถ่าย',
+            // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — ไม่ส่งชื่อ เบอร์ หรืออีเมล (ดู OAuthHiveController)
+            'hive' => 'เข้าใช้รังไทยพร้อม (รหัสบัญชี ยืนยันตัวแล้วหรือยัง และสิทธิ์ทีมงาน) — ไม่รวมชื่อ เบอร์ หรืออีเมล',
         ]);
         Passport::setDefaultScope(['read', 'profile', 'email']);
         Passport::tokensExpireIn(now()->addDays(15));
@@ -385,8 +387,10 @@ class AppServiceProvider extends ServiceProvider
             'prefix' => config('passport.path', 'oauth'),
             'as' => 'passport.',
         ], function () {
+            // เซิร์ฟเวอร์ของเว็บในเครือแลก code แทนลูกค้าทุกคนจาก IP เดียว (จันทรา รังไทยพร้อม TPIX) 60/นาทีจึงไม่พอ
+            // เดาไม่ได้อยู่แล้ว: ต้องมีทั้ง client secret และ code ที่ใช้ได้ครั้งเดียว
             Route::post('/token', [SocialAccessTokenController::class, 'issueToken'])
-                ->middleware('throttle')
+                ->middleware('throttle:600,1')
                 ->name('token');
 
             Route::get('/authorize', [AuthorizationController::class, 'authorize'])
