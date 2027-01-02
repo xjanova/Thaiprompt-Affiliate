@@ -50,6 +50,11 @@ Route::post('/hive/cards', \App\Http\Controllers\Api\HiveCardController::class)
     ->middleware('throttle:600,1,hive-cards')
     ->name('api.hive.cards');
 
+// 🐝 (2027-01-02) รังไทยพร้อมถามว่าใครเป็นทีมงาน ทุก 5 นาที — ตรวจลายเซ็นในตัวควบคุม
+Route::post('/hive/staff', \App\Http\Controllers\Api\HiveStaffController::class)
+    ->middleware('throttle:60,1,hive-staff')
+    ->name('api.hive.staff');
+
 // Webhooks (no CSRF, no auth)
 // LINE Webhook with rate limiting and signature verification
 Route::post('/webhook/line', [LineWebhookController::class, 'handle'])
