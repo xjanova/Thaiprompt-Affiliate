@@ -748,6 +748,19 @@ return [
 
         // ───────────────────────────── สื่อสารและ AI ─────────────────────────────
 
+        // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — รังยังไม่เปิดสาธารณะ = เห็นเฉพาะซูเปอร์แอดมิน (App\Support\HiveLink)
+        [
+            'id' => 'hive',
+            'section' => 'comms',
+            'label' => 'รังไทยพร้อม',
+            'icon' => 'fas fa-people-group',
+            'route' => 'hive.enter',
+            'order' => 700,
+            'permissions' => [],
+            'condition' => 'hiveVisible',
+            'strict_condition' => true,
+        ],
+
         [
             'id' => 'line-oa',
             'section' => 'comms',
@@ -992,6 +1005,18 @@ return [
             'route' => 'seller.dashboard',
             'order' => 0,
             'permissions' => [],
+        ],
+
+        // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — รังยังไม่เปิดสาธารณะ = เห็นเฉพาะซูเปอร์แอดมิน (App\Support\HiveLink)
+        [
+            'id' => 'hive',
+            'label' => 'รังไทยพร้อม',
+            'icon' => '🐝',
+            'route' => 'hive.enter',
+            'order' => 0,
+            'permissions' => [],
+            'condition' => 'hiveVisible',
+            'strict_condition' => true,
         ],
 
         // ✅ (2026-09-25 · SELLER-10 / GAP-07) เปิดเมนู "การตลาด" กลับ — สร้าง view V4 ของ
@@ -1282,6 +1307,18 @@ return [
             'permissions' => [],
         ],
 
+        // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — รังยังไม่เปิดสาธารณะ = เห็นเฉพาะซูเปอร์แอดมิน (App\Support\HiveLink)
+        [
+            'id' => 'hive',
+            'label' => 'รังไทยพร้อม',
+            'icon' => '🐝',
+            'route' => 'hive.enter',
+            'order' => 0,
+            'permissions' => [],
+            'condition' => 'hiveVisible',
+            'strict_condition' => true,
+        ],
+
         // 👑 (2027-01-01) ทางเข้าแผงบริหาร — เห็นเฉพาะคนที่มีสิทธิ์
         [
             'id' => 'ceo-panel',
@@ -1569,6 +1606,18 @@ return [
             'permissions' => [],
         ],
 
+        // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — รังยังไม่เปิดสาธารณะ = เห็นเฉพาะซูเปอร์แอดมิน (App\Support\HiveLink)
+        [
+            'id' => 'hive',
+            'label' => 'รังไทยพร้อม',
+            'icon' => 'fas fa-people-group',
+            'route' => 'hive.enter',
+            'order' => 1,
+            'permissions' => [],
+            'condition' => 'hiveVisible',
+            'strict_condition' => true,
+        ],
+
         // 🧰 ทางเข้าแผงผู้รับงานช่างและบริการ /provider (เมนูของแผงอยู่ที่กลุ่ม 'provider' ด้านล่าง) — ยังไม่สมัครไปหน้าสมัคร / รอตรวจไปหน้าสถานะเอง
         [
             'id' => 'provider',
@@ -1577,6 +1626,18 @@ return [
             'route' => 'provider.dashboard',
             'order' => 7.52,
             'permissions' => [],
+        ],
+
+        // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — รังยังไม่เปิดสาธารณะ = เห็นเฉพาะซูเปอร์แอดมิน (App\Support\HiveLink)
+        [
+            'id' => 'hive',
+            'label' => 'รังไทยพร้อม',
+            'icon' => 'fas fa-people-group',
+            'route' => 'hive.enter',
+            'order' => 1,
+            'permissions' => [],
+            'condition' => 'hiveVisible',
+            'strict_condition' => true,
         ],
 
         // 🚩 (2026-12-19) รายชื่อที่บล็อก + รายงานที่ส่ง/ที่โดน (ผู้ซื้อ · ร้าน · ไรเดอร์)

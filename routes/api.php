@@ -45,6 +45,11 @@ Route::middleware(['auth:api-oauth', 'scopes:hive', 'throttle:60,1,oauth-hive'])
     ->get('/oauth/hive', [\App\Http\Controllers\Api\OAuthHiveController::class, 'show'])
     ->name('api.oauth.hive');
 
+// 🐝 (2027-01-02) รังไทยพร้อมถามข้อมูลสินค้า/ร้าน/ไลฟ์/คอร์สที่สมาชิกแนบ — ตรวจลายเซ็นในตัวควบคุม
+Route::post('/hive/cards', \App\Http\Controllers\Api\HiveCardController::class)
+    ->middleware('throttle:600,1,hive-cards')
+    ->name('api.hive.cards');
+
 // Webhooks (no CSRF, no auth)
 // LINE Webhook with rate limiting and signature verification
 Route::post('/webhook/line', [LineWebhookController::class, 'handle'])

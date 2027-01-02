@@ -249,6 +249,10 @@ class MenuService
                 // เปิดห้องประชุมได้: ผู้ดูแลระบบสูงสุด · CEO · ผู้จัดการเขตที่อนุมัติแล้ว
                 return app(\App\Services\Meeting\MeetingAccess::class)->canHost($user);
 
+            case 'hiveVisible':
+                // 🐝 รังไทยพร้อม: เปิดสาธารณะแล้ว = ทุกคน · ยังไม่เปิด = ซูเปอร์แอดมิน
+                return \App\Support\HiveLink::visibleTo($user);
+
             case 'directPaymentOffered':
                 // รับชำระเงินตรง: ซ่อนจนกว่าจะมีแพ็กเกจร้านที่เปิดสิทธิ์นี้
                 return DirectPayment::offered();

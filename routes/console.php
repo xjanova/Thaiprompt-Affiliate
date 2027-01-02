@@ -59,6 +59,14 @@ Schedule::command('sourcing:plan')
     ->name('sourcing-plan')
     ->runInBackground();
 
+// 🐝 (2027-01-02) รังไทยพร้อมเปิดสาธารณะแล้วหรือยัง — ปุ่มเข้ารังบนเว็บหลักอ่านค่านี้
+Schedule::command('hive:status')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('hive-status')
+    ->runInBackground();
+
 // เฝ้าราคาต้นทางผ่าน API ทางการของ Lazada (ไม่เปิดหน้าเว็บ) ชิ้นที่ขยับส่งให้ Chrome ตรวจราคาจริงก่อน
 Schedule::command('sourcing:watch')
     ->hourlyAt(7)

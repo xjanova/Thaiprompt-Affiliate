@@ -531,6 +531,7 @@ class EvePageContext
                     'ceo_panel' => LeadershipPanel::isCeo($user),
                     'zone_panel' => LeadershipPanel::canOpenZone($user),
                     'meeting_host' => app(MeetingAccess::class)->canHost($user),
+                    'hive' => \App\Support\HiveLink::visibleTo($user),
                     'not_seller' => $user->role !== 'seller',
                     'bot_package' => VendorStore::userHasBotPackage($user),
                     'rider' => $this->riderStatus($user->id) !== null,

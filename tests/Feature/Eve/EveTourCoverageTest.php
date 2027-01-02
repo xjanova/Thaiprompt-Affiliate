@@ -28,6 +28,7 @@ class EveTourCoverageTest extends TestCase
         'chatbot.marketplace.my-rentals',     // พาไป my-rentals.index
         'chatbot.marketplace.my-earnings',    // พาไป owner-dashboard.earnings
         'taladsod.followed-shops',            // ข้อมูลดิบ หน้าจริงอยู่ที่ตลาดไทยพร้อมหน้าแรก
+        'hive.enter',                         // พาไปเว็บรังไทยพร้อม (tphive) ไม่มีหน้าบนเว็บนี้
     ];
 
     /** จอในแอปที่ไม่มีบทสอน พร้อมเหตุผล */
