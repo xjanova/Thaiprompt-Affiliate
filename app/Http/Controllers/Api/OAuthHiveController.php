@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Rider\RiderSocialService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -12,8 +13,11 @@ use Illuminate\Http\Request;
  *
  * auth: Passport guard 'api-oauth' + scope `hive`
  *
- * 🔒 PDPA — ชุมชนให้สมาชิกตั้งชื่อเล่นเอง จึงไม่ต้องรู้ว่าเป็นใคร:
- *   ✗ ชื่อ / เบอร์ / อีเมล / รูป / รหัสสมาชิก / ตำแหน่ง / รายได้
+ * เจ้าของสั่ง (2027-01-02): กดจากไทยพร้อมแล้วเข้ารังด้วยโปรไฟล์เดิมทันที จึงส่งชื่อย่อกับรูปไปตั้งต้นให้ (สมาชิกเปลี่ยนในรังได้)
+ *
+ * 🔒 PDPA — ส่งเท่าที่ใช้ตั้งโปรไฟล์:
+ *   ✗ นามสกุลเต็ม / เบอร์ / อีเมล / รหัสสมาชิก / ตำแหน่ง / รายได้
+ *   ✓ ชื่อต้น + อักษรแรกของนามสกุล · รูปโปรไฟล์ (เฉพาะที่ตั้งไว้จริง)
  *   ✓ รหัสผู้ใช้ · มีหลักฐานว่าเป็นคนจริงไหม (ยืนยันเบอร์ หรือผูก LINE หรือผ่าน eKYC — ใช้ตอนตั้งกลุ่ม) · เป็นทีมงานไหม · บัญชีใช้งานได้ไหม
  */
 class OAuthHiveController extends Controller
@@ -27,6 +31,8 @@ class OAuthHiveController extends Controller
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
+        $picture = filled($user->profile_picture) || filled($user->line_picture_url) ? $user->profile_picture_url : null;
+
         return response()->json([
             'sub' => (string) $user->id,
             'verified' => $user->phone_verified_at !== null
@@ -34,6 +40,8 @@ class OAuthHiveController extends Controller
                 || $user->kyc_status === 'approved',
             'is_staff' => $user->isSuperAdmin(),
             'active' => ! $user->isSuspended() && ! $user->isAnonymized(),
+            'name' => filled($user->name) ? RiderSocialService::displayName($user->name) : null,
+            'picture' => $picture !== null && ! str_contains($picture, 'ui-avatars.com') ? $picture : null,
         ]);
     }
 }

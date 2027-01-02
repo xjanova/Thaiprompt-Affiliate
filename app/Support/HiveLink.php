@@ -21,10 +21,19 @@ class HiveLink
         return rtrim((string) config('services.hive.url'), '/');
     }
 
-    /** ปลายทางของปุ่ม: ล็อกอินด้วยบัญชีไทยพร้อมให้เอง แล้วเข้าหน้าแรกของรัง */
-    public static function enterUrl(): string
+    /**
+     * ปลายทางของปุ่ม: ล็อกอินด้วยบัญชีไทยพร้อมให้เอง แล้วเข้าหน้าแรกของรัง
+     *
+     * who = รอยของบัญชีที่กด รังใช้เทียบว่าเซสชันที่ค้างอยู่เป็นคนเดียวกันไหม (เครื่องที่ใช้หลายคน) ใช้แทนการล็อกอินไม่ได้
+     */
+    public static function enterUrl(?User $user = null): string
     {
-        return self::url().'/login?next=/';
+        $secret = (string) config('services.hive.webhook_secret');
+        $who = $user !== null && $secret !== ''
+            ? '&who='.substr(hash_hmac('sha256', 'who.'.$user->id, $secret), 0, 32)
+            : '';
+
+        return self::url().'/login?next=/'.$who;
     }
 
     public static function isOpen(): bool

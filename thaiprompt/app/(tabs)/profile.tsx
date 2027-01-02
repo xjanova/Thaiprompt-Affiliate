@@ -745,6 +745,16 @@ export default function ProfileScreen() {
                 }}
               />
             )}
+            {user?.hive === true && (
+              <MenuRow
+                icon="users-three"
+                title="รังไทยพร้อม"
+                subtitle="ชุมชนของเรา เข้าด้วยโปรไฟล์นี้ได้ทันที"
+                onPress={() => {
+                  openWebsite('/hive').catch(() => {});
+                }}
+              />
+            )}
             <MenuRow
               icon="calendar"
               title="ปฏิทินห้องประชุม"

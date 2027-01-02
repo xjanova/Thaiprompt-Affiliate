@@ -166,6 +166,8 @@ class AuthController extends Controller
                 'verified' => $user->isKycVerified(),
                 // 🎓 (2026-10-13) ป้าย "ผ่านการอบรม" ต่อบทบาท {seller, rider, buyer} (ยังไม่ผ่าน = null)
                 'training_badges' => \App\Services\Classroom\TrainingBadge::allFor($user),
+                // 🐝 เห็นปุ่มเข้ารังไทยพร้อมไหม (กติกาเดียวกับเว็บ)
+                'hive' => \App\Support\HiveLink::visibleTo($user),
             ]),
         ]);
     }

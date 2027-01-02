@@ -393,7 +393,7 @@ Route::get('/app/download', [\App\Http\Controllers\AppDownloadController::class,
 Route::view('/app/intro', 'app.intro-player')->name('app.intro');
 
 // 🐝 (2027-01-02) ปุ่ม/เมนูเข้าชุมชนรังไทยพร้อม — ล็อกอินด้วยบัญชีไทยพร้อมให้เอง
-Route::get('/hive', fn () => redirect()->away(\App\Support\HiveLink::enterUrl()))->name('hive.enter');
+Route::get('/hive', fn () => redirect()->away(\App\Support\HiveLink::enterUrl(auth()->user())))->name('hive.enter');
 
 // ตัวกลางนับคลิกลิงก์ affiliate → ส่งต่อไป Lazada (302)
 // ⚠️ นี่คือหลักฐานชิ้นเดียวที่บอกได้ว่า "ลูกค้าคนไหนของเราเป็นคนพาไปซื้อ"
