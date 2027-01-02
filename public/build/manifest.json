@@ -49,12 +49,12 @@
     "isEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-DQGQptaN.css",
+    "file": "assets/app-C-QF_I2c.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/css/meeting.css": {
-    "file": "assets/meeting-CxGLOWN0.css",
+    "file": "assets/meeting-Bb0cwEsm.css",
     "src": "resources/css/meeting.css",
     "isEntry": true
   },
@@ -98,7 +98,7 @@
     ]
   },
   "resources/js/meeting/room.js": {
-    "file": "assets/room-Z7QpNDU2.js",
+    "file": "assets/room-DpSBqT9s.js",
     "name": "room",
     "src": "resources/js/meeting/room.js",
     "isEntry": true,

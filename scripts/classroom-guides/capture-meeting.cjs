@@ -13,7 +13,7 @@
  *
  * shot ในไฟล์คู่มือ: account · room (ห้องตัวอย่าง) หรือ url · view (phone|desktop) · enter (เข้าไปในห้องแล้ว)
  *   people = คนในห้อง เช่น "mali+mic" "host+mic+speaking" "thana+hand" "host+screen+sound" "host+rec" (กำลังบันทึก) "somchai@pc+mic" (อีกเครื่องของไอดีเดียวกัน)
- *   do = สิ่งที่ทำก่อนถ่าย: { click } { fill: [ช่อง, ค่า] } { pdf: ช่องไฟล์ } { hand: true } { rec: "on" | "off" } { wait: มิลลิวินาที } { top: ตัวเลือก, px }
+ *   do = สิ่งที่ทำก่อนถ่าย: { click } { fill: [ช่อง, ค่า] } { select: [ช่อง, ชื่อตัวเลือก] } { pdf: ช่องไฟล์ } { hand: true } { rec: "on" | "off" } { wait: มิลลิวินาที } { top: ตัวเลือก, px }
  */
 const fs = require('fs');
 const http = require('http');
@@ -181,11 +181,14 @@ function fakeDevices({ phone }) {
         await page.locator('button:has-text("เข้าห้อง").primary').first().click();
         await page.waitForSelector('.mt-dock', { timeout: 20000 });
         inRoom.add(await page.evaluate(() => window.__stageRoom.localParticipant.identity));
+        // วงล้อสุ่มจากคนที่รีเลย์บอกว่าอยู่ในห้อง
+        people.forEach((p) => inRoom.add(person(p, room).identity));
         await page.waitForTimeout(1500);
       }
       for (const op of step.shot.do || []) {
         if (op.click) await page.locator(op.click).filter({ visible: true }).first().click({ timeout: 25000 });
         if (op.fill) await page.locator(op.fill[0]).first().fill(op.fill[1]);
+        if (op.select) await page.locator(op.select[0]).filter({ visible: true }).first().selectOption({ label: op.select[1] });
         if (op.pdf) await page.locator(op.pdf).setInputFiles({ name: 'ประชุมทีม.pdf', mimeType: 'application/pdf', buffer: pdf });
         // เซิร์ฟเวอร์บันทึกแล้ว รีเลย์จริงจะกระจายสถานะมือให้ทุกเครื่อง — ตรงนี้แจ้งแทน
         if (op.hand) await page.evaluate(() => { const r = window.__stageRoom; r.localParticipant.attributes = { hand: '1' }; r.emit('participantAttributesChanged'); });

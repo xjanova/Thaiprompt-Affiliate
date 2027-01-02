@@ -5,6 +5,7 @@ namespace App\Services\Meeting;
 use App\Models\MeetingLimit;
 use App\Models\MeetingParticipant;
 use App\Models\MeetingRoom;
+use App\Models\MeetingVote;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
@@ -458,8 +459,9 @@ class MeetingService
             $slides = $current->slides_path;
             $current->update([
                 'status' => MeetingRoom::STATUS_ENDED, 'ended_at' => now(),
-                'slides_path' => null, 'slides_name' => null, 'slides_showing' => false, 'clip' => null,
+                'slides_path' => null, 'slides_name' => null, 'slides_showing' => false, 'clip' => null, 'activities' => null,
             ]);
+            MeetingVote::where('meeting_room_id', $current->id)->delete();
 
             return [true, $slides];
         });

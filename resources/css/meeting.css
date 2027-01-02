@@ -280,6 +280,41 @@
 .mt-cliplist b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: 14.5px; line-height: 1.45; }
 .mt-cliplist small { color: var(--ink-2); font-size: 13px; }
 
+/* ── กิจกรรม: โพล วงล้อ จับเวลาพูด ── */
+.mt-live { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mt-live .mt-chip { min-height: 36px; color: var(--ink); font-weight: 600; min-width: 0; }
+.mt-live .mt-chip > span:first-child { flex: none; }
+.mt-time b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.mt-time .who { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.mt-time .who:empty { display: none; }
+.mt-live .mt-time.soon { background: #ffd15c; color: #2a1c00; border-color: transparent; }
+.mt-live .mt-time.over { background: #c62f27; color: #fff; border-color: transparent; }
+.mt-timefull { right: auto; left: 14px; padding: 0 14px; background: #0e1424; font-size: 18px; }
+.mt-timefull.soon { background: #ffd15c; color: #2a1c00; }
+.mt-timefull.over { background: #c62f27; }
+.mt-timebig { text-align: center; font-size: 46px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mt-timebig.over { color: var(--danger); }
+.mt-acterr { padding: 8px 12px; border-radius: 10px; background: #8f241d; color: #fff; }
+.mt-poll h3 { font-size: 18px; font-weight: 700; margin: 4px 2px 12px; overflow-wrap: anywhere; }
+.mt-pollopts { display: grid; gap: 8px; margin-bottom: 12px; }
+.mt-pollopts button { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 9px 14px; border-radius: 12px; text-align: left; background: var(--panel-2); border: 2px solid var(--line); color: var(--ink); }
+.mt-pollopts button:not(:disabled):hover, .mt-pollopts button.mine { border-color: var(--accent); }
+.mt-pollopts i { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: .26; transition: width .5s ease-out; }
+.mt-pollopts span, .mt-pollopts b { position: relative; overflow-wrap: anywhere; }
+.mt-pollopts button.mine span::before { content: '✓ '; font-weight: 700; }
+.mt-pollopts b { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.mt-wheelveil { position: fixed; inset: 0; z-index: 38; display: grid; place-items: center; padding: 14px; background: rgba(4, 6, 16, .78); color: #fff; }
+.mt-wheelbox { display: grid; justify-items: center; gap: 12px; max-width: 100%; text-align: center; }
+.mt-wheelbox .mt-title { font-size: 24px; }
+.mt-wheelbox .mt-sub { color: #d5d9e6; font-size: 14px; max-width: 460px; }
+.mt-wheel { position: relative; width: min(84vw, 54dvh, 460px); aspect-ratio: 1; }
+.mt-wheel canvas { width: 100%; height: 100%; border-radius: 50%; border: 6px solid #f0c96a; box-shadow: 0 12px 50px rgba(0, 0, 0, .5); }
+.mt-wheel::after { content: ''; position: absolute; left: 50%; top: 50%; width: 13%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3cf, #d4a64a); }
+.mt-wheel > i { position: absolute; z-index: 1; left: 50%; top: -12px; transform: translateX(-50%); border: 15px solid transparent; border-top: 30px solid #fff; border-bottom: 0; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .5)); }
+.mt-winner { min-height: 48px; display: grid; place-items: center; font-size: 17px; }
+.mt-winner b { font-size: 32px; line-height: 1.4; color: #ffe09a; }
+.mt-winner b:not([style*="none"]) { animation: mt-pop .5s cubic-bezier(.2, 1.4, .35, 1); }
+
 /* ── ไฟล์บันทึกในเครื่อง ── */
 .mt-files { display: grid; gap: 8px; text-align: left; }
 .mt-file { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
@@ -346,6 +381,8 @@
 @media (prefers-reduced-motion: reduce) {
     .mt-bg, .mt-side, .mt-modal, .mt-lobby-card, .mt-lobby > .mt-panel, .mt-msg, .mt-dock, .mt-toast, .mt-hand, .mt-rec .mt-dot, .mt-recfull .mt-dot, .mt-tile.is-speaking::before { animation: none; }
     .mt-sparks { display: none; }
+    .mt-winner b:not([style*="none"]) { animation: none; }
+    .mt-pollopts i { transition: none; }
 }
 
 .mt-only-m { display: none; }
@@ -356,6 +393,11 @@
     .mt-top img { height: 22px; flex: none; }
     .mt-brand { gap: 8px; padding: 4px 12px 4px 10px; }
     .mt-title { font-size: 15px; }
+    .mt-top { flex-wrap: wrap; }
+    .mt-brand { flex: 1 1 0; }
+    .mt-spacer { display: none; }
+    .mt-live { order: 3; flex: 1 0 100%; justify-content: center; }
+    .mt-toast { top: 104px; }
     .mt-main { padding: 0 8px; }
     .mt-stage, .mt-root[data-theme] .mt-stage.has-focus { flex-direction: column; gap: 8px; }
     .mt-stage.has-focus .mt-focus { flex: 1 1 0; }

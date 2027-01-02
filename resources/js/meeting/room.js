@@ -11,6 +11,7 @@ import {
 import { SlideDeck } from './slides.js';
 import { presentation } from './presentation.js';
 import { clipPlayer } from './clips.js';
+import { activities } from './activities.js';
 import { TileMotion, flash, reveal, settle } from './motion.js';
 import { SoundMeter } from './sound.js';
 import { MeetingRecorder, canRecord } from './recorder.js';
@@ -151,6 +152,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('meetingRoom', () => ({
         ...presentation(),
         ...clipPlayer({ api, part }),
+        ...activities({ api, part, chime: (kind) => meter.chime(kind) }),
         boot,
         reactions: REACTIONS,
         phase: boot.ended ? 'gone' : 'lobby',
@@ -427,6 +429,7 @@ document.addEventListener('alpine:init', () => {
         // ── เข้าห้อง ──────────────────────────────
         async enter(res) {
             this.setClipClock(res.now);
+            this.myVote = res.vote || null;
             this.role = res.role;
             this.moderator = isMod(res.role);
             this.applyState(res.room);
@@ -602,6 +605,7 @@ document.addEventListener('alpine:init', () => {
             this.gone = gone;
             this.phase = 'gone';
             this.closeClip();
+            this.closeActivities();
             this.link = 'ok';
             this.modal = '';
             this.panel = '';
@@ -660,7 +664,7 @@ document.addEventListener('alpine:init', () => {
                 this.page = next.slides.page;
                 if (next.slides.url !== before || !deck.ready) this.openDeck(); else this.drawSlide();
             } else { deck.close(); this.pages = 0; }
-            this.$nextTick(() => this.syncClip());
+            this.$nextTick(() => { this.syncClip(); this.syncActivities(); });
             this.refresh();
         },
         readRole() {
