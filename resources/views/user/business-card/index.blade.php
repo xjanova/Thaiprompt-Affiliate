@@ -44,7 +44,7 @@
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">Business card</div>
             <h1 id="nvm-bc-h">บัตรแนะนำตัว</h1>
-            <p class="nvm-ph__lead">นามบัตรพร้อม QR ชวนต่อสายงาน ส่งเป็นลิงก์หรือพิมพ์เป็นบัตรจริงได้</p>
+            <p class="nvm-ph__lead">นามบัตรของคุณ คนที่สแกน QR บนบัตรจะเข้าหน้าสมัครในทีมคุณทันที</p>
         </div>
     </div>
 </section>
@@ -192,20 +192,30 @@
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ช่องที่ปิดจะไม่อยู่ในลิงก์ รูป และไฟล์พิมพ์ ส่วน QR มีรหัสแนะนำของคุณอยู่ในลิงก์สมัครเสมอ เพื่อให้คนที่สแกนเข้าทีมคุณ</p>
         </section>
 
-        {{-- ── แชร์ ── --}}
+        {{-- ── ส่งให้เพื่อน: ลิงก์สมัคร (หลัก) แยกจากลิงก์บัตร (รอง) เพราะเปิดแล้วได้คนละหน้า ── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-bc-s-h" data-tour="marketing.card.share">
-            <div class="nvm-sec-h"><div><h2 id="nvm-bc-s-h">แชร์เป็นลิงก์</h2></div></div>
-            <label class="nvm-pref">
-                <span class="nvm-pref__ic"><svg class="nvm-ico"><use href="#nvm-i-out"/></svg></span>
-                <span class="nvm-pref__t"><b>เปิดลิงก์บัตร</b><small>คนที่มีลิงก์เห็นบัตรนี้ได้โดยไม่ต้องล็อกอิน ปิดเมื่อไรก็ได้</small></span>
-                <span class="nvm-sw"><input type="checkbox" role="switch" aria-label="เปิดลิงก์บัตร" x-model="is_shared" @change="changed()"><i></i></span>
-            </label>
-            <div class="nvm-bc-share" x-show="is_shared && share.url" x-cloak>
-                <div class="nvm-copy nvm-copy--box"><code x-text="share.url"></code><button type="button" @click="copyLink()"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอก</button></div>
-                <div class="nvm-filter__btns">
-                    <a class="nvm-btn nvm-btn--gold" :href="lineShare()" target="_blank" rel="noopener"><svg class="nvm-ico"><use href="#nvm-i-line"/></svg>ส่งทาง LINE</a>
-                    <a class="nvm-btn nvm-btn--line" :href="share.url" target="_blank" rel="noopener">ดูหน้าที่คนอื่นเห็น</a>
-                    <button type="button" class="nvm-btn nvm-btn--line" @click="askReset()">เปลี่ยนลิงก์</button>
+            <div class="nvm-sec-h"><div><h2 id="nvm-bc-s-h">ส่งให้เพื่อน</h2></div></div>
+            <div class="nvm-bc-send" role="group" aria-labelledby="nvm-bc-join-h">
+                <h3 id="nvm-bc-join-h">ลิงก์สมัคร</h3>
+                <p>เพื่อนกดแล้วเข้าหน้าสมัครทันที และอยู่ในทีมของคุณ</p>
+                <div class="nvm-copy nvm-copy--box"><code>{{ $values['url'] }}</code><button type="button" aria-label="คัดลอกลิงก์สมัคร" @click="copySignup()"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอก</button></div>
+                <a class="nvm-btn nvm-btn--gold" href="https://line.me/R/msg/text/?{{ rawurlencode("สมัครสมาชิก Thai Prompt กับ ".$values['name']."\n".$values['url']) }}" target="_blank" rel="noopener"><svg class="nvm-ico"><use href="#nvm-i-line"/></svg>ส่งลิงก์สมัครทาง LINE</a>
+            </div>
+            <div class="nvm-bc-send" role="group" aria-labelledby="nvm-bc-view-h">
+                <h3 id="nvm-bc-view-h">ลิงก์บัตร</h3>
+                <p>เพื่อนเห็นบัตรของคุณก่อน ถ้าจะสมัครต้องกดปุ่มใต้บัตรอีกครั้ง</p>
+                <label class="nvm-pref">
+                    <span class="nvm-pref__ic"><svg class="nvm-ico"><use href="#nvm-i-out"/></svg></span>
+                    <span class="nvm-pref__t"><b>เปิดลิงก์บัตร</b><small>คนที่มีลิงก์ดูได้โดยไม่ต้องล็อกอิน ปิดเมื่อไรก็ได้</small></span>
+                    <span class="nvm-sw"><input type="checkbox" role="switch" aria-label="เปิดลิงก์บัตร" x-model="is_shared" @change="changed()"><i></i></span>
+                </label>
+                <div class="nvm-bc-share" x-show="is_shared && share.url" x-cloak>
+                    <div class="nvm-copy nvm-copy--box"><code x-text="share.url"></code><button type="button" aria-label="คัดลอกลิงก์บัตร" @click="copyLink()"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอก</button></div>
+                    <div class="nvm-filter__btns">
+                        <a class="nvm-btn nvm-btn--line" :href="lineShare()" target="_blank" rel="noopener"><svg class="nvm-ico"><use href="#nvm-i-line"/></svg>ส่งบัตรทาง LINE</a>
+                        <a class="nvm-btn nvm-btn--line" :href="share.url" target="_blank" rel="noopener">ดูหน้าที่คนอื่นเห็น</a>
+                        <button type="button" class="nvm-btn nvm-btn--line" @click="askReset()">เปลี่ยนลิงก์บัตร</button>
+                    </div>
                 </div>
             </div>
         </section>

@@ -461,10 +461,15 @@ function nvmBusinessCard(cfg) {
             } catch (e) { /* ดูคอมเมนต์ด้านบน */ }
         },
 
+        /** ลิงก์สมัคร — ไม่ขึ้นกับการบันทึกบัตรหรือสวิตช์เปิดลิงก์บัตร */
+        copySignup() {
+            window.nvmCopy(cfg.values.url, 'คัดลอกลิงก์สมัครแล้ว');
+        },
+
         async copyLink() {
             if (! await this.flush()) return;
             this.sendPreview();
-            window.nvmCopy(this.share.url, 'คัดลอกลิงก์บัตรแล้ว');
+            window.nvmCopy(this.share.url, 'คัดลอกลิงก์บัตรแล้ว เพื่อนจะเห็นบัตรก่อน');
         },
 
         lineShare() {

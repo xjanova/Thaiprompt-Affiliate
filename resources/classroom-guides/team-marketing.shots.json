@@ -65,14 +65,21 @@
      {
       "id": "marketing.business-card#share",
       "x": 2.31,
-      "y": 32.17,
+      "y": 9.78,
       "w": 95.38,
-      "h": 21.24
-     },
+      "h": 74.65
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/business-card-index-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
      {
       "id": "marketing.business-card#print",
       "x": 6.41,
-      "y": 61.35,
+      "y": 61.32,
       "w": 87.18,
       "h": 24.05
      }

@@ -261,6 +261,14 @@ class BusinessCardTest extends TestCase
         $this->assertSame($this->member->id, app(ReferralShareService::class)->sponsorFromCode($query['ref'])?->id);
     }
 
+    public function test_editor_separates_the_signup_link_from_the_card_link(): void
+    {
+        // ยังไม่เปิดลิงก์บัตรก็ต้องได้ลิงก์สมัคร และลิงก์สมัครต้องมาก่อนลิงก์บัตร
+        $this->actingAs($this->user)->get(route('user.business-card.index'))->assertOk()
+            ->assertSee('<code>'.e(app(BusinessCardService::class)->inviteUrl($this->member)).'</code>', false)
+            ->assertSeeInOrder(['copySignup()', 'copyLink()'], false);
+    }
+
     public function test_every_design_has_its_artwork(): void
     {
         $designs = config('business_cards.designs');
