@@ -5,6 +5,7 @@
  |         $referralLinks{token, web_url, line_url}|null, $canCreateListing (bool),
  |         $presence (presencePayload(true) + has_fixed_location, followers_count, live_send_interval_seconds),
  |         $presenceEndpoints{presence, open, location, close, mobile_mode}
+ | หาตำแหน่งจากเครื่องไม่ได้ → ปักหมุดบนแผนที่เองได้ (data-presence="pin") ทั้งตอนเปิดร้านและย้ายร้าน · ใช้หมุด = ไม่ส่งตำแหน่งสด
  | เปิดร้าน: POST open {latitude?, longitude?, location_label?, closes_at? (HH:MM), live_location_sharing}
  | การ์ดร้านมี 3 แบบ: ปิดอยู่ (ฟอร์มเปิดร้าน) · เปิดไว้แล้วแต่ยังไม่ถึงเวลาเปิด (outside_hours) · เปิดอยู่
  | ตำแหน่งสด: POST location {latitude, longitude, location_label?} ทุก 30 วินาทีระหว่างเปิดหน้านี้ (เริ่มเองเมื่อถึงเวลาเปิด ก่อนนั้นไม่ส่ง) · ปิดร้าน: POST close · โหมดร้าน: POST mobile_mode {is_mobile}
@@ -145,6 +146,8 @@
                 <input id="sd-closes" type="time" class="nvm-input" x-model="closesAt">
             </div>
         </div>
+        <span class="nvm-help" x-show="p.is_mobile" @if(! $isMobile) x-cloak @endif>ถึงเวลาแล้วร้านปิดเอง ถ้าไม่ใส่เวลา ร้านเคลื่อนที่ปิดเองหลังเปิด {{ \App\Services\FreshMarketShopPresenceService::DEFAULT_MOBILE_OPEN_HOURS }} ชั่วโมง วันถัดไปต้องกดเปิดใหม่</span>
+        <span class="nvm-help" x-show="!p.is_mobile" @if($isMobile) x-cloak @endif>ใส่เวลาไว้ ร้านจะปิดเองและต้องกดเปิดใหม่ ถ้าเว้นว่าง ร้านเปิดไว้จนกว่าคุณจะกดปิด อยากให้เปิดและปิดตามเวลาทุกวัน <a href="{{ route('taladsod.seller.profile') }}">ตั้งเวลาเปิด-ปิดรายวัน</a></span>
         <label class="nvm-td-switch" x-show="p.is_mobile" @if(! $isMobile) x-cloak @endif>
             <span class="nvm-sw"><input type="checkbox" x-model="liveWanted"><i></i></span>
             ส่งตำแหน่งสดระหว่างขาย (รถเข็นที่เดินขาย)
@@ -154,6 +157,8 @@
             <span x-text="busy === 'open' ? 'กำลังเปิดร้าน…' : (p.is_mobile ? 'เปิดร้านที่นี่วันนี้' : 'เปิดร้าน')">{{ $isMobile ? 'เปิดร้านที่นี่วันนี้' : 'เปิดร้าน' }}</span>
         </button>
         <span class="nvm-help" x-show="p.is_mobile" @if(! $isMobile) x-cloak @endif>ระบบใช้ GPS ของเครื่องนี้เป็นตำแหน่งร้าน — ลูกค้าเห็นตำแหน่งเฉพาะตอนร้านเปิด ปิดร้านแล้วตำแหน่งจะไม่แสดง</span>
+        <span class="nvm-help" x-show="!p.is_mobile && !p.has_fixed_location" @if($isMobile || ! empty($presence['has_fixed_location'])) x-cloak @endif>ร้านยังไม่ได้ปักหมุดที่อยู่ ถ้าขายที่เดิมทุกวัน <a href="{{ route('taladsod.seller.profile') }}">ปักหมุดที่อยู่ร้าน</a> ครั้งเดียว แล้วไม่ต้องขอตำแหน่งอีก</span>
+        <button type="button" class="nvm-btn nvm-btn--line nvm-w-full" x-show="needsPoint && !pinOpen" x-cloak x-on:click="pinOpen = true" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>ปักหมุดบนแผนที่เอง</button>
     </div>
 
     {{-- เปิดอยู่ --}}
@@ -182,6 +187,7 @@
                     <button type="button" class="nvm-btn nvm-btn--line" x-on:click="updateLocationNow()" :disabled="busy !== ''">
                         <svg class="nvm-ico"><use href="#nvm-i-pin"/></svg><span x-text="busy === 'loc' ? 'กำลังอัปเดต…' : 'ย้ายร้านมาที่นี่ (อัปเดตตำแหน่ง)'"></span>
                     </button>
+                    <button type="button" class="nvm-btn nvm-btn--line" x-show="!pinOpen" x-on:click="pinOpen = true" :disabled="busy !== ''"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>ย้ายร้านด้วยการปักหมุดเอง</button>
                     <input type="text" class="nvm-input" maxlength="150" x-model="label" placeholder="ชื่อจุดขาย เช่น หน้าตลาดนัดเย็น" aria-label="ชื่อจุดขาย">
                 </div>
             </template>
@@ -196,6 +202,25 @@
     </div>
 
     <p class="nvm-err nvm-gap-t" x-show="error" x-text="error" x-cloak role="alert"></p>
+
+    {{-- ปักหมุดเอง: ใช้เมื่อเครื่องหาตำแหน่งไม่ได้หรือไม่อยากให้สิทธิ์ตำแหน่ง --}}
+    <template x-if="showPin">
+        <div data-presence="pin" class="nvm-form nvm-gap-t" x-on:ts-pin="pin = { lat: $event.detail.lat, lng: $event.detail.lng }">
+            <div class="nvm-field" x-data="tsPinMap(pinCfg())">
+                <div class="nvm-td-acts nvm-td-acts--split">
+                    <span class="nvm-label">วันนี้ร้านอยู่ตรงไหน</span>
+                    <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" x-on:click="closePin()">ไม่ใช้หมุด</button>
+                </div>
+                <div class="nvm-td-map" x-ref="map" aria-label="แผนที่ปักหมุดจุดขายวันนี้"></div>
+                <span class="nvm-help" x-text="lat === null ? 'เลื่อนแผนที่แล้วแตะตรงจุดที่ขาย' : 'ปักหมุดแล้ว ลากหมุดหรือแตะแผนที่เพื่อปรับให้ตรง'"></span>
+                <span class="nvm-err" x-show="error" x-text="error"></span>
+            </div>
+            <span class="nvm-help">หมุดไม่ขยับตามตัวคุณ ระบบจึงปิดการส่งตำแหน่งสดให้ ย้ายที่ขายเมื่อไรให้ปักใหม่</span>
+            <button type="button" class="nvm-btn nvm-btn--gold nvm-w-full" x-on:click="p.is_open ? moveToPin() : openShop(true)" :disabled="busy !== '' || !pin">
+                <svg class="nvm-ico"><use href="#nvm-i-pin"/></svg><span x-text="busy !== '' ? 'กำลังบันทึก…' : (p.is_open ? 'ย้ายร้านมาที่หมุดนี้' : 'เปิดร้านที่หมุดนี้')"></span>
+            </button>
+        </div>
+    </template>
 </section>
 
 {{-- ════════ ตัวเลข ════════ --}}
@@ -385,6 +410,20 @@
             lastSent: cfg.p.location_updated_at || null, liveWarning: '', sending: false,
             confirmClose: false, confirmMobile: null,
             pending: cfg.pending || 0,
+            pinOpen: false, pin: null,
+
+            // เปิดร้านแล้วต้องรู้ว่าอยู่ตรงไหน (ร้านเคลื่อนที่ หรือร้านที่ยังไม่ได้ปักหมุดที่อยู่)
+            get needsPoint() { return !!this.p.is_mobile || !this.p.has_fixed_location; },
+
+            get showPin() { return this.pinOpen && !this.waiting && (this.p.is_open ? !!this.p.is_mobile : this.needsPoint); },
+
+            // เริ่มแผนที่ที่จุดขายล่าสุด/ที่อยู่ร้าน แต่ยังไม่ถือว่าปักหมุด ต้องแตะเองก่อน (กันเปิดร้านผิดที่)
+            pinCfg() {
+                const last = this.p.location ? { lat: this.p.location.latitude, lng: this.p.location.longitude } : cfg.fixed;
+                return { id: 'today', kind: 'shop', defaultLat: last ? last.lat : null, defaultLng: last ? last.lng : null, defaultZoom: last ? 15 : 10 };
+            },
+
+            closePin() { this.pinOpen = false; this.pin = null; },
 
             // กดเปิดร้านไว้แล้ว แต่ยังไม่ถึงเวลาเปิดที่ตั้งไว้
             get waiting() { return !this.p.is_open && !!this.p.outside_hours; },
@@ -409,10 +448,12 @@
                 }
             },
 
-            async openShop() {
+            async openShop(usePin) {
+                if (usePin === true && !this.pin) { return; }
                 this.busy = 'open';
                 this.error = '';
-                const token = this.p.is_mobile && this.liveWanted ? newToken() : null;
+                // ปักหมุดเอง = ไม่ส่งตำแหน่งสด (เครื่องที่หาตำแหน่งไม่ได้จะเงียบ แล้วระบบปิดร้านใน 30 นาที)
+                const token = usePin !== true && this.p.is_mobile && this.liveWanted ? newToken() : null;
                 const body = {
                     location_label: this.label || null,
                     closes_at: this.closesAt || null,
@@ -420,7 +461,10 @@
                     sharer: token
                 };
                 // ร้านเคลื่อนที่ (หรือร้านที่ยังไม่มีที่อยู่ประจำ) ต้องใช้ตำแหน่งตอนนี้
-                if (this.p.is_mobile || !this.p.has_fixed_location) {
+                if (usePin === true) {
+                    body.latitude = this.pin.lat;
+                    body.longitude = this.pin.lng;
+                } else if (this.needsPoint) {
                     try {
                         const pos = await window.ts.geo();
                         body.latitude = pos.lat;
@@ -428,6 +472,7 @@
                     } catch (e) {
                         this.busy = '';
                         this.error = e.message;
+                        this.pinOpen = true;
                         return;
                     }
                 }
@@ -438,10 +483,27 @@
                     return;
                 }
                 this.apply(r);
+                this.closePin();
                 this.rememberShare(token);
                 this.lastSent = new Date().toISOString();
                 window.ts.notify(r.message, 'success');
                 this.syncLive(false);
+            },
+
+            // ร้านเปิดอยู่: ย้ายไปที่หมุด แล้วหยุดส่งตำแหน่งสด (ไม่งั้นรอบถัดไปจะทับหมุด)
+            async moveToPin() {
+                if (!this.pin) { return; }
+                this.busy = 'loc';
+                this.error = '';
+                const r = await window.ts.post(cfg.endpoints.open, { latitude: this.pin.lat, longitude: this.pin.lng, location_label: this.label || null, live_location_sharing: 0 });
+                this.busy = '';
+                if (!r.ok) { this.error = r.message; return; }
+                this.rememberShare(null);
+                this.stopLive();
+                this.apply(r);
+                this.closePin();
+                this.lastSent = new Date().toISOString();
+                window.ts.notify('ย้ายตำแหน่งร้านแล้ว', 'success');
             },
 
             async saveClosesAt() {
@@ -489,6 +551,7 @@
                     }
                 } catch (e) {
                     this.error = e.message;
+                    this.pinOpen = true;
                 } finally {
                     this.busy = '';
                 }
@@ -532,6 +595,7 @@
                 this.busy = '';
                 this.confirmMobile = null;
                 if (!r.ok) { this.error = r.message; return; }
+                this.closePin();
                 this.rememberShare(false);
                 this.stopLive();
                 this.apply(r);
