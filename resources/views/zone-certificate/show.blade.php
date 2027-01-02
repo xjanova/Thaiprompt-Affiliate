@@ -158,7 +158,7 @@
     </div>
 
     <footer class="zp-foot">
-        ออกโดย Thaiprompt Platform · บริษัท เอ็กซ์แมนเอนเตอร์ไพรส์ จำกัด<br>
+        ออกโดย Thaiprompt Platform · บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด<br>
         {{ $url }}
     </footer>
 </div>

@@ -25,6 +25,9 @@ class ZoneAppointmentTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** ชื่อตามทะเบียนนิติบุคคล */
+    private const COMPANY = 'บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด';
+
     private User $ceo;
 
     private User $keyman;
@@ -160,15 +163,20 @@ class ZoneAppointmentTest extends TestCase
 
         $this->actingAs($this->ceo)->get(route('user.zone-appointments.letter', $a))
             ->assertOk()->assertSee('แต่งตั้งผู้จัดการเขต')->assertSee('พระนคร')->assertSee($a->verify_code)
-            ->assertSee('เงินส่วนอื่นที่บริษัทจัดสรรให้ตามงานที่เกิดขึ้นจริงในเขตรับผิดชอบ');
+            ->assertSee(self::COMPANY)
+            // กฎค่าตอบแทนปัจจุบัน: ระบบจ่ายเองจากร้านและงานไรเดอร์ในเขต นับเมื่ออนุมัติแล้ว ไม่รับประกันรายได้
+            ->assertSee('ระบบจ่ายค่าตอบแทนให้ผู้จัดการเขตที่ดูแลอำเภอนั้นโดยอัตโนมัติ')->assertSee('งานที่ไรเดอร์ไปรับของในเขต')
+            ->assertSee('เริ่มนับเมื่อบริษัทอนุมัติให้เป็นผู้จัดการเขตแล้ว')->assertSee('บริษัทไม่รับประกันรายได้')
+            ->assertDontSee('กองทุนบริหารการตลาด')->assertDontSee('อัตราที่ CEO กำหนด');
         $this->actingAs($this->ceo)->get(route('user.zone-appointments.certificate', $a))
-            ->assertOk()->assertSee('ใบประกาศแต่งตั้ง')->assertSee('<svg', false);
+            ->assertOk()->assertSee('ใบประกาศแต่งตั้ง')->assertSee(self::COMPANY)->assertSee('<svg', false);
         $this->actingAs($this->member)->get(route('user.zone-appointments.letter', $a))->assertForbidden();
 
         // ลิงก์ออนไลน์: ไม่ต้องล็อกอิน · รหัสตัวพิมพ์เล็กก็เปิดได้ · รหัสผิดรูปแบบ = 404
         auth()->logout();
         // คนนอกอ่านหนังสือได้ จึงต้องไม่บอกชื่อก้อนหรืออัตราส่วนแบ่งของผู้จัดการเขต (เจ้าของสั่ง 2026-12-26)
         $this->get($a->publicUrl())->assertOk()->assertSee('ตรวจสอบแล้ว')->assertSee('นายผู้จัดการ เขตทดสอบ')
+            ->assertSee('ออกโดย Thaiprompt Platform · '.self::COMPANY)
             ->assertDontSee('ส่วนแบ่ง')->assertDontSee('ค่าเที่ยว')->assertDontSee('ค่าส่ง')->assertDontSee('GP');
         $this->get(route('zone-certificate.show', ['code' => strtolower($a->verify_code)]))->assertOk();
         $this->get(route('zone-certificate.print', ['code' => $a->verify_code, 'type' => 'letter']))->assertOk();
