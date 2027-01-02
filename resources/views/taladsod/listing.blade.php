@@ -333,8 +333,8 @@
                             @if(in_array('wallet', $paymentMethods, true))
                                 <span class="ts-pill ts-tone-info"><i class="fas fa-wallet" aria-hidden="true"></i> จ่ายด้วยกระเป๋าเงิน</span>
                             @endif
-                            @if(in_array('cod', $paymentMethods, true))
-                                <span class="ts-pill ts-tone-ok"><i class="fas fa-money-bill-wave" aria-hidden="true"></i> เก็บเงินปลายทาง</span>
+                            @if($listing->seller?->acceptsPickupCash())
+                                <span class="ts-pill ts-tone-ok"><i class="fas fa-money-bill-wave" aria-hidden="true"></i> รับเองจ่ายเงินสดที่ร้านได้</span>
                             @endif
                             <span class="ts-pill ts-tone-muted"><i class="fas fa-person-walking" aria-hidden="true"></i> รับเองที่ร้าน</span>
                         </div>

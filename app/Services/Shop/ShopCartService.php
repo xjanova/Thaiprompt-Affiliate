@@ -485,7 +485,7 @@ class ShopCartService
         }
 
         // 🏪 รับที่ร้าน (คำนวณเสมอเพื่อให้แอปแสดงตัวเลือกได้) — ไม่มีค่าส่ง ผู้ซื้อไปรับเองตามที่อยู่ร้าน
-        $pickup = ['available' => false, 'reason' => null, 'point' => null];
+        $pickup = ['available' => false, 'reason' => null, 'point' => null, 'cash' => false];
         if (! $group['has_physical']) {
             $pickup['reason'] = 'สินค้าดิจิทัลไม่ต้องรับที่ร้าน';
         } elseif ($fromOutside) {
@@ -495,6 +495,7 @@ class ShopCartService
         } else {
             $pickup['available'] = true;
             $pickup['point'] = $store->storePickupPoint();
+            $pickup['cash'] = $store->acceptsPickupCash();
         }
 
         // ของดิจิทัลล้วนไม่มีวิธีส่ง = parcel เสมอ
@@ -584,17 +585,22 @@ class ShopCartService
     }
 
     /**
-     * COD ของกลุ่มร้าน — 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง
+     * COD ของกลุ่มร้าน — 💵 (เจ้าของสั่ง 2027-01-02) จ่ายเงินสดได้เฉพาะเลือกรับเองที่ร้าน และร้านเปิดรับเงินสดไว้
      *
-     * คงโครง cod {available, reason, limit} ไว้ให้แอปรุ่นเก่าอ่านได้ไม่พัง — available เป็น false เสมอ
-     * (ไม่อ่าน rider.allow_cod / rider.max_cod_amount สำหรับออเดอร์ใหม่อีกแล้ว)
+     * ของที่ต้องจัดส่งทุกแบบยังต้องจ่ายก่อน (2026-12-17) · คงโครง cod {available, reason, limit} เดิมไว้ให้แอป
      *
-     * @param  array<string, mixed>  $group  ต้องมี subtotal + rider แล้ว
+     * @param  array<string, mixed>  $group  ต้องมี delivery_method + pickup แล้ว
      * @return array{available: bool, reason: ?string, limit: float}
      */
     private function codFor(array $group): array
     {
-        return ['available' => false, 'reason' => PaymentMethod::COD_DISABLED_MESSAGE, 'limit' => 0.0];
+        if (($group['delivery_method'] ?? null) !== Order::DELIVERY_PICKUP) {
+            return ['available' => false, 'reason' => PaymentMethod::COD_DISABLED_MESSAGE, 'limit' => 0.0];
+        }
+
+        $cash = ! empty($group['pickup']['cash']);
+
+        return ['available' => $cash, 'reason' => $cash ? null : PaymentMethod::PICKUP_CASH_UNAVAILABLE, 'limit' => 0.0];
     }
 
     /**
@@ -938,8 +944,8 @@ class ShopCartService
                 'express_available' => collect($groups)->contains(fn ($g) => $g['has_physical'])
                     && collect($groups)->every(fn ($g) => ! $g['has_physical'] || $g['express']['available']),
                 'express_call_fee' => $this->express()->callFee(),
-                // 🚫 ยกเลิกเก็บเงินปลายทาง — คงคีย์ไว้ให้แอปรุ่นเก่า (ค่าเป็น false เสมอ)
-                'cod_available' => false,
+                // 💵 เงินสดที่ร้าน: true เฉพาะเลือกรับที่ร้าน และทุกร้านในตะกร้ารับเงินสด
+                'cod_available' => $groups !== [] && collect($groups)->every(fn ($g) => $g['cod']['available']),
             ],
         ];
     }

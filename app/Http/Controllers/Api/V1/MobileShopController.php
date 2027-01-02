@@ -563,7 +563,7 @@ class MobileShopController extends Controller
      * POST /api/v1/cart/checkout
      * body: {address_id, payment_method: wallet|promptpay|tpix, delivery_method?: parcel|express|pickup, coupon_code?, note?}
      *       (📦 rider จากแอปรุ่นเก่าถูกปฏิเสธ RIDER_NOT_AVAILABLE ตั้งแต่ 2026-12-30 — ใช้ express "ส่งของด่วน" แทน)
-     *       (🚫 cod ถูกปฏิเสธ COD_NOT_AVAILABLE ตั้งแต่ 2026-12-17 — ต้องเติมเงินเข้ากระเป๋าก่อน)
+     *       (💵 cod ใช้ได้เฉพาะ delivery_method=pickup กับร้านที่เปิดรับเงินสด — นอกนั้นตอบ COD_NOT_AVAILABLE)
      * header (ไม่บังคับ): Idempotency-Key
      */
     public function checkout(Request $request): JsonResponse
@@ -609,7 +609,7 @@ class MobileShopController extends Controller
                 'success' => true,
                 'message' => match ($result['payment_status']) {
                     'paid' => 'สั่งซื้อและชำระเงินสำเร็จ',
-                    'cod' => 'สั่งซื้อสำเร็จ ชำระเงินสดกับไรเดอร์เมื่อได้รับสินค้า',
+                    'cod' => 'สั่งซื้อสำเร็จ จ่ายเงินสดที่ร้านตอนไปรับของ',
                     default => 'สร้างคำสั่งซื้อแล้ว กรุณาชำระเงินด้วยพร้อมเพย์',
                 },
                 'data' => $result,

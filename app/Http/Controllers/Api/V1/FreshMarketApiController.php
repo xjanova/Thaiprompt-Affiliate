@@ -441,8 +441,8 @@ class FreshMarketApiController extends Controller
             'buyer_latitude' => 'required_if:delivery_type,rider|nullable|numeric|between:-90,90',
             'buyer_longitude' => 'required_if:delivery_type,rider|nullable|numeric|between:-180,180',
             // 🪙 tpix = จ่ายด้วยเหรียญ TPIX: ได้ใบเสนอยอด (ก้อน tpix) ยังไม่มีออเดอร์ — ได้เหรียญแล้วระบบสั่งด้วยกระเป๋าเงินให้
-            // 🚫 (2026-12-17) ไม่รับ cod อีกแล้ว — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง
-            'payment_method' => 'required|in:wallet,escrow,tpix',
+            // 💵 cod = เงินสดที่ร้าน เฉพาะ delivery_type=pickup กับร้านที่เปิดรับ (FreshMarketService ตอบ COD_NOT_AVAILABLE ถ้าไม่ได้)
+            'payment_method' => 'required|in:wallet,escrow,tpix,cod',
             'preferred_rider_id' => 'nullable|integer|min:1', // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์คนโปรด
             // 💰 ยอดรวม (สินค้า + ค่าส่ง) ที่ผู้ซื้อเห็นตอนกดยืนยัน — server คิดได้มากกว่านี้ = 409 PRICE_CHANGED ไม่ตัดเงิน
             'expected_total' => 'nullable|numeric|min:0|max:99999999',
@@ -479,7 +479,7 @@ class FreshMarketApiController extends Controller
             'items.max' => 'สั่งได้สูงสุด '.FreshMarketService::MAX_ORDER_LINES.' รายการต่อออเดอร์',
             'items.*.quantity.min' => 'จำนวนสินค้าต้องอย่างน้อย 1',
             'items.*.quantity.max' => 'จำนวนต่อรายการสูงสุด 999',
-            'payment_method.in' => 'วิธีชำระเงินไม่ถูกต้อง — '.\App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE,
+            'payment_method.in' => 'วิธีชำระเงินไม่ถูกต้อง',
         ]);
 
         $orderData = array_merge(

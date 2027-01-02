@@ -199,7 +199,7 @@ class TaladsodWebUi
     {
         return match ($method) {
             'wallet', 'escrow' => 'จ่ายด้วยกระเป๋าเงิน',
-            'cod' => 'เก็บเงินปลายทาง',
+            'cod' => 'เงินสดตอนรับของ',
             'transfer' => 'โอนเงิน',
             default => (string) $method,
         };

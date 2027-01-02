@@ -101,6 +101,35 @@
     <p class="nvm-note" x-show="isMobile" @if(! $modeCfg['isMobile']) x-cloak @endif><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>เปลี่ยนเป็นร้านเคลื่อนที่แล้วร้านจะปิดไว้ก่อน ไปเปิดร้านได้ที่ <a class="nvm-link" href="{{ route('taladsod.seller.dashboard') }}">หน้าร้านวันนี้</a></span></p>
 </section>
 
+{{-- 💵 รับเงินสดเมื่อลูกค้ามารับเอง (บันทึกทันที · เปิดครั้งใดต้องเห็นคำเตือนก่อน) --}}
+@php $cashWarning = \App\Support\Shop\PaymentMethod::PICKUP_CASH_WARNING; @endphp
+<section class="nvm-card nvm-box" aria-labelledby="sp-cash-h" data-tour="market-shop.profile.pickup-cash"
+         x-data="{ on: {{ $seller->acceptsPickupCash() ? 'true' : 'false' }}, busy: false,
+            async save(next) {
+                if (next === this.on || this.busy) { return; }
+                if (next && ! window.confirm(@js($cashWarning.' ต้องการเปิดรับเงินสดใช่ไหม'))) { this.sync(); return; }
+                this.busy = true;
+                const r = await window.ts.post(@js(route('taladsod.seller.pickup-cash')), { enabled: next ? 1 : 0 });
+                this.busy = false;
+                if (r.ok) { this.on = !!(r.data && r.data.pickup_cash_enabled); }
+                this.sync();
+                window.ts.notify(r.message, r.ok ? 'success' : 'error');
+            },
+            sync() { this.$root.querySelectorAll('input[name=sp_cash]').forEach((el) => { el.checked = (el.value === '1') === this.on; }); } }">
+    <div class="nvm-sec-h"><div><small class="nvm-latin">Cash at shop</small><h2 id="sp-cash-h">ลูกค้ามารับเอง จ่ายเงินสดได้ไหม</h2></div></div>
+    <div class="nvm-opts nvm-opts--2" role="radiogroup" aria-labelledby="sp-cash-h">
+        <label class="nvm-opt" :class="busy ? 'is-off' : ''">
+            <input type="radio" name="sp_cash" value="0" x-on:change="save(false)" :disabled="busy" @checked(! $seller->acceptsPickupCash())>
+            <span><b>ไม่รับเงินสด</b><small>ลูกค้าจ่ายก่อนทุกบิล ร้านไม่เสี่ยง</small></span>
+        </label>
+        <label class="nvm-opt" :class="busy ? 'is-off' : ''">
+            <input type="radio" name="sp_cash" value="1" x-on:change="save(true)" :disabled="busy" @checked($seller->acceptsPickupCash())>
+            <span><b>รับเงินสดตอนมารับของ</b><small>เฉพาะลูกค้าที่มารับเองที่ร้าน</small></span>
+        </label>
+    </div>
+    <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>{{ $cashWarning }}</span></p>
+</section>
+
 <form method="POST" action="{{ route('taladsod.seller.profile.update') }}" enctype="multipart/form-data" class="nvm-stack" x-data="{ sending: false }" x-on:submit="sending = true" @pageshow.window="sending = false">
     @csrf
     @method('PUT')

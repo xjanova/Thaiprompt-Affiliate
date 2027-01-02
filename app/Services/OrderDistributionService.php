@@ -109,6 +109,11 @@ class OrderDistributionService
                 return $this->skippedResult($locked, 'order_cancelled_or_refunded');
             }
 
+            // 💵 ร้านรับเงินสดเองที่หน้าร้าน ระบบไม่เคยถือเงินก้อนนี้ → ถึงมีคนตั้งเป็น "จ่ายแล้ว" ก็ห้ามจ่ายร้านซ้ำ
+            if ($locked->isCashAtShop()) {
+                return $this->skippedResult($locked, 'cash_at_shop');
+            }
+
             if ($this->isOrderDistributed($locked)) {
                 Log::info('Order already distributed, skipping', ['order_id' => $locked->id]);
 

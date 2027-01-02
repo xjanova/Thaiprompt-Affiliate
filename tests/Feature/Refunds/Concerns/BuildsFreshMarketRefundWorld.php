@@ -122,7 +122,7 @@ trait BuildsFreshMarketRefundWorld
         // ระบบไม่รับ COD ใหม่แล้ว — จำลองออเดอร์ COD ที่ค้างจากก่อน 2026-12-17
         $service = $payment !== 'cod' ? $this->market : new class extends FreshMarketService
         {
-            public function resolvePaymentMethod(?string $requested, ?string $preferredDefault = null): string
+            public function resolvePaymentMethod(?string $requested, ?string $preferredDefault = null, ?string $cashProblem = null): string
             {
                 return $requested === 'cod' ? 'cod' : parent::resolvePaymentMethod($requested, $preferredDefault);
             }

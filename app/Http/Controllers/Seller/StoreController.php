@@ -101,6 +101,8 @@ class StoreController extends Controller
             'pickup_longitude' => 'nullable|numeric|between:-180,180|required_with:pickup_latitude|required_if:rider_delivery_enabled,1',
             // 🏪 รับที่ร้าน: ใช้หมุดจุดรับของเดียวกับไรเดอร์ (ตรวจหมุดด้านล่าง)
             'store_pickup_enabled' => 'nullable|boolean',
+            // 💵 รับเงินสดตอนลูกค้ามารับเอง (ใช้ได้เมื่อเปิดรับที่ร้าน)
+            'pickup_cash_enabled' => 'nullable|boolean',
         ], [
             'business_type.required' => 'กรุณาเลือกประเภทธุรกิจ',
             'business_type.in' => 'ประเภทธุรกิจไม่ถูกต้อง',
@@ -165,6 +167,11 @@ class StoreController extends Controller
             }
         } else {
             unset($validated['store_pickup_enabled']);
+        }
+        if ($request->has('pickup_cash_enabled')) {
+            $validated['pickup_cash_enabled'] = $request->boolean('pickup_cash_enabled');
+        } else {
+            unset($validated['pickup_cash_enabled']);
         }
 
         // 🧾 (2026-12-25) สถานะ VAT เปลี่ยนได้ทางคำขอที่แอดมินอนุมัติเท่านั้น และเลขผู้เสียภาษีของร้านที่ยืนยันแล้วถูกล็อก

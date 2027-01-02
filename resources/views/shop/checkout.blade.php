@@ -6,10 +6,10 @@
  |   $quote (รูปแบบเดียวกับ GET /api/v1/cart — stores[].express / stores[].pickup / summary), $promptpayEnabled
  |
  | ฟอร์ม POST checkout.process:
- |   shipping_address_id, delivery_method (parcel|express|pickup), payment_method (wallet|promptpay|tpix|credit_card|bank_transfer),
+ |   shipping_address_id, delivery_method (parcel|express|pickup), payment_method (wallet|promptpay|tpix|cod|credit_card|bank_transfer),
  |   coupon_code, customer_notes, idempotency_key (+ turnstile ถ้าเปิด)
  |   - wallet/promptpay/tpix = กฎเดียวกับแอป (ShopCheckoutService) · ส่งของด่วนต้องปักหมุดที่อยู่
- |   - 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — เซิร์ฟเวอร์ปฏิเสธ cod / cash_on_delivery
+ |   - 💵 (2027-01-02) cod = เงินสดที่ร้าน เลือกได้เฉพาะรับที่ร้าน และทุกร้านในตะกร้าเปิดรับ (summary.cod_available)
  |   - credit_card/bank_transfer = จ่ายต่อที่หน้าชำระเงิน แยกออเดอร์ตามร้านเหมือนวิธีอื่น (ส่งพัสดุเท่านั้น ไม่มีคูปอง)
  | JSON: GET checkout.quote?address_id&delivery_method&coupon_code · POST checkout.address-location {address_id, latitude, longitude}
  --}}
@@ -40,9 +40,9 @@
     $coErrorContext = (array) session('checkout_error_context', []);
 
     $coPayment = old('payment_method');
-    // ฟอร์มเก่าที่ค้างค่า COD ไว้ → เลือกกระเป๋าเงินให้แทน (ไม่มีเก็บเงินปลายทางแล้ว)
+    // เงินสดใช้ได้เฉพาะรับที่ร้าน — ฟอร์มที่ค้างค่านี้กับวิธีส่งอื่น → เลือกกระเป๋าเงินให้แทน
     if (in_array($coPayment, ['cod', 'cash_on_delivery'], true)) {
-        $coPayment = 'wallet';
+        $coPayment = old('delivery_method') === 'pickup' ? 'cod' : 'wallet';
     }
 
     $coConfig = [
@@ -274,7 +274,14 @@
                             </button>
                         @endif
 
-                        {{-- 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง (เซิร์ฟเวอร์ปฏิเสธ cod) --}}
+                        <button type="button" class="sf-opt" x-show="cashAvailable()" x-cloak :class="payment === 'cod' && 'is-on'" @click="setPayment('cod')">
+                            <span class="sf-radio"></span>
+                            <span class="tp-tile" style="width:40px; height:40px; font-size:17px;"><i class="fas fa-money-bill-wave"></i></span>
+                            <span style="flex:1; min-width:0;">
+                                <strong style="display:block;">เงินสดที่ร้าน</strong>
+                                <span class="tp-muted" style="display:block; font-size:12.5px;">จ่ายให้ร้านตอนไปรับของ ถ้าไปรับไม่ได้ กรุณายกเลิกหรือแจ้งร้านก่อน</span>
+                            </span>
+                        </button>
 
                         @if($coCardEnabled && $hasPhysicalProducts)
                             <button type="button" class="sf-opt" :class="payment === 'credit_card' && 'is-on'" @click="setPayment('credit_card')">
@@ -562,6 +569,7 @@
                 if (!this.payment) { return 'กรุณาเลือกวิธีชำระเงิน'; }
                 if (this.delivery === 'express' && !this.expressAvailable()) { return 'ส่งของด่วนไม่ได้ กรุณาเลือกส่งพัสดุ'; }
                 if (this.delivery === 'pickup' && !this.pickupAvailable()) { return 'รับที่ร้านไม่ได้ กรุณาเลือกวิธีจัดส่งอื่น'; }
+                if (this.payment === 'cod' && !this.cashAvailable()) { return 'ร้านนี้ไม่รับเงินสดตอนรับของ กรุณาเลือกวิธีชำระอื่น'; }
                 if (this.payment === 'promptpay' && !cfg.promptpayEnabled) { return 'พร้อมเพย์ยังไม่เปิดให้บริการ'; }
                 if (this.payment === 'tpix' && !cfg.tpixEnabled) { return 'ยังชำระด้วยเหรียญ TPIX ไม่ได้ในขณะนี้'; }
                 const gone = this.goneItem();
@@ -572,6 +580,7 @@
             canSubmit() { return !this.loading && this.blockReason() === ''; },
             submitLabel() {
                 if (this.payment === 'wallet') { return 'ชำระ ' + this.money(this.grand()) + ' ด้วยกระเป๋าเงิน'; }
+                if (this.payment === 'cod') { return 'ยืนยัน จ่ายเงินสด ' + this.money(this.grand()) + ' ที่ร้าน'; }
                 if (this.payment === 'promptpay') { return 'ยืนยันและรับ QR พร้อมเพย์'; }
                 if (this.payment === 'tpix') { return 'ยืนยันและรับยอดเหรียญ TPIX'; }
                 return 'ยืนยันคำสั่งซื้อ';
@@ -603,9 +612,14 @@
                     }
                 }
                 this.delivery = m;
+                this.dropCash();
                 this.requote();
             },
+            // 💵 เงินสดที่ร้าน: เฉพาะรับที่ร้าน และทุกร้านในตะกร้าเปิดรับ
+            cashAvailable() { return this.delivery === 'pickup' && !!(this.quote && this.quote.summary && this.quote.summary.cod_available); },
+            dropCash() { if (this.payment === 'cod' && this.delivery !== 'pickup') { this.payment = 'wallet'; } },
             setPayment(p) {
+                if (p === 'cod' && !this.cashAvailable()) { return; }
                 if (p === 'promptpay' && !cfg.promptpayEnabled) { return; }
                 if (p === 'tpix' && !cfg.tpixEnabled) { return; }
                 this.payment = p;
@@ -656,6 +670,7 @@
                     } else if (this.delivery === 'pickup' && !this.pickupAvailable()) {
                         // 🏪 ร้านปิดรับที่ร้านระหว่างเปิดหน้านี้ → กลับไปส่งพัสดุ
                         this.delivery = 'parcel';
+                        this.dropCash();
                         window.tpShop.notify('ร้านไม่เปิดให้รับที่ร้านแล้ว เปลี่ยนเป็นส่งพัสดุให้แล้ว', 'info');
                         this.requote();
                     }

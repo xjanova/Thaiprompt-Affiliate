@@ -388,7 +388,7 @@
 
             {{-- 🏪 รับที่ร้าน: ใช้หมุดจุดรับของเดียวกัน (ลูกค้าเห็นที่อยู่/แผนที่นี้ตอนสั่งและในหน้าคำสั่งซื้อ) --}}
             @php($storePickupEnabled = (bool) old('store_pickup_enabled', $store->store_pickup_enabled))
-            <div class="sv4-row" style="flex-wrap:wrap; margin-top:14px;" x-data="{ pickupOn: @js($storePickupEnabled) }" data-tour="shop.store.pickup-switch">
+            <div class="sv4-row" style="flex-wrap:wrap; margin-top:14px;" x-data="{ pickupOn: @js($storePickupEnabled), cashOn: @js((bool) old('pickup_cash_enabled', $store->pickup_cash_enabled)) }" data-tour="shop.store.pickup-switch">
                 <div>
                     <div class="sv4-h2">🏪 ให้ลูกค้ามารับที่ร้าน</div>
                     <div class="sv4-sub">ไม่มีค่าส่ง กด "พร้อมให้รับ" เมื่อเตรียมของเสร็จ ลูกค้ามาถึงให้สแกน QR หรือกรอกรหัสรับของ เงินเข้ากระเป๋าร้านทันที</div>
@@ -399,6 +399,23 @@
                     <span class="sv4-switch"><input type="checkbox" name="store_pickup_enabled" value="1" x-model="pickupOn" @checked($storePickupEnabled)><span></span></span>
                 </label>
                 @error('store_pickup_enabled')<div class="sv4-err" style="flex-basis:100%;">{{ $message }}</div>@enderror
+
+                {{-- 💵 เงินสดที่ร้าน: เฉพาะลูกค้าที่มารับเอง · เปิดครั้งใดต้องเห็นคำเตือนก่อน --}}
+                @php($cashWarning = \App\Support\Shop\PaymentMethod::PICKUP_CASH_WARNING)
+                <div class="sv4-row" style="flex-wrap:wrap; flex-basis:100%;" x-show="pickupOn" @if(! $storePickupEnabled) x-cloak @endif data-tour="shop.store.pickup-cash">
+                    <div>
+                        <div class="sv4-h2">💵 รับเงินสดตอนลูกค้ามารับ</div>
+                        <div class="sv4-sub">ลูกค้าจ่ายเงินสดให้ร้านโดยตรง เงินไม่ผ่านระบบ</div>
+                    </div>
+                    <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                        <span style="font-size:12.5px; font-weight:700;" x-text="cashOn ? 'เปิดอยู่' : 'ปิดอยู่'"></span>
+                        <input type="hidden" name="pickup_cash_enabled" value="0">
+                        <span class="sv4-switch"><input type="checkbox" name="pickup_cash_enabled" value="1" x-model="cashOn"
+                            @change="if (cashOn && ! window.confirm(@js($cashWarning.' ต้องการเปิดรับเงินสดใช่ไหม'))) { cashOn = false }"
+                            @checked(old('pickup_cash_enabled', $store->pickup_cash_enabled))><span></span></span>
+                    </label>
+                    <div class="sv4-note" style="--c:{{ \App\Support\Seller\SellerUi::WARN }}; flex-basis:100%;">⚠️ {{ $cashWarning }}</div>
+                </div>
             </div>
 
             <div style="margin-top:14px;" data-tour="shop.store.pickup-address">

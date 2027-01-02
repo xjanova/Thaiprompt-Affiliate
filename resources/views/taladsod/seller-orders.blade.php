@@ -90,7 +90,7 @@
 
         <div class="nvm-td-chips">
             <span class="{{ $order->delivery_type === 'rider' ? 'nvm-chip nvm-chip--info' : 'nvm-chip' }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $order->delivery_type === 'rider' ? 'scooter' : 'store' }}"/></svg>{{ $ui::deliveryLabel($order->delivery_type) }}</span>
-            <span class="{{ $order->payment_method === 'cod' ? 'nvm-chip nvm-chip--warn' : 'nvm-chip nvm-chip--ok' }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $order->payment_method === 'cod' ? 'cash' : 'wallet' }}"/></svg>{{ $order->payment_method === 'cod' ? 'เก็บเงินปลายทาง' : 'จ่ายแล้วผ่านกระเป๋าเงิน' }}</span>
+            <span class="{{ $order->payment_method === 'cod' ? 'nvm-chip nvm-chip--warn' : 'nvm-chip nvm-chip--ok' }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $order->payment_method === 'cod' ? 'cash' : 'wallet' }}"/></svg>{{ $order->payment_method === 'cod' ? 'ยังไม่จ่าย รับเงินสดตอนมารับ' : 'จ่ายแล้วผ่านกระเป๋าเงิน' }}</span>
             @if($job)
                 <span class="nvm-chip nvm-chip--info"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>{{ $job->status_text }}</span>
             @endif

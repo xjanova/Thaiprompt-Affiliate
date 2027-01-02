@@ -312,7 +312,9 @@ class SellerOrderApiController extends Controller
                     'ship' => 'บันทึกการจัดส่งแล้ว',
                     'deliver' => 'ยืนยันส่งถึงแล้ว',
                     'pickup_ready' => 'แจ้งลูกค้าว่าสินค้าพร้อมให้รับแล้ว',
-                    'pickup_complete' => 'ส่งมอบสินค้าที่ร้านสำเร็จ เงินเข้ากระเป๋าร้านแล้ว',
+                    'pickup_complete' => $fresh->isCashAtShop()
+                        ? 'ส่งมอบสินค้าที่ร้านสำเร็จ บิลนี้ร้านรับเงินสดจากลูกค้าเอง'
+                        : 'ส่งมอบสินค้าที่ร้านสำเร็จ เงินเข้ากระเป๋าร้านแล้ว',
                     'cancel' => 'ยกเลิกคำสั่งซื้อแล้ว',
                     default => 'ดำเนินการแล้ว',
                 },
@@ -828,7 +830,7 @@ class SellerOrderApiController extends Controller
                 'status' => (string) $order->status,
                 'status_label' => $order->status_label,
                 'payment_status' => (string) $order->payment_status,
-                'payment_status_label' => ShopPresenter::paymentStatusLabel($order->payment_status),
+                'payment_status_label' => ShopPresenter::orderPaymentLabel($order),
                 'payment_method' => $order->payment_method,
                 'payment_method_label' => PaymentMethod::labelTh($order->payment_method),
                 'delivery_method' => $order->delivery_method ?? Order::DELIVERY_PARCEL,

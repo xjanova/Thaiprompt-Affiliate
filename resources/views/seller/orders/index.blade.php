@@ -80,7 +80,7 @@
                                             <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::INFO) }}">📦 ส่งของด่วน</span>
                                         @endif
                                         @if($order->isCod())
-                                            <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::WARN) }}">💵 ปลายทาง</span>
+                                            <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::WARN) }}">💵 {{ $order->isCashAtShop() ? 'เงินสดที่ร้าน' : 'ปลายทาง' }}</span>
                                         @endif
                                         @if((int) $order->unread_customer_messages_count > 0)
                                             <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::BAD) }}">💬 ข้อความใหม่</span>

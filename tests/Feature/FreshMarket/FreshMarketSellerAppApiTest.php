@@ -696,7 +696,7 @@ class FreshMarketSellerAppApiTest extends TestCase
         $this->assertEquals(90, $api['payouts'][0]['amount']);
         $this->assertCount(4, $api['recent_completed']);
         $this->assertSame('ข้าวผัดกะเพรา', $api['recent_completed'][0]['title']);
-        $this->assertSame('เก็บเงินปลายทาง', $api['recent_completed'][2]['payment_method_label']);
+        $this->assertSame('เงินสดตอนรับของ', $api['recent_completed'][2]['payment_method_label']);
         $this->assertTrue(is_int($api['periods']['all']['net']) || is_float($api['periods']['all']['net']));
 
         // หน้าเว็บใช้ service เดียวกัน → ตัวเลขตรงกันทุกช่อง

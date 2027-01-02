@@ -103,7 +103,7 @@
                                 <span class="ts-muted ts-small"> · {{ $step['at'] }}</span>
                             @endif
                             @if($step['state'] === 'now' && $step['key'] === 'pending')
-                                <p class="ts-muted ts-small" style="margin:3px 0 0;">รอร้านกดรับออเดอร์ — ถ้าร้านไม่รับภายในเวลาที่กำหนด ระบบยกเลิกและคืนเงินให้อัตโนมัติ</p>
+                                <p class="ts-muted ts-small" style="margin:3px 0 0;">รอร้านกดรับออเดอร์ — ถ้าร้านไม่รับภายในเวลาที่กำหนด {{ $order->payment_method === 'cod' ? 'ระบบยกเลิกให้อัตโนมัติ' : 'ระบบยกเลิกและคืนเงินให้อัตโนมัติ' }}</p>
                             @endif
                         </div>
                     </li>

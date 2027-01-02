@@ -60,7 +60,7 @@
                     @if($express)
                         <div class="sv4-sub">📦 {{ $express['name'] }}: เตรียมของ → กด "ของพร้อมส่ง" → ผู้ซื้อเรียกคนส่งเอง → คนส่งมาถึงให้กรอกรหัสรับของ 6 หลัก → เงินเข้ากระเป๋าร้านเมื่อผู้ซื้อได้ของ</div>
                     @elseif($order->isStorePickup())
-                        <div class="sv4-sub">🏪 ลูกค้ามารับที่ร้าน: เตรียมของ → กด "พร้อมให้รับ" → ลูกค้ามาถึงให้กรอกรหัสรับของ 6 หลักจากแอปของลูกค้า → เงินเข้ากระเป๋าร้านทันที</div>
+                        <div class="sv4-sub">🏪 ลูกค้ามารับที่ร้าน: เตรียมของ → กด "พร้อมให้รับ" → ลูกค้ามาถึงให้กรอกรหัสรับของ 6 หลักจากแอปของลูกค้า → {{ $order->isCashAtShop() ? 'รับเงินสด ฿'.number_format((float) $order->total_amount, 2).' จากลูกค้าก่อนให้ของ (ลูกค้าไม่มารับ ให้กดยกเลิกคำสั่งซื้อ สต็อกจะคืนให้)' : 'เงินเข้ากระเป๋าร้านทันที' }}</div>
                     @else
                         <div class="sv4-sub">ทำตามขั้นตอน: ยืนยันรับออเดอร์ → {{ $isRider ? 'เรียกไรเดอร์มารับของ' : 'กรอกเลขพัสดุ' }} → ส่งถึงลูกค้า</div>
                     @endif
@@ -122,7 +122,7 @@
                             @if($express)
                                 <div class="sv4-hint">รหัสถูกแล้วค่อยส่งของให้ · เงินเข้ากระเป๋าร้านเมื่อผู้ซื้อยืนยันว่าได้ของ หรือครบ {{ app(\App\Services\SellerPayoutService::class)->expressConfirmHours() }} ชั่วโมงหลังส่งถึง · กรอกผิด 5 ครั้งระบบล็อก 10 นาที</div>
                             @else
-                                <div class="sv4-hint">รหัสถูก = ส่งมอบสำเร็จ คำสั่งซื้อจบ และเงินเข้ากระเป๋าร้านทันที · กรอกผิด 5 ครั้งระบบล็อก 10 นาที</div>
+                                <div class="sv4-hint">รหัสถูก = ส่งมอบสำเร็จ คำสั่งซื้อจบ {{ $order->isCashAtShop() ? 'รับเงินสดให้ครบก่อนกรอกรหัส' : 'และเงินเข้ากระเป๋าร้านทันที' }} · กรอกผิด 5 ครั้งระบบล็อก 10 นาที</div>
                             @endif
                             <div>
                                 <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy">
@@ -347,7 +347,9 @@
                             <span class="tp-num" style="color:{{ SellerUi::OK }}; font-size:18px;">฿{{ number_format($sellerEarning, 2) }}</span>
                         </div>
                     @endif
-                    @if(! in_array($order->status, ['cancelled', 'refunded'], true))
+                    @if($order->isCashAtShop() && ! in_array($order->status, ['cancelled', 'refunded'], true))
+                        <div class="sv4-hint">บิลนี้ร้านรับเงินสดจากลูกค้าเอง เงินไม่ผ่านกระเป๋าเงินในระบบ</div>
+                    @elseif(! in_array($order->status, ['cancelled', 'refunded'], true))
                         <div class="sv4-hint">{{ $order->isRiderDelivery() || $order->isStorePickup() ? 'เงินเข้ากระเป๋าทันทีเมื่อส่งมอบสินค้าให้ลูกค้าแล้ว' : 'เงินเข้ากระเป๋าหลังลูกค้าได้รับสินค้าและครบระยะพักเงิน' }} ดูได้ที่ <a href="{{ route('seller.wallet.index') }}" class="sv4-link">กระเป๋าเงิน</a></div>
                     @endif
                 </div>
@@ -423,7 +425,7 @@
                             @if($order->payment_status === 'paid')
                                 <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::OK) }}">✓ ชำระแล้ว</span>
                             @elseif($order->isCod())
-                                <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::WARN) }}">💵 เก็บเงินปลายทาง</span>
+                                <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::WARN) }}">💵 {{ $order->isCashAtShop() ? ShopPresenter::orderPaymentLabel($order) : 'เก็บเงินปลายทาง' }}</span>
                             @else
                                 <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::WARN) }}">{{ ShopPresenter::paymentStatusLabel($order->payment_status) }}</span>
                             @endif

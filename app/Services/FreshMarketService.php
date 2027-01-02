@@ -880,15 +880,20 @@ class FreshMarketService
      * ตรวจ/แปลงวิธีชำระเงิน ('escrow' เดิม = 'wallet')
      *
      * @param  string|null  $requested  ที่ผู้ใช้เลือก (null = ใช้ค่าเริ่มต้น)
-     * @param  string|null  $preferredDefault  ค่าเริ่มต้นที่ช่องทางนั้นอยากใช้ (เช่นเว็บ/LINE ใช้ cod)
+     * @param  string|null  $preferredDefault  ค่าเริ่มต้นที่ช่องทางนั้นอยากใช้
+     * @param  string|null  $cashProblem  เหตุผลที่จ่ายเงินสดไม่ได้ (null = จ่ายได้ ดู pickupCashProblem)
      *
      * @throws FreshMarketException PAYMENT_METHOD_DISABLED
      */
-    public function resolvePaymentMethod(?string $requested, ?string $preferredDefault = null): string
+    public function resolvePaymentMethod(?string $requested, ?string $preferredDefault = null, ?string $cashProblem = PaymentMethod::COD_DISABLED_MESSAGE): string
     {
-        // 🚫 (2026-12-17) ปฏิเสธเก็บเงินปลายทางชัด ๆ ก่อนเช็คอื่น — ให้ผู้ซื้อรู้ว่าต้องเติมเงินเข้ากระเป๋า
+        // 💵 เงินสดได้เฉพาะรับเองที่ร้านที่เปิดไว้ — นอกนั้นปฏิเสธชัด ๆ ก่อนเช็คอื่น
         if ($requested !== null && PaymentMethod::isCod($requested)) {
-            throw FreshMarketException::make('COD_NOT_AVAILABLE', PaymentMethod::COD_DISABLED_MESSAGE, 422);
+            if ($cashProblem !== null) {
+                throw FreshMarketException::make('COD_NOT_AVAILABLE', $cashProblem, 422);
+            }
+
+            return PaymentMethod::COD;
         }
 
         $available = $this->availablePaymentMethods();
@@ -916,6 +921,20 @@ class FreshMarketService
         }
 
         return $requested;
+    }
+
+    /**
+     * 💵 (เจ้าของสั่ง 2027-01-02) จ่ายเงินสดได้เฉพาะมารับเองที่ร้าน และร้านเปิดรับเงินสดไว้
+     *
+     * @return string|null เหตุผลที่จ่ายเงินสดไม่ได้ · null = จ่ายได้
+     */
+    public function pickupCashProblem(string $deliveryType, ?FreshMarketSeller $seller): ?string
+    {
+        if ($deliveryType !== 'pickup') {
+            return PaymentMethod::COD_DISABLED_MESSAGE;
+        }
+
+        return $seller?->acceptsPickupCash() ? null : PaymentMethod::PICKUP_CASH_UNAVAILABLE;
     }
 
     /**
@@ -1003,13 +1022,14 @@ class FreshMarketService
             throw FreshMarketException::make('INVALID_DELIVERY_TYPE', 'รองรับเฉพาะรับเองหรือส่งด้วยไรเดอร์', 422);
         }
 
-        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทาง — ไม่ได้เลือกวิธีจ่ายมา = wallet เสมอ · ส่ง cod มา = ปฏิเสธ
+        $seller = FreshMarketSeller::find($sellerId);
+
+        // ไม่ได้เลือกวิธีจ่ายมา = wallet เสมอ · cod = เงินสดที่ร้าน (เฉพาะรับเอง + ร้านเปิดรับ)
         $paymentMethod = $this->resolvePaymentMethod(
             $data['payment_method'] ?? null,
-            $this->defaultPaymentFor($deliveryType, $data['default_payment_method'] ?? null)
+            $this->defaultPaymentFor($deliveryType, $data['default_payment_method'] ?? null),
+            $this->pickupCashProblem($deliveryType, $seller)
         );
-
-        $seller = FreshMarketSeller::find($sellerId);
 
         if (! $seller || ! $seller->isVisibleToBuyers()) {
             throw FreshMarketException::make('LISTING_UNAVAILABLE', 'ร้านนี้ไม่พร้อมรับออเดอร์ในขณะนี้', 409);
@@ -1043,8 +1063,7 @@ class FreshMarketService
 
         $listing->setRelation('seller', $seller);
 
-        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทาง: ด่านเดียวคือ resolvePaymentMethod ด้านบน (ปฏิเสธ cod ทุกกรณี)
-        //    โค้ด cod ด้านล่างคงไว้เพื่อความเข้ากันได้กับออเดอร์เก่า — ไม่มีทางมาถึงจากคำขอจริงแล้ว
+        // 💵 cod มาถึงตรงนี้ได้เฉพาะรับเองที่ร้าน (ด่านเดียวคือ resolvePaymentMethod ด้านบน) · cod ที่ส่งด้วยไรเดอร์ = ออเดอร์เก่าเท่านั้น
 
         $deliveryFee = 0.0;
         $distance = null;

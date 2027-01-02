@@ -78,6 +78,7 @@ class VendorStore extends Model
         'pickup_longitude',
         'pickup_address',
         'store_pickup_enabled',  // 🏪 รับที่ร้าน
+        'pickup_cash_enabled',  // 💵 รับเงินสดตอนลูกค้ามารับเอง
         'vat_registered',
         'enable_reviews',
         'auto_approve_orders',
@@ -130,6 +131,7 @@ class VendorStore extends Model
         'pickup_latitude' => 'float',
         'pickup_longitude' => 'float',
         'store_pickup_enabled' => 'boolean',
+        'pickup_cash_enabled' => 'boolean',
         'vat_registered' => 'boolean',
         // การยอมรับข้อตกลงผู้ขาย — ไม่อยู่ใน $fillable โดยตั้งใจ (เขียนผ่าน SellerAgreement เท่านั้น)
         'seller_terms_accepted_at' => 'datetime',
@@ -368,6 +370,14 @@ class VendorStore extends Model
             && $this->hasPickupLocation()
             && (bool) $this->is_active
             && ! in_array($this->status, ['suspended', 'closed'], true);
+    }
+
+    /**
+     * 💵 ลูกค้าที่มารับเองจ่ายเงินสดที่ร้านนี้ได้หรือไม่
+     */
+    public function acceptsPickupCash(): bool
+    {
+        return (bool) $this->pickup_cash_enabled && $this->canOfferStorePickup();
     }
 
     /**

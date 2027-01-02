@@ -165,8 +165,8 @@
                             @if(in_array('wallet', $paymentMethods, true))
                                 <span class="ts-pill ts-tone-info" style="align-self:flex-start;"><i class="fas fa-wallet" aria-hidden="true"></i> จ่ายด้วยกระเป๋าเงิน (ระบบถือเงินไว้จนได้รับของ)</span>
                             @endif
-                            @if(in_array('cod', $paymentMethods, true))
-                                <span class="ts-pill ts-tone-ok" style="align-self:flex-start;"><i class="fas fa-money-bill-wave" aria-hidden="true"></i> เก็บเงินปลายทาง</span>
+                            @if(collect($shops)->contains(fn ($s) => ! empty($s['pickup_cash_available'])))
+                                <span class="ts-pill ts-tone-ok" style="align-self:flex-start;"><i class="fas fa-money-bill-wave" aria-hidden="true"></i> รับเองจ่ายเงินสดที่ร้านได้ (เฉพาะร้านที่เปิดรับ)</span>
                             @endif
                             @if($riderEnabled)
                                 <span class="ts-pill ts-tone-deep" style="align-self:flex-start;"><i class="fas fa-motorcycle" aria-hidden="true"></i> ไรเดอร์ส่งถึงบ้าน หรือรับเองที่ร้าน</span>

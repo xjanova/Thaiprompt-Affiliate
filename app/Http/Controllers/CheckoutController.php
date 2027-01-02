@@ -354,6 +354,8 @@ class CheckoutController extends Controller
         return match ($paymentMethod) {
             PaymentMethod::WALLET => redirect()->route('checkout.success', $firstOrderId)
                 ->with('success', 'ชำระเงินด้วยกระเป๋าเงินสำเร็จ'.$splitNote),
+            PaymentMethod::COD => redirect()->route('checkout.success', $firstOrderId)
+                ->with('success', 'สั่งซื้อสำเร็จ จ่ายเงินสดที่ร้านตอนไปรับของ'.$splitNote),
             // 💳 บัตร/โอนธนาคาร: หน้าชำระเงินของออเดอร์แรกสร้างบิลให้เอง (ร้านอื่นมีปุ่มจ่ายต่อในหน้าเดียวกัน)
             PaymentMethod::CREDIT_CARD, PaymentMethod::BANK_TRANSFER, PaymentMethod::PAYSOLUTIONS => redirect()->route('checkout.payment', $firstOrderId)
                 ->with('success', 'สร้างคำสั่งซื้อแล้ว กรุณาชำระเงิน'.$splitNote),
@@ -407,8 +409,9 @@ class CheckoutController extends Controller
         //    (2026-12-22) บัตรเครดิต / โอนธนาคาร เลิกใช้โค้ดสร้างออเดอร์ชุดเก่าแล้ว — ยังส่งพัสดุเท่านั้น ไม่มีคูปอง
         $normalizedMethod = PaymentMethod::normalize((string) $request->input('payment_method', ''));
 
-        // 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง
-        if ($normalizedMethod === PaymentMethod::COD) {
+        // 💵 เงินสดได้เฉพาะรับเองที่ร้าน (ร้านเปิดรับไว้ — ShopCheckoutService ตรวจทีละร้าน) · ของที่ต้องส่งต้องจ่ายก่อน
+        $cashAtShop = $normalizedMethod === PaymentMethod::COD && $request->input('delivery_method') === Order::DELIVERY_PICKUP;
+        if ($normalizedMethod === PaymentMethod::COD && ! $cashAtShop) {
             return redirect()->route('checkout.index')
                 ->withInput($request->except(['idempotency_key']))
                 ->with('error', PaymentMethod::COD_DISABLED_MESSAGE)
@@ -417,7 +420,7 @@ class CheckoutController extends Controller
 
         $webOnlyMethod = in_array($normalizedMethod, PaymentMethod::WEB_CHECKOUT_VALUES, true);
 
-        if (! $webOnlyMethod && ! in_array($normalizedMethod, PaymentMethod::APP_CHECKOUT_VALUES, true)) {
+        if (! $cashAtShop && ! $webOnlyMethod && ! in_array($normalizedMethod, PaymentMethod::APP_CHECKOUT_VALUES, true)) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'payment_method' => 'กรุณาเลือกวิธีชำระเงินที่รองรับ',
             ])->redirectTo(route('checkout.index'));

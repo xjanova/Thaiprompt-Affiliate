@@ -804,7 +804,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
     {
         return match ($this->payment_method) {
             'wallet', 'escrow' => 'Wallet (ระบบถือเงินไว้จนได้รับของ)',
-            'cod' => 'เก็บเงินปลายทาง',
+            'cod' => 'เงินสดตอนรับของ',
             'transfer' => 'โอนเงิน',
             default => (string) $this->payment_method,
         };
