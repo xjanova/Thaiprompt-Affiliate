@@ -646,6 +646,11 @@ class AccountDeletionService
             app(IdCardService::class)->purge($userId);
         }
 
+        // ชื่อจริงที่ตั้งไว้สำหรับใบประกาศ
+        if ($this->hasTable('classroom_starts')) {
+            $this->updateExisting('classroom_starts', ['user_id' => $userId], ['certificate_name' => null]);
+        }
+
         // กล่องแจ้งเตือน (เว็บ + แอป) — ไม่ใช่เอกสารการเงิน ลบทิ้งได้
         foreach (['notifications', 'user_notifications'] as $table) {
             if ($this->hasTable($table)) {

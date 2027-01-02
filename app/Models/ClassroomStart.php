@@ -12,12 +12,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $user_id
  * @property string|null $audience ประเภทที่เลือกตอนสมัคร (คีย์เดียวกับ ClassroomPaths::PATHS)
  * @property \Illuminate\Support\Carbon|null $entered_at เข้าห้องเรียนครั้งแรก (null = ยังไม่เคย)
+ * @property string|null $certificate_name ชื่อบนใบประกาศที่ผู้เรียนตั้งเอง (null = ใช้ชื่อบัญชี)
  */
 class ClassroomStart extends Model
 {
     protected $table = 'classroom_starts';
 
-    protected $fillable = ['user_id', 'audience', 'entered_at'];
+    protected $fillable = ['user_id', 'audience', 'entered_at', 'certificate_name'];
 
     protected $casts = [
         'user_id' => 'integer',

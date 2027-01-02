@@ -47,6 +47,8 @@ export interface LevelSummaryCardProps {
   summary: LmsSummary;
   onPressAchievements?: () => void;
   onPressCertificates?: () => void;
+  /** แสดงแถว "ชื่อบนใบประกาศ" ให้กดแก้ (server รุ่นเก่าไม่ส่งชื่อมา = ไม่แสดง) */
+  onPressName?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -81,7 +83,7 @@ const LevelStat: React.FC<LevelStatProps> = ({ icon, value, label, onPress, a11y
   );
 };
 
-export const LevelSummaryCard: React.FC<LevelSummaryCardProps> = ({ summary, onPressAchievements, onPressCertificates, style }) => {
+export const LevelSummaryCard: React.FC<LevelSummaryCardProps> = ({ summary, onPressAchievements, onPressCertificates, onPressName, style }) => {
   const { colors, gradients } = useTheme();
   const lp = levelProgress(summary.level);
 
@@ -125,6 +127,30 @@ export const LevelSummaryCard: React.FC<LevelSummaryCardProps> = ({ summary, onP
           a11y={streakLabel(summary.current_streak)}
         />
       </View>
+      {!!onPressName && !!summary.certificate_name && (
+        <Pressable
+          onPress={onPressName}
+          accessibilityRole="button"
+          accessibilityLabel={`ชื่อบนใบประกาศ ${summary.certificate_name} แตะเพื่อแก้ไข`}
+          style={({ pressed }) => [
+            styles.nameRow,
+            { backgroundColor: colors.headerGlass, borderColor: colors.headerGlassBorder },
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.flex}>
+            <Text style={[typography.micro, { color: colors.onHeaderMuted }]}>ชื่อบนใบประกาศ</Text>
+            <Text style={[typography.bodyStrong, { color: colors.onHeader }]}>{summary.certificate_name}</Text>
+            {summary.certificates_other_name > 0 && (
+              <Text style={[typography.micro, { color: colors.onHeaderMuted }]}>
+                ใบเดิม {summary.certificates_other_name} ใบยังเป็นชื่ออื่น
+              </Text>
+            )}
+          </View>
+          <Icon name="pencil-simple" size={16} color={colors.goldLight} />
+          <Text style={[typography.caption, { color: colors.goldLight }]}>แก้ไข</Text>
+        </Pressable>
+      )}
     </LinearGradient>
   );
 };
@@ -515,6 +541,17 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1,
     gap: 2,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 48,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: 1,
   },
   courseCard: {
     marginBottom: spacing.md,

@@ -6,12 +6,12 @@
 {{-- ════════════════════════════════════════════════════════════
      หน้า: ใบประกาศเรียนจบหลักสูตรทั้งหมด (หลังบ้านห้องเรียน) — ดูอย่างเดียว ยังไม่มีเพิกถอน
      ข้อมูลจาก Admin\Classroom\ClassroomLearnerController@certificates: $certificates (paginate 30 + user, course), $search, $total
-     ชื่อผู้รับ/ชื่อหลักสูตรเป็นสำเนา ณ วันออกใบ · รหัสตรวจสอบสาธารณะได้ที่ /classroom/verify/{code}
+     ชื่อผู้รับผู้เรียนแก้เองได้ (CertificateName) ชื่อหลักสูตรเป็นสำเนา ณ วันออกใบ · รหัสตรวจสอบสาธารณะได้ที่ /classroom/verify/{code}
      ════════════════════════════════════════════════════════════ --}}
 @php $tz = config('app.timezone'); @endphp
 <div class="min-w-0 space-y-4 md:space-y-5">
     <x-royal.page-header icon="fa-certificate" :back="route('admin.classroom.index')" class="!mb-0" title="ใบประกาศ">
-        <x-slot:sub>ออกแล้วทั้งหมด {{ number_format($total) }} ใบ · ชื่อผู้รับและชื่อหลักสูตรเป็นสำเนา ณ วันออกใบ</x-slot:sub>
+        <x-slot:sub>ออกแล้วทั้งหมด {{ number_format($total) }} ใบ · ชื่อผู้รับผู้เรียนแก้เองได้ที่การ์ดแรกของห้องเรียน</x-slot:sub>
     </x-royal.page-header>
 
     <form method="GET" class="tr-card tr-card-body flex flex-wrap items-center gap-2.5">
@@ -34,7 +34,7 @@
                                 <div class="font-bold">{{ $cert->recipient_name }}</div>
                                 <div class="text-tr-muted text-xs">
                                     #{{ $cert->user_id }} {{ $cert->user?->email }}
-                                    @if($cert->user && $cert->user->name !== $cert->recipient_name) · ชื่อปัจจุบัน {{ $cert->user->name }} @endif
+                                    @if($cert->user && $cert->user->name !== $cert->recipient_name) · ชื่อบัญชี {{ $cert->user->name }} @endif
                                 </div>
                             </td>
                             <td data-label="หลักสูตร">

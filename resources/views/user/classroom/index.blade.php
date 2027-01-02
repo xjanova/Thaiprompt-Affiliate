@@ -62,6 +62,7 @@
                     <li><b>ฟรี</b> ทุกบท</li>
                 </ul>
             @endif
+            @include('user.classroom.partials.certificate-name', ['summary' => $summary])
         </div>
         <img class="nvm-cr-hero__eve" src="{{ asset('images/classroom/eve-teacher.webp') }}" alt="น้อง Eve ถือหนังสือเรียนสีทอง" width="458" height="680">
     </div>

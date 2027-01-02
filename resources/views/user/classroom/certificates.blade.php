@@ -30,6 +30,9 @@
 </section>
 
 <section class="nvm-card nvm-box" aria-label="รายการใบประกาศ">
+    @if(! empty($certificates))
+        <p class="nvm-help nvm-cv-fix">ชื่อบนใบสะกดผิดหรืออยากเปลี่ยน <a class="nvm-cv-go" href="{{ route('user.classroom.index') }}#certificate-name">แก้ชื่อบนใบประกาศ</a></p>
+    @endif
     @include('user.classroom.partials.certificate-list', ['certificates' => $certificates])
 </section>
 

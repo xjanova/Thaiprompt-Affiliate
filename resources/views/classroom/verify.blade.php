@@ -36,7 +36,7 @@
     @if($certificate)
         <div class="crt-status is-ok" role="status">
             <span class="crt-status__ic" aria-hidden="true">✓</span>
-            <div><b>ตรวจสอบแล้ว · ใบประกาศนี้ออกโดย Thai Prompt จริง</b><span>ข้อมูลด้านล่างเป็นสำเนา ณ วันที่ออกใบประกาศ</span></div>
+            <div><b>ตรวจสอบแล้ว · ใบประกาศนี้ออกโดย Thai Prompt จริง</b><span>ชื่อผู้รับเป็นชื่อล่าสุดที่เจ้าของใบตั้งไว้ ถ้าไม่ตรงกับใบที่พิมพ์มา ให้ขอใบล่าสุดจากเจ้าของ</span></div>
         </div>
 
         @include('classroom.partials.certificate-sheet', ['showScore' => false])
