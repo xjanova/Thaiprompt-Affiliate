@@ -109,6 +109,53 @@
         queue();
     });
 
+    /* ---------- สินค้าแนะนำ ----------
+       รู้ตำแหน่ง (หรือผู้ใช้ลบตำแหน่ง) = ขอแถวใหม่ที่คิดระยะแล้ว · พลาด = แถวเดิมยังอยู่
+       นับ "เห็น" ครั้งเดียวต่อการเปิดหน้า และ "กด" เมื่อเข้าดูสินค้า ใช้ดูผลในหลังบ้านเท่านั้น */
+    (function () {
+        var rail = root.querySelector('[data-hm-picks]');
+        if (!rail || !window.fetch || !window.URLSearchParams) return;
+        var token = document.querySelector('meta[name="csrf-token"]');
+        var seq = 0, last = '', counted = false;
+
+        function tell(what, ids) {
+            if (!ids.length) return;
+            fetch(rail.getAttribute('data-seen'), {
+                method: 'POST', keepalive: true, credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token ? token.content : '' },
+                body: JSON.stringify({ what: what, ids: ids })
+            }).catch(function () { /* สถิติหายได้ ไม่กระทบการซื้อ */ });
+        }
+        window.addEventListener('hm-place', function (e) {
+            var q = e.detail ? new URLSearchParams({ lat: e.detail.lat, lng: e.detail.lng }).toString() : '';
+            if (q === last) return;
+            last = q;
+            var my = ++seq;
+            fetch(rail.getAttribute('data-hm-picks') + (q ? '?' + q : ''), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+                .then(function (r) { return r.json(); })
+                .then(function (r) {
+                    if (my !== seq || !r.success || !r.html.trim()) return;
+                    if (rail.scrollLeft > 8 || rail.contains(document.activeElement)) return;   // กำลังเลือกอยู่ ไม่สลับของใต้มือ
+                    rail.innerHTML = r.html;
+                    rail.dispatchEvent(new Event('scroll'));
+                })
+                .catch(function () { /* แถวเดิมยังใช้ได้ */ });
+        });
+        rail.addEventListener('click', function (e) {
+            var link = e.target.closest('a'), item = e.target.closest('[data-hm-pick]');
+            if (link && item) tell('clicks', [Number(item.getAttribute('data-hm-pick'))]);
+        });
+        if ('IntersectionObserver' in window) {
+            var io = new IntersectionObserver(function (es) {
+                if (counted || !es[0].isIntersecting) return;
+                counted = true;
+                io.disconnect();
+                tell('views', Array.prototype.map.call(rail.querySelectorAll('[data-hm-pick]'), function (n) { return Number(n.getAttribute('data-hm-pick')); }));
+            }, { threshold: 0.4 });
+            io.observe(rail);
+        }
+    })();
+
     /* ---------- ใกล้บ้านคุณ ----------
        ตำแหน่งเก็บในเครื่องนี้เท่านั้น (hm_place) ปัดเหลือ 4 ตำแหน่ง · ผู้ใช้กดลบได้
        ค่า "off" = ผู้ใช้กดลบแล้ว ห้ามหาตำแหน่งเองอีกแม้เบราว์เซอร์เคยอนุญาต */

@@ -149,6 +149,7 @@ class VendorStoreController extends Controller
 
         // เพิ่ม view count
         $product->incrementViewCount();
+        \App\Models\ProductView::note($product);
 
         // สินค้าที่เกี่ยวข้อง (จากร้านเดียวกัน)
         $relatedProducts = Product::with(['category', 'seller', 'images'])

@@ -1159,6 +1159,13 @@ Route::prefix('storefront')->name('storefront.')->group(function () {
     // Layout Settings
     Route::put('/layout', [StorefrontSettingsController::class, 'updateLayout'])->name('update-layout');
 
+    // สินค้าแนะนำหน้าแรก: ดูการทำงานและปรับน้ำหนัก
+    Route::prefix('home-rank')->name('home-rank.')->controller(\App\Http\Controllers\Admin\HomeRankController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/', 'update')->name('update');
+        Route::post('/refresh', 'refresh')->name('refresh');
+    });
+
     // Banners Management
     Route::prefix('banners')->name('banners.')->group(function () {
         Route::get('/', [StorefrontSettingsController::class, 'banners'])->name('index');

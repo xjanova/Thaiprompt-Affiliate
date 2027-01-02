@@ -468,6 +468,7 @@ return [
                 ['label' => 'คำขอเปิดร้าน e-commerce', 'route' => 'admin.seller-applications.index', 'icon' => 'fas fa-inbox'],
                 ['label' => 'ร้านค้าทั้งหมด', 'route' => 'admin.storefront.vendor-stores.index', 'icon' => 'fas fa-store'],
                 ['label' => 'ร้านแนะนำหน้าแรก', 'route' => 'admin.featured-stores.index', 'icon' => 'fas fa-award'],
+                ['label' => 'สินค้าแนะนำหน้าแรก', 'route' => 'admin.storefront.home-rank.index', 'icon' => 'fas fa-ranking-star'],
                 ['label' => 'Official Shop', 'route' => 'admin.official-shop.dashboard', 'icon' => 'fas fa-crown'],
                 ['label' => 'แบนเนอร์หน้าร้าน', 'route' => 'admin.storefront.banners.index', 'icon' => 'fas fa-image'],
                 ['label' => '---', 'route' => null],

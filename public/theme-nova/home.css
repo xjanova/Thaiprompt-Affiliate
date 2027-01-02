@@ -149,6 +149,10 @@
 .hm-rail { display: grid; grid-auto-flow: column; grid-auto-columns: 204px; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-left: 2px; padding: 4px 2px 10px; scrollbar-width: none; }
 .hm-rail::-webkit-scrollbar { display: none; }
 .hm-rail__item { display: grid; min-width: 0; scroll-snap-align: start; }
+/* ป้ายเหตุผลอยู่เหนือการ์ด กันที่ไว้ทุกใบ การ์ดจึงเริ่มระดับเดียวกัน */
+.hm-rail__item[data-hm-pick] { grid-template-rows: 28px minmax(0, 1fr); }
+.hm-why { align-self: start; justify-self: start; max-width: 100%; overflow: hidden; padding: 1px 10px; border-radius: 999px; background: #10223f; color: #ffe9b8; font-size: 13px; font-weight: 700; line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; }
+.hm-why:empty { visibility: hidden; }
 .hm-railbox > .hm-round { position: absolute; top: calc(50% - 26px); z-index: 4; width: 52px; height: 52px; font-size: 18px; box-shadow: 0 0 0 1px var(--hm-line), 0 12px 26px -12px rgba(20, 26, 43, .55); background: #fff; }
 .hm-railbox > .hm-round:disabled { display: none; }
 .hm-railbox > [data-hm-rail-prev] { left: -20px; }

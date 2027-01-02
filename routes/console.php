@@ -670,6 +670,14 @@ Schedule::command('model:prune', ['--model' => [\App\Models\JuntraFinale::class]
     ->name('fortune-prune-juntra-finales')
     ->runInBackground();
 
+// 6.5) (2027-01-02) ประวัติการดูสินค้าที่ใช้จัดสินค้าแนะนำหน้าแรก — ลบแถวเก่ากว่า 90 วัน (ProductView::prunable)
+Schedule::command('model:prune', ['--model' => [\App\Models\ProductView::class]])
+    ->dailyAt('04:05')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('shop-prune-product-views')
+    ->runInBackground();
+
 // 7) Crypto Scan Deposits — สแกน blockchain หา deposits ใหม่ (TPIX)
 Schedule::command('crypto:scan-deposits')
     ->everyMinute()

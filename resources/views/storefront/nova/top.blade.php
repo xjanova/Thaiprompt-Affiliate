@@ -267,7 +267,7 @@
             <div class="hm-head__txt">
                 <p class="hm-tag">ร้าน e-commerce</p>
                 <h2 id="hm-shop-title">ช้อปออนไลน์ ส่งทั่วไทย</h2>
-                <p>{{ $hmPicks->isNotEmpty() ? 'สินค้ายอดนิยม เรียงตามยอดขาย' : 'เลือกดูตามหมวดที่สนใจ' }}</p>
+                <p>{{ match (true) { $hmPicks->isEmpty() => 'เลือกดูตามหมวดที่สนใจ', $shopRanked ?? false => 'แนะนำจากความนิยม รีวิว ร้านใกล้คุณ และหมวดที่คุณสนใจ', default => 'สินค้ายอดนิยม เรียงตามยอดขาย' } }}</p>
             </div>
             <div class="hm-head__act">
                 <a href="#products" class="hm-btn hm-btn--gold"><i class="fas fa-bag-shopping" aria-hidden="true"></i> ดูสินค้าทั้งหมด</a>
@@ -275,10 +275,8 @@
             </div>
         </header>
         @if($hmPicks->isNotEmpty())
-            <div class="hm-rail" data-hm-rail>
-                @foreach($hmPicks as $pick)
-                    <div class="hm-rail__item"><x-theme-v4.product-card :product="$pick" :favorited="in_array((int) $pick->id, $sfFavIds, true)" /></div>
-                @endforeach
+            <div class="hm-rail" data-hm-rail @if($shopRanked ?? false) data-hm-picks="{{ route('storefront.picks') }}" data-seen="{{ route('storefront.picks.seen') }}" @endif>
+                @include('storefront.nova.shop-picks', ['picks' => $hmPicks, 'favIds' => $sfFavIds])
             </div>
         @endif
 

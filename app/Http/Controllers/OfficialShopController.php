@@ -164,6 +164,7 @@ class OfficialShopController extends Controller
 
         // Increment view count
         $product->incrementViewCount();
+        \App\Models\ProductView::note($product);
 
         // Related products (จากระบบเท่านั้น)
         $relatedProducts = Product::with(['category'])

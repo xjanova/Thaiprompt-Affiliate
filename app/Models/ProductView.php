@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -27,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ProductView extends Model
 {
     use HasFactory;
+    use MassPrunable;
 
     /**
      * ชื่อตารางในฐานข้อมูล
@@ -86,6 +89,39 @@ class ProductView extends Model
         Product::where('id', $productId)->increment('view_count');
 
         return $view;
+    }
+
+    /**
+     * จดว่ามีคนเปิดดูสินค้า — ใช้จัดสินค้าแนะนำหน้าแรก (HomeProductRanker) เก็บ 90 วัน
+     *
+     * ไม่นับบอท เจ้าของสินค้า และการเปิดซ้ำภายใน 30 นาที · ไม่เก็บ IP และข้อมูลเครื่อง
+     * ไม่เพิ่ม view_count เพราะหน้าสินค้านับเองอยู่แล้ว · จดไม่สำเร็จต้องไม่ทำให้หน้าสินค้าเปิดไม่ได้
+     */
+    public static function note(Product $product): void
+    {
+        $request = request();
+        $user = $request->user();
+        if (! $request->isMethod('GET') || ! $request->hasSession()
+            || ($user && (int) $user->id === (int) $product->seller_id)
+            || preg_match('/bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|headless/i', $request->userAgent() ?: 'bot')) {
+            return;
+        }
+
+        rescue(function () use ($product, $user, $request) {
+            $who = $user ? ['user_id' => $user->id, 'session_id' => null] : ['user_id' => null, 'session_id' => $request->session()->getId()];
+            $again = static::where($who)->where('product_id', $product->id)->where('created_at', '>=', now()->subMinutes(30))->exists();
+            if (! $again) {
+                static::create($who + ['product_id' => $product->id]);
+            }
+        });
+    }
+
+    /**
+     * ลบประวัติที่เก่ากว่า 90 วัน (ตรงกับนโยบายความเป็นส่วนตัวข้อ 7)
+     */
+    public function prunable(): Builder
+    {
+        return static::where('created_at', '<', now()->subDays(90));
     }
 
     /**
