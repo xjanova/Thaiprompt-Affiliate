@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -34,6 +35,17 @@ class HiveLink
             : '';
 
         return self::url().'/login?next=/'.$who;
+    }
+
+    /** คำขอนี้มาจากเซิร์ฟเวอร์ของรังจริงไหม — แต่ละปลายทางใช้คำนำหน้าของตัวเอง ลายเซ็นจึงใช้ข้ามกันไม่ได้ */
+    public static function signed(Request $request, string $tag): bool
+    {
+        $secret = (string) config('services.hive.webhook_secret');
+        $time = (string) $request->header('X-TP-Time');
+
+        return strlen($secret) >= 32
+            && ctype_digit($time) && abs(time() - (int) $time) <= 300
+            && hash_equals(hash_hmac('sha256', $tag.'.'.$time.'.'.$request->getContent(), $secret), (string) $request->header('X-TP-Signature'));
     }
 
     public static function isOpen(): bool

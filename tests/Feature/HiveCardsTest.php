@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\FreshMarketCategory;
 use App\Models\FreshMarketListing;
 use App\Models\FreshMarketSeller;
+use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\MenuService;
 use App\Support\HiveLink;
@@ -28,12 +29,12 @@ class HiveCardsTest extends MoneyTestCase
         config(['services.hive.url' => 'https://hive.test', 'services.hive.webhook_secret' => self::SECRET, 'app.url' => 'http://localhost']);
     }
 
-    private function ask(array $body, ?string $prefix = 'cards.', ?int $time = null): TestResponse
+    private function ask(array $body, ?string $prefix = 'cards.', ?int $time = null, string $path = 'cards'): TestResponse
     {
         $json = json_encode($body);
         $time = (string) ($time ?? time());
 
-        return $this->call('POST', '/api/hive/cards', [], [], [], [
+        return $this->call('POST', '/api/hive/'.$path, [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
             'HTTP_X_TP_TIME' => $time,
@@ -55,6 +56,22 @@ class HiveCardsTest extends MoneyTestCase
 
         config(['services.hive.webhook_secret' => '']);
         $this->ask(['q' => 'ข้าว'])->assertNotFound();
+    }
+
+    public function test_staff_list_follows_main_site_roles(): void
+    {
+        [$boss, $admin, $mod, $plain, $gone] = User::factory()->count(5)->create()->all();
+        $boss->forceFill(['is_super_admin' => true])->save();
+        $admin->forceFill(['role' => 'admin'])->save();
+        $mod->forceFill(['role' => 'moderator'])->save();
+        $gone->forceFill(['role' => 'admin', 'blocked_at' => now()])->save();
+
+        $this->ask([], 'cards.', null, 'staff')->assertNotFound(); // ลายเซ็นของการ์ดใช้ที่นี่ไม่ได้
+        $staff = $this->ask([], 'staff.', null, 'staff')->assertOk()->json('staff');
+
+        $this->assertSame([2, 1, 1], [$staff[$boss->id], $staff[$admin->id], $staff[$mod->id]]);
+        $this->assertArrayNotHasKey($plain->id, $staff);
+        $this->assertArrayNotHasKey($gone->id, $staff);
     }
 
     public function test_product_and_store_cards_follow_the_public_page_rules(): void

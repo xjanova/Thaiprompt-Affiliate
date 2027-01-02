@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Hive\HiveCardService;
+use App\Support\HiveLink;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -19,15 +20,7 @@ class HiveCardController extends Controller
 {
     public function __invoke(Request $request, HiveCardService $cards): JsonResponse
     {
-        $secret = (string) config('services.hive.webhook_secret');
-        $time = (string) $request->header('X-TP-Time');
-        $signature = hash_hmac('sha256', 'cards.'.$time.'.'.$request->getContent(), $secret);
-        abort_unless(
-            strlen($secret) >= 32
-                && ctype_digit($time) && abs(time() - (int) $time) <= 300
-                && hash_equals($signature, (string) $request->header('X-TP-Signature')),
-            404
-        );
+        abort_unless(HiveLink::signed($request, 'cards'), 404);
 
         $data = $request->validate([
             'url' => 'nullable|string|max:2000',
