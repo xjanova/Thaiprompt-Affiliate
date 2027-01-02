@@ -247,6 +247,7 @@ class KeymanZoneDividendTest extends TestCase
 
         Schema::dropIfExists('zone_claim_periods');
         (require database_path('migrations/2026_12_23_170000_create_zone_claim_periods_table.php'))->up();
+        (require database_path('migrations/2027_01_02_150000_add_rebook_after_to_zone_claim_periods_table.php'))->up();
 
         $zones = app(ZoneMapService::class);
         $this->assertSame($manager->id, $zones->responsibleAt(self::SARAPHI, now()->subDays(39)));

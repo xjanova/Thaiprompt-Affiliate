@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $user_id
  * @property \Carbon\Carbon $started_at
  * @property \Carbon\Carbon|null $ended_at null = ยังดูแลอยู่
+ * @property \Carbon\Carbon|null $rebook_after ถูกปลดเขต: คนเดิมจองอำเภอนี้ได้อีกครั้งหลังเวลานี้
  */
 class ZoneClaimPeriod extends Model
 {
@@ -23,11 +24,13 @@ class ZoneClaimPeriod extends Model
         'user_id',
         'started_at',
         'ended_at',
+        'rebook_after',
     ];
 
     protected $casts = [
         'started_at' => 'datetime',
         'ended_at' => 'datetime',
+        'rebook_after' => 'datetime',
     ];
 
     /**

@@ -279,6 +279,9 @@ class ZoneMapController extends Controller
         if ($result['taken'] !== []) {
             $parts[] = count($result['taken']).' อำเภอมีผู้จองแล้ว';
         }
+        if ($result['cooling'] !== []) {
+            $parts[] = $this->zones->coolingText((int) $user->id, $result['cooling']);
+        }
         if ($result['limited'] !== []) {
             $parts[] = 'เกินเพดาน '.ZoneMapService::MAX_CLAIMS_PER_USER.' อำเภอต่อคน';
         }
@@ -343,6 +346,10 @@ class ZoneMapController extends Controller
         $profile = ZoneManagerProfile::where('user_id', $request->user()->id)->first();
         if (! $profile) {
             return response()->json(['success' => false, 'need_profile' => true, 'message' => 'กรุณาลงชื่อผู้จัดการเขตก่อนปักหมุดออฟฟิศ'], 422);
+        }
+
+        if ($denied = $this->zones->officeDeniedText($profile, (float) $data['lat'], (float) $data['lng'])) {
+            return response()->json(['success' => false, 'message' => $denied], 422);
         }
 
         $profile->fill([
