@@ -1,0 +1,34 @@
+{
+  "id": "network.ceo-tasks",
+  "group": "network",
+  "title": "มอบหมายงาน",
+  "summary": "ส่งงานให้ผู้จัดการเขตและติดตามผล",
+  "pages": {
+    "web": [
+      "user.ceo.tasks"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "tabs",
+      "title": "ติดตามงาน",
+      "body": "ดูงานที่ต้องติดตาม เลยกำหนด หรือเสร็จแล้ว งานที่เสร็จแล้วแต่ยังไม่ครบกดส่งกลับให้ทำต่อได้",
+      "target": {
+        "web": "network.ceo-tasks.tabs"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "form",
+      "title": "มอบงานใหม่",
+      "body": "ใส่ชื่องาน กำหนดส่ง และเลือกผู้รับได้หลายคน ผู้รับได้แจ้งเตือนทันทีหลังกด มอบงาน",
+      "target": {
+        "web": "network.ceo-tasks.form"
+      },
+      "action": "info",
+      "optional": true
+    }
+  ]
+}

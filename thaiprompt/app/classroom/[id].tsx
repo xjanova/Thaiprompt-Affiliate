@@ -14,11 +14,11 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Text } from '@/components/ui/Text';
-import { Button3D, Card3D, EmptyState, Icon, Pill, Screen, SectionHeader, tapHaptic } from '@/components/ui';
+import { Button3D, Card3D, EmptyState, Icon, Pill, Screen, SectionHeader, openWebUrl, tapHaptic } from '@/components/ui';
 import { SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { TRAINING_ROLE_NAME } from '@/components/badges/trainingBadge';
@@ -162,7 +162,7 @@ const CourseCertificateCard: React.FC<{ cert: LmsCertificate }> = ({ cert }) => 
             size="sm"
             variant="secondary"
             onPress={() => {
-              if (cert.verify_url) Linking.openURL(cert.verify_url).catch(() => {});
+              if (cert.verify_url) openWebUrl(cert.verify_url).catch(() => {});
             }}
             style={styles.flex}
           />

@@ -10,6 +10,7 @@ use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Services\Rider\ParcelCourierService;
 use App\Services\Rider\RiderDepositService;
+use App\Services\Rider\RiderFeeSimulator;
 use App\Services\Rider\VehicleRequestService;
 use App\Services\Rider\VehicleSpec;
 use App\Services\RiderAccountService;
@@ -286,10 +287,12 @@ class RiderController extends Controller
 
             $data = $this->validateRiderInput($request, [
                 'document_type' => ['required', Rule::in(array_keys(RiderAccountService::DOCUMENT_TYPES))],
+                'expires_at' => ['nullable', 'required_if:document_type,vehicle_tax,vehicle_insurance', 'date_format:Y-m-d'],
+                'vehicle_target' => ['nullable', Rule::in(['current', 'pending'])],
                 'document' => ['required', 'file', 'mimes:jpeg,jpg,png,webp,heic,heif', 'max:10240'],
             ]);
 
-            $rider = $this->accounts->storeDocument($rider, $data['document_type'], $request->file('document'));
+            $rider = $this->accounts->storeDocument($rider, $data['document_type'], $request->file('document'), $data['expires_at'] ?? null, $data['vehicle_target'] ?? null);
 
             return [
                 'อัปโหลดเอกสารสำเร็จ',
@@ -596,6 +599,18 @@ class RiderController extends Controller
                 ->withQueryString(),
             'kyc' => $this->riderPayload($rider)['kyc'],
             'pageTitle' => 'รายได้ไรเดอร์',
+        ]);
+    }
+
+    /**
+     * ลองคิดค่าส่ง (user.rider.fee-simulator) — เปิดดูได้ทุกขั้น รวมคนที่ยังไม่ได้สมัคร
+     */
+    public function feeSimulator(RiderFeeSimulator $simulator)
+    {
+        return view('user.rider.fee-simulator', [
+            'sim' => $simulator->payload($this->currentRider()),
+            'facts' => $simulator->facts(),
+            'pageTitle' => 'ลองคิดค่าส่ง',
         ]);
     }
 

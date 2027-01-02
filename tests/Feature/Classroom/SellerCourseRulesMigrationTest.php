@@ -114,7 +114,7 @@ class SellerCourseRulesMigrationTest extends TestCase
         $this->runDataMigration('2026_12_27_210000_shorten_gate_courses_to_ten_questions.php');
         $this->runDataMigration('2026_12_27_210000_shorten_gate_courses_to_ten_questions.php');
 
-        foreach ([[$seller, 21], [$rider, 20]] as [$course, $bank]) {
+        foreach ([[$seller, 21], [$rider, 22]] as [$course, $bank]) {
             $course->refresh();
             $this->assertSame([10, 8], [$course->question_count, $course->pass_score]);
             $required = array_column(ClassroomSeeder::gate($course->role)['module']['lessons'], 'title');

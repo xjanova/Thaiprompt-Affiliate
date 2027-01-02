@@ -77,6 +77,10 @@
                 <a href="{{ route('user.kyc.index') }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ยืนยันตัวตนก่อนถอน</a>
             @endif
             <a href="{{ route('user.wallet.transactions', ['wallet' => 'rider']) }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-history"/></svg>ประวัติกระเป๋า</a>
+            @if($walletBalance > 0)
+                <a href="{{ route('user.wallet.index', ['move' => 'rider']) }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>ย้ายเข้ากระเป๋าส่วนตัว</a>
+            @endif
+            <a href="{{ route('user.rider.fee-simulator') }}" class="nvm-btn nvm-btn--line nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>ลองคิดค่าส่ง</a>
         </div>
     </section>
 

@@ -1,0 +1,34 @@
+{
+  "id": "network.zone-tasks",
+  "group": "network",
+  "title": "งานที่ได้รับ",
+  "summary": "เริ่มงานและรายงานผลถึง CEO",
+  "pages": {
+    "web": [
+      "user.zone-office.tasks"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "tabs",
+      "title": "งานของฉัน",
+      "body": "แยกงานที่ต้องทำกับงานที่เสร็จแล้ว",
+      "target": {
+        "web": "network.zone-tasks.tabs"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "list",
+      "title": "รายงานผล",
+      "body": "กด เริ่มงาน เมื่อลงมือ และกด รายงานว่าเสร็จ เพื่อเขียนผลแล้วส่งกลับ",
+      "target": {
+        "web": "network.zone-tasks.list"
+      },
+      "action": "info",
+      "optional": true
+    }
+  ]
+}

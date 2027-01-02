@@ -252,13 +252,16 @@ class ZoneMapApiController extends Controller
         if ($result['taken'] !== []) {
             $parts[] = count($result['taken']).' อำเภอมีผู้จองแล้ว';
         }
+        if ($result['cooling'] !== []) {
+            $parts[] = $this->zones->coolingText((int) $user->id, $result['cooling']);
+        }
         if ($result['limited'] !== []) {
             $parts[] = 'เกินเพดาน '.ZoneMapService::MAX_CLAIMS_PER_USER.' อำเภอต่อคน';
         }
         $message = $parts !== [] ? implode(' · ', $parts) : 'พื้นที่นี้อยู่ในความดูแลของคุณแล้ว';
 
         // จองไม่ได้เลยสักอำเภอ (มีคนจองแล้ว/เกินเพดาน) = ไม่สำเร็จ แต่ส่งรายละเอียดกลับให้แอปแสดง
-        if ($n === 0 && ($result['taken'] !== [] || $result['limited'] !== [])) {
+        if ($n === 0 && ($result['taken'] !== [] || $result['limited'] !== [] || $result['cooling'] !== [])) {
             return $this->fail('CLAIM_REJECTED', $message, 409, $result);
         }
 
@@ -327,6 +330,10 @@ class ZoneMapApiController extends Controller
         $profile = ZoneManagerProfile::where('user_id', $request->user()->id)->first();
         if (! $profile) {
             return $this->fail('NEED_PROFILE', 'กรุณาลงชื่อผู้จัดการเขตก่อนปักหมุดออฟฟิศ', 422);
+        }
+
+        if ($denied = $this->zones->officeDeniedText($profile, (float) $data['lat'], (float) $data['lng'])) {
+            return $this->fail('AREA_COOLING', $denied, 422);
         }
 
         $clean = fn ($v) => isset($v) && trim(strip_tags((string) $v)) !== '' ? trim(strip_tags((string) $v)) : null;

@@ -6,6 +6,8 @@ use App\Exceptions\RiderJobException;
 use App\Services\Classroom\TrainingGate;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\Ekyc\EkycGate;
+use App\Services\Rider\VehicleDocuments;
+use App\Services\Rider\VehicleSpec;
 use App\Services\RiderNotificationService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -130,6 +132,10 @@ class Rider extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'vehicle_insurance_expires_at' => 'date',
+        'vehicle_tax_expires_at' => 'date',
+        'documents_grace_until' => 'datetime',
+        'work_blocked_until' => 'datetime',
         'hearts_count' => 'integer',  // ไรเดอร์รอบ 2
         'show_on_nearby' => 'boolean',  // ไรเดอร์รอบ 2
         'birth_date' => 'date',
@@ -294,6 +300,11 @@ class Rider extends Model
         $query->approved()
             ->whereNull('suspended_at')
             ->where('availability', 'online')
+            ->where(fn ($q) => $q->whereNull('work_blocked_until')->orWhere('work_blocked_until', '<=', now()))
+            // เงื่อนไขเดียวกับ onlineBlockReason(): อยู่ในช่วงผ่อนผัน หรือเอกสารรถครบและไม่มีรอตรวจ
+            ->where(fn ($q) => $q->where('documents_grace_until', '>=', now())
+                ->orWhere(fn ($q) => $q->whereNull('documents_changed_at')
+                    ->where(fn ($q) => VehicleDocuments::eligible($q))))
             ->whereNotNull('share_location_consent_at')
             ->where('last_location_update', '>=', now()->subMinutes(max(1, $config->intSetting('rider.location_fresh_minutes'))))
             ->where(function ($q) {
@@ -412,13 +423,33 @@ class Rider extends Model
      */
     public function getVehicleTypeTextAttribute(): string
     {
-        return match ($this->vehicle_type) {
+        $type = match ($this->vehicle_type) {
             'motorcycle' => 'มอเตอร์ไซค์',
             'car' => 'รถยนต์',
             'bicycle' => 'จักรยาน',
             'walk' => 'เดินเท้า',
             default => 'ไม่ระบุ',
         };
+
+        return $this->isElectricVehicle() ? $type.'ไฟฟ้า' : $type;
+    }
+
+    public function getVehicleSymbolAttribute(): string
+    {
+        $symbol = match ($this->vehicle_type) {
+            'motorcycle' => '🏍️',
+            'car' => '🚗',
+            'bicycle' => '🚲',
+            'walk' => '🚶',
+            default => '📍',
+        };
+
+        return $symbol.($this->isElectricVehicle() ? '⚡' : '');
+    }
+
+    private function isElectricVehicle(): bool
+    {
+        return VehicleSpec::isMotor($this->vehicle_type) && $this->vehicle_engine_type === 'electric';
     }
 
     /**
@@ -509,6 +540,22 @@ class Rider extends Model
     }
 
     /**
+     * ⏳ (เจ้าของสั่ง 2027-01-01) ไรเดอร์เดิมยังรับงานได้ระหว่างรอส่ง/รอตรวจ พ.ร.บ. จนถึงวันสิ้นสุดผ่อนผัน
+     */
+    public function inDocumentsGrace(): bool
+    {
+        return $this->documents_grace_until !== null && $this->documents_grace_until->gte(now());
+    }
+
+    /**
+     * 🚫 ถูกปิดรับงานชั่วคราวเพราะใช้รถไม่ตรงกับที่ลงทะเบียน (ครบกำหนดแล้วรับงานได้เอง ไม่ต้องรอ cron)
+     */
+    public function isWorkBlocked(): bool
+    {
+        return $this->work_blocked_until !== null && $this->work_blocked_until->gt(now());
+    }
+
+    /**
      * เหตุผลที่ "เปิดรับงาน (online)" ไม่ได้ — null = เปิดได้
      *
      * @return array{code: string, message: string}|null
@@ -535,10 +582,19 @@ class Rider extends Model
             return ['code' => 'USER_BLOCKED', 'message' => 'บัญชีผู้ใช้ถูกระงับ'];
         }
 
+        if ($this->isWorkBlocked()) {
+            return ['code' => 'VEHICLE_MISMATCH_BLOCKED', 'message' => 'ปิดรับงานถึง '.$this->work_blocked_until->thaidate('j M Y H:i').' น. เพราะใช้รถไม่ตรงกับที่ลงทะเบียน หากทำอีก บัญชีไรเดอร์จะถูกแบน'];
+        }
+
         // เปลี่ยนยานพาหนะ/บัตรประชาชน/ใบขับขี่/ทะเบียนรถหลังอนุมัติ → รอแอดมินตรวจก่อนรับงานต่อ
         // (กันเปลี่ยนเป็นมอเตอร์ไซค์โดยไม่มีใบขับขี่ หรือเปลี่ยนรูปบัตรเป็นของคนอื่นแล้ววิ่งงานต่อ)
-        if ($this->getAttribute('documents_changed_at') !== null) {
+        $grace = $this->inDocumentsGrace();
+        if (! $grace && $this->getAttribute('documents_changed_at') !== null) {
             return ['code' => 'DOCUMENTS_REVIEW_PENDING', 'message' => 'เอกสารหรือยานพาหนะที่เปลี่ยนใหม่รอทีมงานตรวจสอบ ระหว่างนี้ยังรับงานไม่ได้'];
+        }
+
+        if (! $grace && VehicleSpec::isMotor($this->vehicle_type) && VehicleDocuments::missing($this) !== []) {
+            return ['code' => 'VEHICLE_DOCUMENTS_REQUIRED', 'message' => 'กรุณาอัปโหลดรูปรถด้านหน้าและด้านหลัง พ.ร.บ. และหน้าเล่มทะเบียนหรือป้ายภาษีที่ยังใช้ได้ ในหน้าเอกสารไรเดอร์'];
         }
 
         // (2026-10-13) ด่าน eKYC ฝั่งเซิร์ฟเวอร์ — ไม่ขึ้นกับ header แอป ครอบทุกช่องทาง (API/เว็บ/LINE/แอดมินมอบหมาย)

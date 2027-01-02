@@ -68,6 +68,9 @@ class PlatformWallet extends Model
     /** กระเป๋าภาษีหัก ณ ที่จ่ายที่รอนำส่งสรรพากร — ไม่ใช่เงินของแพลตฟอร์ม */
     public const SLUG_WITHHOLDING_TAX = 'withholding_tax';
 
+    /** กองโบนัสยศ — เงินที่แพลตฟอร์มกันไว้จ่ายโบนัสยศโดยเฉพาะ */
+    public const SLUG_RANK_BONUS = 'rank_bonus';
+
     /**
      * รายการ transactions ทั้งหมด
      */
@@ -211,6 +214,21 @@ class PlatformWallet extends Model
                 'name' => 'ภาษีหัก ณ ที่จ่าย (รอนำส่ง)',
                 'type' => self::TYPE_OTHER,
                 'description' => 'ภาษีที่หักจากการถอนเงินของสมาชิก รอนำส่งสรรพากร',
+            ]
+        );
+    }
+
+    /**
+     * ดึงหรือสร้างกองโบนัสยศ (เติมจากค่าธรรมเนียมโดยผู้ดูแลสูงสุด จ่ายเมื่อแอดมินอนุมัติเท่านั้น)
+     */
+    public static function getRankBonusWallet(): self
+    {
+        return static::firstOrCreate(
+            ['slug' => self::SLUG_RANK_BONUS],
+            [
+                'name' => 'กองโบนัสยศ',
+                'type' => self::TYPE_OTHER,
+                'description' => 'เงินที่กันไว้จ่ายโบนัสยศ จ่ายเมื่อแอดมินอนุมัติเท่านั้น',
             ]
         );
     }

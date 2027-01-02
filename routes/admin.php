@@ -113,6 +113,7 @@ use App\Http\Controllers\Admin\PaymentBankAccountController;
 use App\Http\Controllers\Admin\PaymentGatewayController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\PlatformRevenueController;
+use App\Http\Controllers\Admin\RankBonusPayoutController;
 use App\Http\Controllers\Admin\RankController;
 use App\Http\Controllers\Admin\RecruitTemplateController;
 use App\Http\Controllers\Admin\RiderController;
@@ -683,6 +684,12 @@ Route::prefix('ranks')->name('ranks.')->group(function () {
     Route::get('/promotions', [RankController::class, 'promotions'])->name('promotions.index');
     Route::post('/promotions/{promotion}/approve', [RankController::class, 'approvePromotion'])->name('promotions.approve');
     Route::post('/promotions/{promotion}/reject', [RankController::class, 'rejectPromotion'])->name('promotions.reject');
+
+    // โบนัสยศรออนุมัติ + กองโบนัสยศ
+    Route::get('/bonus-payouts', [RankBonusPayoutController::class, 'index'])->name('bonus-payouts.index');
+    Route::post('/bonus-payouts/fund', [RankBonusPayoutController::class, 'moveFund'])->name('bonus-payouts.fund');
+    Route::post('/bonus-payouts/{payout}/approve', [RankBonusPayoutController::class, 'approve'])->name('bonus-payouts.approve');
+    Route::post('/bonus-payouts/{payout}/reject', [RankBonusPayoutController::class, 'reject'])->name('bonus-payouts.reject');
 
     // Avatar Frames Management
     Route::get('/avatar-frames', [RankController::class, 'avatarFrames'])->name('avatar-frames');
@@ -2112,7 +2119,7 @@ Route::prefix('riders')->name('riders.')->group(function () {
 
     // 🔐 เปิดไฟล์เอกสารไรเดอร์จาก private disk (แอดมินเท่านั้น)
     Route::get('/{rider}/document/{type}', [RiderController::class, 'document'])
-        ->where('type', 'id_card|driver_license|vehicle_registration|profile')
+        ->where('type', 'id_card|driver_license|vehicle_registration|vehicle_tax|vehicle_insurance|vehicle_front|vehicle_rear|profile')
         ->name('document');
 
     // ตรวจเอกสารที่ไรเดอร์เปลี่ยนหลังอนุมัติแล้ว
@@ -2120,10 +2127,14 @@ Route::prefix('riders')->name('riders.')->group(function () {
 
     // 🛵 คำขอเปลี่ยนรถของไรเดอร์ที่อนุมัติแล้ว: ดูรูปที่แนบ / อนุมัติ / ไม่อนุมัติ
     Route::get('/vehicle-requests/{vehicleRequest}/document/{type}', [RiderController::class, 'vehicleRequestDocument'])
-        ->where('type', 'driver_license|vehicle_registration')
+        ->where('type', 'driver_license|vehicle_registration|vehicle_tax|vehicle_insurance|vehicle_front|vehicle_rear')
         ->name('vehicle-request.document');
     Route::post('/vehicle-requests/{vehicleRequest}/approve', [RiderController::class, 'approveVehicleRequest'])->name('vehicle-request.approve');
     Route::post('/vehicle-requests/{vehicleRequest}/reject', [RiderController::class, 'rejectVehicleRequest'])->name('vehicle-request.reject');
+
+    // 🚫 ใช้รถไม่ตรงกับที่ลงทะเบียน: บันทึก (ปิดรับงาน 3 วัน / แบน) และยกเลิกรายการที่บันทึกผิด
+    Route::post('/{rider}/vehicle-violations', [RiderController::class, 'recordVehicleViolation'])->name('vehicle-violations.store');
+    Route::post('/vehicle-violations/{violation}/cancel', [RiderController::class, 'cancelVehicleViolation'])->name('vehicle-violations.cancel');
 
     // 🛡️ เงินประกันไรเดอร์: บันทึกเงินก้อนที่รับนอกระบบ / คืนเงินประกันตอนเลิก
     Route::post('/{rider}/deposit/record', [RiderController::class, 'recordDeposit'])->name('deposit.record');

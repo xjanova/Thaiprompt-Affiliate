@@ -58,7 +58,7 @@ export interface WebSession {
 
 /**
  * POST /web-session
- * redirect_path ต้องขึ้นต้นด้วย /user /seller /taladsod /shop /storefront /wallet /account
+ * redirect_path ต้องอยู่ใน WEB_SESSION_PREFIXES (utils/linking.ts) หรือเป็นหน้าแรก '/'
  * (นอกนั้น 422 INVALID_REDIRECT_PATH)
  */
 export const createWebSession = (
@@ -174,7 +174,7 @@ export interface PayoutAccount {
   wallet_types?: string[];
 }
 
-/** กระเป๋าของตัวเอง: personal = ส่วนตัว · market = ร้านตลาดไทยพร้อม · shop = ร้าน e-commerce · rider = ไรเดอร์ — ย้ายเงินข้ามใบไม่ได้ */
+/** กระเป๋าของตัวเอง: personal = ส่วนตัว · market = ร้านตลาดไทยพร้อม · shop = ร้าน e-commerce · rider = ไรเดอร์ — ย้ายเข้ากระเป๋าส่วนตัวได้ที่หน้าเว็บ (มีค่าธรรมเนียม) */
 export type OwnWallet = 'personal' | 'market' | 'shop' | 'rider';
 
 export const OWN_WALLET_LABELS: Record<OwnWallet, string> = {

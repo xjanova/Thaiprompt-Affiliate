@@ -13,6 +13,7 @@ use App\Services\SellerPayoutService;
 use App\Services\Shop\ExpressDeliveryService;
 use App\Services\Shop\ShopOrderCaseService;
 use App\Services\ZoneManagerQualification;
+use App\Services\ZoneMapService;
 use App\Support\Seller\SellerAgreement;
 use App\Support\Wallet\PayoutRound;
 use Illuminate\Support\Facades\Route;
@@ -120,7 +121,7 @@ class ClassroomLiveText
             $titles !== '' ? '- **เรียนจบ** ทุกบทของหลักสูตรเหล่านี้: '.$titles : null,
             $titles !== '' ? '- **สอบผ่าน** ครบทุกหลักสูตรข้างบน แล้วจึงมีสิทธิ์จองเขต' : null,
             '- มี **บิลที่ลูกค้าจ่ายสำเร็จแล้ว** ในอำเภอที่คุณจองไว้ อย่างน้อย '.$this->num(ZoneManagerQualification::minBills()).' บิล '.ZoneManagerQualification::periodText().' บิลที่ยกเลิกหรือคืนเงินไม่นับ',
-            '- ถ้าไม่ครบตามเวลา ระบบ **ปล่อยเขตคืนเอง** ให้คนอื่นจองได้ ผลเรียนและผลสอบยังอยู่ เริ่มรอบใหม่ได้',
+            '- ถ้าไม่ครบตามเวลา ระบบ **ปล่อยเขตคืนเอง** ให้คนอื่นจองได้ทันที คนเดิมจองอำเภอเดิมซ้ำไม่ได้ **'.ZoneMapService::REBOOK_HOURS.' ชั่วโมง** ผลเรียนและผลสอบยังอยู่ เริ่มรอบใหม่ได้',
         ]));
     }
 

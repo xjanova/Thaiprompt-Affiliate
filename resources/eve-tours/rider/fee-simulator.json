@@ -1,0 +1,83 @@
+{
+  "id": "rider.fee-simulator",
+  "group": "rider",
+  "title": "ลองคิดค่าส่ง",
+  "summary": "เลื่อนระยะ เงื่อนไข และชนิดรถ แล้วดูที่มาของค่าส่งทีละบรรทัด",
+  "pages": {
+    "web": [
+      "user.rider.fee-simulator"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ลองคิดค่าส่ง",
+      "body": "หน้านี้ใช้สูตรและค่าตั้งเดียวกับที่ระบบคิดเงินจริงค่ะ ลองเลื่อนได้เต็มที่ ไม่กระทบงานหรือเงินในกระเป๋าของคุณ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "distance",
+      "title": "เลื่อนระยะทาง",
+      "body": "ลากแถบเลื่อนหรือกดปุ่มบวกลบ กราฟบอกค่าส่งเต็มและส่วนที่ไรเดอร์ได้ของระยะนั้น",
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "web": "rider.fee-sim.distance"
+      }
+    },
+    {
+      "id": "conditions",
+      "title": "เงื่อนไขของงาน",
+      "body": "ปรับเวลา น้ำหนักของ และโบนัสจากร้าน ใต้แต่ละแถบบอกว่าเงื่อนไขนั้นทำให้เงินเปลี่ยนหรือไม่",
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "web": "rider.fee-sim.conditions"
+      }
+    },
+    {
+      "id": "vehicle",
+      "title": "เลือกรถ",
+      "body": "ชนิดรถไม่ทำให้ค่าส่งเปลี่ยน แต่ทำให้ค่าเชื้อเพลิงต่างกัน ด้านล่างเทียบให้เห็นว่างานเดียวกันแต่ละชนิดรถเหลือเท่าไร",
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "web": "rider.fee-sim.vehicle"
+      }
+    },
+    {
+      "id": "bill",
+      "title": "คิดทีละบรรทัด",
+      "body": "ดูได้ว่าค่าส่งมาจากอะไร แบ่งให้ใคร และเหลือถึงมือคุณเท่าไรหลังค่าเชื้อเพลิงและภาษี",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "web": "rider.fee-sim.bill"
+      }
+    },
+    {
+      "id": "sources",
+      "title": "ที่มาของตัวเลข",
+      "body": "ตารางนี้บอกอัตราที่ใช้อยู่ตอนนี้และราคาเชื้อเพลิงล่าสุด เมื่อทีมงานปรับอัตรา หน้านี้จะเปลี่ยนตามเอง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "web": "rider.fee-sim.sources"
+      }
+    }
+  ]
+}

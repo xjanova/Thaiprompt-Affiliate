@@ -688,13 +688,16 @@ export default function MerchantScreen() {
 
             {/* งานบนเว็บ */}
             <TourTarget id="shop.dash-app.web">
-            <SectionHeader title="เครื่องมือบนเว็บไซต์" subtitle="วางแผนราคา กลยุทธ์ GP คูปอง และวิเคราะห์ยอดขาย" style={styles.sectionHeader} />
+            <SectionHeader title="เครื่องมือบนเว็บไซต์" subtitle="วางแผนราคา กลยุทธ์ GP คูปอง วิเคราะห์ยอดขาย และป้ายหน้าร้าน" style={styles.sectionHeader} />
             <Card3D padding={spacing.lg}>
               <WebsiteButton path="/seller/pricing/planner" label="วางแผนราคา & กลยุทธ์ GP" icon="chart-bar" variant="navy" fullWidth />
               {/* คูปองส่วนลดของร้าน + รายงานยอดขาย ยังมีแค่บนเว็บ */}
               <View style={styles.webRow}>
                 <WebsiteButton path="/seller/coupons" label="คูปองส่วนลด" icon="ticket" size="sm" variant="secondary" style={styles.flex} />
                 <WebsiteButton path="/seller/analytics" label="วิเคราะห์ยอดขาย" icon="chart-line-up" size="sm" variant="secondary" style={styles.flex} />
+              </View>
+              <View style={styles.webRow}>
+                <WebsiteButton path="/qr-barcode/vinyl" label="ป้ายหน้าร้าน" icon="qr-code" size="sm" variant="secondary" style={styles.flex} />
               </View>
               <View style={styles.webNoteRow}>
                 <Icon name="lock" size={13} color={colors.textFaint} />

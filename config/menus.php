@@ -385,6 +385,8 @@ return [
                 ['label' => 'แม่แบบรับสมัคร', 'route' => 'admin.recruit-templates.index', 'icon' => 'fas fa-file-alt', 'description' => 'Templates สำหรับรับสมาชิก'],
                 ['label' => 'คลังสื่อการตลาด', 'route' => 'admin.marketing-library.index', 'icon' => 'fas fa-folder-open', 'description' => 'เอกสารให้สมาชิกโหลดตามสิทธิ์ · คลิปช่องไทยพร้อม'],
                 ['label' => 'รับสมัครผ่าน LINE', 'route' => 'admin.line-recruitment.index', 'icon' => 'fab fa-line'],
+                ['label' => 'แผง CEO', 'route' => 'user.ceo.dashboard', 'icon' => 'fas fa-chess-king', 'description' => 'ภาพรวม · ทีมผู้จัดการเขต · มอบหมายงาน · ประกาศ', 'condition' => 'ceoPanel', 'strict_condition' => true],
+                ['label' => 'แผงผู้จัดการเขต', 'route' => 'user.zone-office.dashboard', 'icon' => 'fas fa-building-user', 'description' => 'เขต ร้าน งาน และประกาศ · ผู้ดูแลระบบสูงสุดเลือกดูได้ทุกคน', 'condition' => 'zonePanel', 'strict_condition' => true],
                 ['label' => 'แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'icon' => 'fas fa-certificate', 'description' => 'ออกหนังสือแต่งตั้ง · ใบประกาศ · ลิงก์ตรวจสอบออนไลน์', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
                 ['label' => 'รายงานเขต', 'route' => 'user.zone-map.report.index', 'icon' => 'fas fa-table-list', 'description' => 'เขตที่จองแล้ว · เขตว่าง · พิมพ์รายจังหวัด', 'condition' => 'canIssueZoneAppointments', 'strict_condition' => true],
             ],
@@ -406,6 +408,7 @@ return [
                 ['label' => 'เครื่องคิดเลขคอม PV', 'route' => 'admin.mlm.calculator', 'icon' => 'fas fa-calculator'],
                 ['label' => 'ยศสมาชิก', 'route' => 'admin.ranks.index', 'icon' => 'fas fa-medal'],
                 ['label' => 'การเลื่อนยศ', 'route' => 'admin.ranks.promotions.index', 'icon' => 'fas fa-arrow-up', 'description' => 'คำขอเลื่อนยศ (ไม่ใช่ระดับผู้บริโภค/นักธุรกิจ)'],
+                ['label' => 'โบนัสยศรออนุมัติ', 'route' => 'admin.ranks.bonus-payouts.index', 'icon' => 'fas fa-gift', 'description' => 'อนุมัติโบนัสยศ · เติมกองโบนัสยศ'],
                 ['label' => '---', 'route' => null],
                 ['label' => 'แผนสายงาน', 'route' => 'admin.mlm.plans.index', 'icon' => 'fas fa-diagram-project'],
                 ['label' => 'ตั้งค่าสายงาน', 'route' => 'admin.mlm.settings.index', 'icon' => 'fas fa-cogs'],
@@ -562,9 +565,25 @@ return [
                 ['label' => 'ติดตามงานสด', 'route' => 'admin.riders.monitor', 'icon' => 'fas fa-tower-broadcast', 'description' => 'งานรอไรเดอร์ + ไรเดอร์ออนไลน์บนแผนที่ รีเฟรชทุก 15 วินาที'],
                 ['label' => 'แผนที่ไรเดอร์', 'route' => 'admin.riders.map', 'icon' => 'fas fa-map-location-dot'],
                 ['label' => 'สถิติงาน', 'route' => 'admin.rider-jobs.statistics', 'icon' => 'fas fa-chart-line'],
-                ['label' => 'แชทและโทรระหว่างออเดอร์', 'route' => 'admin.order-chat.settings', 'icon' => 'fas fa-comments', 'description' => 'เปิด/ปิดแชท-โทรในระบบ วันเก็บรูป/เสียง เวลาโทรสูงสุด'],
                 ['label' => '---', 'route' => null],
                 ['label' => 'ตั้งค่าค่าส่ง', 'route' => 'admin.riders.settings', 'icon' => 'fas fa-gear', 'description' => 'ค่าส่ง ส่วนแบ่งไรเดอร์ การกระจายงาน COD GPS'],
+            ],
+        ],
+
+        // 📞 (2027-01-01) โทรและแชทในระบบ — ลูกค้า ร้าน ไรเดอร์ ช่าง
+        [
+            'id' => 'calls',
+            'section' => 'services',
+            'label' => 'โทรและแชทในระบบ',
+            'icon' => 'fas fa-phone-volume',
+            'route' => null,
+            'order' => 500.5,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'สถิติและสายสด', 'route' => 'admin.calls.index', 'icon' => 'fas fa-chart-line', 'description' => 'สายที่กำลังโทรอยู่ อัตรารับสาย ช่วงเวลาที่โทรมาก'],
+                ['label' => 'ประวัติการโทร', 'route' => 'admin.calls.history', 'icon' => 'fas fa-clock-rotate-left', 'description' => 'ค้นหาสายย้อนหลัง ใครโทรหาใคร คุยนานเท่าไร'],
+                ['label' => 'เสียงสายที่บันทึก', 'route' => 'admin.order-chat.recordings', 'icon' => 'fas fa-headphones', 'description' => 'เปิดฟังเสียงสายเมื่อมีข้อพิพาท เก็บไม่เกิน 7 วัน'],
+                ['label' => 'ตั้งค่าแชทและโทร', 'route' => 'admin.order-chat.settings', 'covers' => ['admin.order-chat.'], 'icon' => 'fas fa-gear', 'description' => 'เปิด/ปิดแชท-โทรในระบบ วันเก็บรูป/เสียง เวลาโทรสูงสุด'],
             ],
         ],
 
@@ -729,6 +748,19 @@ return [
         ],
 
         // ───────────────────────────── สื่อสารและ AI ─────────────────────────────
+
+        // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — รังยังไม่เปิดสาธารณะ = เห็นเฉพาะซูเปอร์แอดมิน (App\Support\HiveLink)
+        [
+            'id' => 'hive',
+            'section' => 'comms',
+            'label' => 'รังไทยพร้อม',
+            'icon' => 'fas fa-people-group',
+            'route' => 'hive.enter',
+            'order' => 700,
+            'permissions' => [],
+            'condition' => 'hiveVisible',
+            'strict_condition' => true,
+        ],
 
         [
             'id' => 'line-oa',
@@ -974,6 +1006,18 @@ return [
             'route' => 'seller.dashboard',
             'order' => 0,
             'permissions' => [],
+        ],
+
+        // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — รังยังไม่เปิดสาธารณะ = เห็นเฉพาะซูเปอร์แอดมิน (App\Support\HiveLink)
+        [
+            'id' => 'hive',
+            'label' => 'รังไทยพร้อม',
+            'icon' => '🐝',
+            'route' => 'hive.enter',
+            'order' => 0,
+            'permissions' => [],
+            'condition' => 'hiveVisible',
+            'strict_condition' => true,
         ],
 
         // ✅ (2026-09-25 · SELLER-10 / GAP-07) เปิดเมนู "การตลาด" กลับ — สร้าง view V4 ของ
@@ -1264,6 +1308,40 @@ return [
             'permissions' => [],
         ],
 
+        // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — รังยังไม่เปิดสาธารณะ = เห็นเฉพาะซูเปอร์แอดมิน (App\Support\HiveLink)
+        [
+            'id' => 'hive',
+            'label' => 'รังไทยพร้อม',
+            'icon' => '🐝',
+            'route' => 'hive.enter',
+            'order' => 0,
+            'permissions' => [],
+            'condition' => 'hiveVisible',
+            'strict_condition' => true,
+        ],
+
+        // 👑 (2027-01-01) ทางเข้าแผงบริหาร — เห็นเฉพาะคนที่มีสิทธิ์
+        [
+            'id' => 'ceo-panel',
+            'label' => 'แผง CEO',
+            'icon' => '👑',
+            'route' => 'user.ceo.dashboard',
+            'order' => 0.1,
+            'permissions' => [],
+            'condition' => 'ceoPanel',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'zone-panel',
+            'label' => 'แผงผู้จัดการเขต',
+            'icon' => '🏢',
+            'route' => 'user.zone-office.dashboard',
+            'order' => 0.2,
+            'permissions' => [],
+            'condition' => 'zonePanel',
+            'strict_condition' => true,
+        ],
+
         [
             'id' => 'profile',
             'label' => 'โปรไฟล์',
@@ -1529,6 +1607,18 @@ return [
             'permissions' => [],
         ],
 
+        // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — รังยังไม่เปิดสาธารณะ = เห็นเฉพาะซูเปอร์แอดมิน (App\Support\HiveLink)
+        [
+            'id' => 'hive',
+            'label' => 'รังไทยพร้อม',
+            'icon' => 'fas fa-people-group',
+            'route' => 'hive.enter',
+            'order' => 1,
+            'permissions' => [],
+            'condition' => 'hiveVisible',
+            'strict_condition' => true,
+        ],
+
         // 🧰 ทางเข้าแผงผู้รับงานช่างและบริการ /provider (เมนูของแผงอยู่ที่กลุ่ม 'provider' ด้านล่าง) — ยังไม่สมัครไปหน้าสมัคร / รอตรวจไปหน้าสถานะเอง
         [
             'id' => 'provider',
@@ -1537,6 +1627,18 @@ return [
             'route' => 'provider.dashboard',
             'order' => 7.52,
             'permissions' => [],
+        ],
+
+        // 🐝 (2027-01-02) ชุมชนรังไทยพร้อม — รังยังไม่เปิดสาธารณะ = เห็นเฉพาะซูเปอร์แอดมิน (App\Support\HiveLink)
+        [
+            'id' => 'hive',
+            'label' => 'รังไทยพร้อม',
+            'icon' => 'fas fa-people-group',
+            'route' => 'hive.enter',
+            'order' => 1,
+            'permissions' => [],
+            'condition' => 'hiveVisible',
+            'strict_condition' => true,
         ],
 
         // 🚩 (2026-12-19) รายชื่อที่บล็อก + รายงานที่ส่ง/ที่โดน (ผู้ซื้อ · ร้าน · ไรเดอร์)
@@ -1620,6 +1722,15 @@ return [
             'condition' => 'riderWorking',
             'strict_condition' => true,
         ],
+        // 🧮 เปิดได้ทุกขั้น — คนที่กำลังจะสมัครก็ลองดูรายได้ก่อนได้
+        [
+            'id' => 'fee-simulator',
+            'label' => 'ลองคิดค่าส่ง',
+            'icon' => 'fas fa-calculator',
+            'route' => 'user.rider.fee-simulator',
+            'order' => 3.5,
+            'permissions' => [],
+        ],
         [
             'id' => 'status',
             'label' => 'สถานะใบสมัคร',
@@ -1691,6 +1802,231 @@ return [
                 ['label' => 'แจ้งปัญหาถึงทีมงาน', 'route' => 'user.tickets.create'],
                 ['label' => 'บล็อกและรายงาน', 'route' => 'user.moderation.index'],
             ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | แผง CEO (/user/ceo) และแผงผู้จัดการเขต (/user/zone-office) — 2027-01-01
+    |--------------------------------------------------------------------------
+    | สิทธิ์และแถบล่างมือถืออยู่ที่ App\Support\LeadershipPanel
+    */
+    'ceo' => [
+        [
+            'id' => 'classroom',
+            'label' => 'ห้องเรียนเศรษฐี',
+            'icon' => '🎓',
+            'image' => 'images/classroom/icons/millionaire.webp',
+            'featured' => true,
+            'route' => 'user.classroom.index',
+            'order' => -100,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'dashboard',
+            'label' => 'ภาพรวมแพลตฟอร์ม',
+            'icon' => 'fas fa-gauge-high',
+            'route' => 'user.ceo.dashboard',
+            'order' => 1,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'team',
+            'label' => 'ทีมผู้จัดการเขต',
+            'icon' => 'fas fa-people-group',
+            'route' => 'user.ceo.team',
+            'order' => 2,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'tasks',
+            'label' => 'มอบหมายงาน',
+            'icon' => 'fas fa-list-check',
+            'route' => 'user.ceo.tasks',
+            'order' => 3,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'announcements',
+            'label' => 'ประกาศถึงทีม',
+            'icon' => 'fas fa-bullhorn',
+            'route' => 'user.ceo.announcements',
+            'order' => 4,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'meetings',
+            'label' => 'ประชุม',
+            'icon' => 'fas fa-video',
+            'route' => null,
+            'order' => 5,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ห้องประชุมของฉัน', 'route' => 'meeting.index', 'description' => 'สร้างห้อง เข้าห้อง ส่งลิงก์เชิญ', 'condition' => 'canHostMeetings', 'strict_condition' => true],
+                ['label' => 'ปฏิทินห้องประชุม', 'route' => 'meeting.calendar', 'description' => 'วันว่างและโควตาห้อง'],
+            ],
+        ],
+        [
+            'id' => 'charts',
+            'label' => 'ผัง',
+            'icon' => 'fas fa-sitemap',
+            'route' => null,
+            'order' => 6,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ผังองค์กร', 'route' => 'user.ceo.org', 'description' => 'ภาค ผู้จัดการเขต และผังผู้บริหารทั้งระบบ'],
+                ['label' => 'ผังผู้บริหารของฉัน', 'route' => 'user.mlm.management', 'description' => 'สายงานของฉัน 20 ชั้น'],
+                ['label' => 'ผังผู้บริโภคของฉัน', 'route' => 'user.mlm.genealogy', 'description' => 'สายงาน PV ของฉัน'],
+            ],
+        ],
+        [
+            'id' => 'zones',
+            'label' => 'เขตทั่วประเทศ',
+            'icon' => 'fas fa-map-location-dot',
+            'route' => null,
+            'order' => 7,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'แผนที่เขต', 'route' => 'user.zone-map.index', 'description' => 'แผนที่ทั้งประเทศและแชทกับผู้จัดการเขต'],
+                ['label' => 'รายงานเขต', 'route' => 'user.zone-map.report.index', 'description' => 'ทุกอำเภอ พิมพ์ได้ โหลด CSV ได้'],
+                ['label' => 'แต่งตั้งผู้จัดการเขต', 'route' => 'user.zone-appointments.index', 'description' => 'หนังสือแต่งตั้งและใบประกาศ'],
+            ],
+        ],
+        [
+            'id' => 'tools',
+            'label' => 'เครื่องมือ',
+            'icon' => 'fas fa-toolbox',
+            'route' => null,
+            'order' => 8,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'จำลองปันผล', 'route' => 'user.mlm.dividend-simulator', 'description' => 'หนึ่งออเดอร์แบ่งให้ใครเท่าไร'],
+                ['label' => 'คลังเอกสารและคลิป', 'route' => 'user.marketing.library.index', 'description' => 'เอกสารนำเสนอและสื่อการตลาด'],
+            ],
+        ],
+        [
+            'id' => 'back',
+            'label' => 'กลับหน้าสมาชิก',
+            'icon' => 'fas fa-arrow-left',
+            'route' => 'user.dashboard',
+            'order' => 99,
+            'permissions' => [],
+        ],
+    ],
+
+    'zone' => [
+        [
+            'id' => 'classroom',
+            'label' => 'ห้องเรียนเศรษฐี',
+            'icon' => '🎓',
+            'image' => 'images/classroom/icons/millionaire.webp',
+            'featured' => true,
+            'route' => 'user.classroom.index',
+            'order' => -100,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'dashboard',
+            'label' => 'ภาพรวมเขตของฉัน',
+            'icon' => 'fas fa-gauge-high',
+            'route' => 'user.zone-office.dashboard',
+            'order' => 1,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'zones',
+            'label' => 'ผังเขตของฉัน',
+            'icon' => 'fas fa-sitemap',
+            'route' => 'user.zone-office.zones',
+            'order' => 2,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'shops',
+            'label' => 'ร้านในเขต',
+            'icon' => 'fas fa-store',
+            'route' => 'user.zone-office.shops',
+            'order' => 3,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'tasks',
+            'label' => 'งานที่ได้รับ',
+            'icon' => 'fas fa-list-check',
+            'route' => 'user.zone-office.tasks',
+            'order' => 4,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'announcements',
+            'label' => 'ประกาศจาก CEO',
+            'icon' => 'fas fa-bullhorn',
+            'route' => 'user.zone-office.announcements',
+            'order' => 5,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'meetings',
+            'label' => 'ประชุม',
+            'icon' => 'fas fa-video',
+            'route' => null,
+            'order' => 6,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ห้องประชุมของฉัน', 'route' => 'meeting.index', 'description' => 'สร้างห้อง เข้าห้อง ส่งลิงก์เชิญ', 'condition' => 'canHostMeetings', 'strict_condition' => true],
+                ['label' => 'ปฏิทินห้องประชุม', 'route' => 'meeting.calendar', 'description' => 'วันว่างและโควตาห้อง'],
+            ],
+        ],
+        [
+            'id' => 'charts',
+            'label' => 'ทีมและผัง',
+            'icon' => 'fas fa-people-group',
+            'route' => null,
+            'order' => 7,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ทีมของฉัน', 'route' => 'user.mlm.team', 'description' => 'ค้นหาคนในทีม'],
+                ['label' => 'ผังผู้บริหาร', 'route' => 'user.mlm.management', 'description' => 'สายงานนักธุรกิจ 20 ชั้น'],
+                ['label' => 'ผังผู้บริโภค (PV)', 'route' => 'user.mlm.genealogy', 'description' => 'สายงาน PV'],
+            ],
+        ],
+        [
+            'id' => 'map',
+            'label' => 'แผนที่ แชท และรายได้เขต',
+            'icon' => 'fas fa-map-location-dot',
+            'route' => 'user.zone-map.index',
+            'order' => 8,
+            'permissions' => [],
+        ],
+        [
+            'id' => 'qualification',
+            'label' => 'คุณสมบัติผู้จัดการเขต',
+            'icon' => 'fas fa-award',
+            'route' => 'user.zone-map.qualification',
+            'order' => 9,
+            'permissions' => [],
+            'condition' => 'zoneWaiting',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'tools',
+            'label' => 'เครื่องมือ',
+            'icon' => 'fas fa-toolbox',
+            'route' => null,
+            'order' => 10,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'คลังเอกสารและคลิป', 'route' => 'user.marketing.library.index', 'description' => 'เอกสารนำเสนอและสื่อการตลาด'],
+                ['label' => 'จำลองปันผล', 'route' => 'user.mlm.dividend-simulator', 'description' => 'หนึ่งออเดอร์แบ่งให้ใครเท่าไร'],
+            ],
+        ],
+        [
+            'id' => 'back',
+            'label' => 'กลับหน้าสมาชิก',
+            'icon' => 'fas fa-arrow-left',
+            'route' => 'user.dashboard',
+            'order' => 99,
+            'permissions' => [],
         ],
     ],
 

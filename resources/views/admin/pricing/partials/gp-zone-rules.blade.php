@@ -1,7 +1,7 @@
 {{--
     เกณฑ์คุณสมบัติผู้จัดการเขต (เจ้าของสั่ง 2026-12-30) — ฟอร์มแยกจากฟอร์มตั้งค่า GP (HTML ซ้อนฟอร์มไม่ได้)
 
-    ตัวแปร: $zoneRules {enabled, min_bills, trial_days, deadline, course_ids, courses, candidates}
+    ตัวแปร: $zoneRules {enabled, min_bills, trial_days, deadline, reminders, course_ids, courses, candidates}
 --}}
 <form class="tr-card p-5 scroll-mt-24" id="zone-rules" method="POST" action="{{ route('admin.pricing.gp-split.zone-rules') }}"
       x-data="{ on: {{ $zoneRules['enabled'] ? 'true' : 'false' }} }">
@@ -30,8 +30,18 @@
         </label>
     </div>
     <p class="text-xs text-tr-muted mt-1 max-w-[820px] leading-relaxed">
-        เมื่อถึงวันกำหนด ระบบปล่อยเขตและหมุดออฟฟิศคืนเองจากทุกคนที่ถือเขตแต่ยังไม่ผ่านและยังไม่ได้รับอนุมัติ รวมคนที่จองไว้ก่อนมีเกณฑ์นี้ · เลื่อนวันกำหนดมีผลกับคนที่จับเวลาอยู่ด้วย ·
+        เมื่อถึงวันกำหนด ระบบปล่อยเขตและหมุดออฟฟิศคืนเองจากทุกคนที่ถือเขตแต่ยังไม่ผ่านและยังไม่ได้รับอนุมัติ รวมคนที่จองไว้ก่อนมีเกณฑ์นี้ · คนที่ถูกปลดเขต (โดยระบบหรือแอดมิน) จองอำเภอเดิมซ้ำไม่ได้ {{ \App\Services\ZoneMapService::REBOOK_HOURS }} ชั่วโมง คนอื่นจองได้ทันที · เลื่อนวันกำหนดมีผลกับคนที่จับเวลาอยู่ด้วย ·
         พ้นวันกำหนดแล้ว คนที่เริ่มใหม่ได้เวลาตามจำนวนวัน นับจากวันที่จองเขตแรกหลังสอบผ่าน · หลังวันกำหนด ถ้าเอาใครออกจากรายชื่อผู้จัดการเขต เขตของคนนั้นที่จองก่อนวันกำหนดจะถูกปล่อยด้วย
+    </p>
+
+    <label class="flex items-center gap-2.5 min-h-[44px] cursor-pointer text-sm font-bold mt-2">
+        <input type="hidden" name="reminders" value="0">
+        <input class="w-[18px] h-[18px] flex-none" type="checkbox" name="reminders" value="1" @checked($zoneRules['reminders']) autocomplete="off">
+        เตือนผู้ถือเขตก่อนหมดเวลา
+    </label>
+    <p class="text-xs text-tr-muted max-w-[820px] leading-relaxed">
+        ส่งในเว็บและแอปเมื่อเหลือ 30, 14, 7, 3 และ 1 วัน บอกว่าแต่ละคนขาดอะไร คนละไม่เกิน 1 ครั้งต่อรอบเตือน · ไม่ส่งทาง LINE · เปิดแล้วเริ่มส่งภายใน 1 ชั่วโมง ช่วง 9:00 ถึง 20:00 น. ·
+        เมื่อมีคนผ่านครบทุกข้อ ระบบแจ้งแอดมินเสมอแม้ปิดสวิตช์นี้
     </p>
 
     <fieldset class="mt-4">

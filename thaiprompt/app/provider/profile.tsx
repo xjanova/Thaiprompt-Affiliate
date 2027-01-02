@@ -224,8 +224,8 @@ export default function ProviderProfileScreen() {
                 icon="user-circle"
                 hint={photo ? 'รูปใหม่จะบันทึกเมื่อกดบันทึก' : 'เปลี่ยนรูปโปรไฟล์ (ไม่เกิน 3 MB)'}
                 actions={[
-                  { label: 'ถ่ายรูป', icon: 'camera', onPress: async () => { const p = await pickPhoto('camera', PHOTO_MAX); if (p && mountedRef.current) setPhoto(p); } },
-                  { label: 'คลังรูป', icon: 'image', onPress: async () => { const p = await pickPhoto('library', PHOTO_MAX); if (p && mountedRef.current) setPhoto(p); } },
+                  { label: 'ถ่ายรูป', icon: 'camera', onPress: async () => { const p = await pickPhoto('camera', PHOTO_MAX, true); if (p && mountedRef.current) setPhoto(p); } },
+                  { label: 'คลังรูป', icon: 'image', onPress: async () => { const p = await pickPhoto('library', PHOTO_MAX, true); if (p && mountedRef.current) setPhoto(p); } },
                 ]}
               />
             </View>

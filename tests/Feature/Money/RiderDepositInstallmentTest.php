@@ -401,6 +401,9 @@ class RiderDepositInstallmentTest extends MoneyTestCase
             'vehicle_type' => 'motorcycle',
             'approved_at' => now(),
             'deposit_status' => 'pending',
+            'vehicle_registration_image' => 'riders/test/registration.jpg',
+            'vehicle_insurance_image' => 'riders/test/insurance.jpg',
+            'vehicle_insurance_expires_at' => today()->addYear(), 'vehicle_front_image' => 'riders/test/front.jpg', 'vehicle_rear_image' => 'riders/test/rear.jpg',
         ])->save();
 
         return $rider->fresh();

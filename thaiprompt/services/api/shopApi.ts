@@ -43,6 +43,8 @@ export interface ShopProduct {
   image: string | null;
   images: string[];
   price: number;
+  /** true = ตัวเลือกราคาไม่เท่ากัน price คือราคาเริ่มต้น (server เก่าไม่ส่ง) */
+  price_from?: boolean;
   original_price: number | null;
   discount_price: number | null;
   discount_percent: number | null;

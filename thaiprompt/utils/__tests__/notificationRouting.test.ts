@@ -468,6 +468,21 @@ describe('ตั๋วช่วยเหลือ — ตั๋วบนเว�
   });
 });
 
+describe('แจ้งเตือนที่หน้าอยู่บนเว็บที่เดียว — ประชุม / งานผู้จัดการเขต', () => {
+  const site = 'https://main.thaiprompt.online';
+
+  it('คำเชิญประชุม → ห้องนั้นบนเว็บ (หยิบแค่รหัสห้อง)', () => {
+    expect(websitePathForNotification({ type: 'meeting_invite', url: `${site}/meeting/abc123xyz?openExternalBrowser=1` })).toBe('/meeting/abc123xyz');
+    expect(websitePathForNotification({ type: 'meeting_invite', url: 'https://evil.example/x' })).toBe('/meeting/calendar');
+    expect(websitePathForNotification({ type: 'meeting_invite' })).toBe('/meeting/calendar');
+  });
+
+  it('งานและประกาศจาก CEO → แผงผู้จัดการเขตบนเว็บ', () => {
+    expect(websitePathForNotification({ type: 'leadership_task', task_id: 3 })).toBe('/user/zone-office/tasks');
+    expect(websitePathForNotification({ type: 'leadership_announcement' })).toBe('/user/zone-office/announcements');
+  });
+});
+
 describe('inboxNotificationData — กล่องแจ้งเตือนเก็บชนิดแบบย่อ', () => {
   const open = (type: string, data: Record<string, unknown>, actionUrl?: string) =>
     routeForNotification(inboxNotificationData({ type, data, actionUrl }));

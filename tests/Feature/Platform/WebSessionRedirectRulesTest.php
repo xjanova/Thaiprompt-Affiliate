@@ -34,6 +34,8 @@ class WebSessionRedirectRulesTest extends TestCase
             '/admin',                      // ไม่อยู่ใน prefix ที่อนุญาต
             '/admin/users',
             '/login',
+            '/oauth/authorize',
+            '/go/abc',                     // ลิงก์ย่อพาออกนอกเว็บได้
             '/username',                   // /user ต้องเป็น segment เต็ม
             '/user/../admin',
             '/user/%2E%2E/admin',
@@ -72,6 +74,10 @@ class WebSessionRedirectRulesTest extends TestCase
             '/storefront' => '/storefront',
             '/wallet' => '/wallet',
             '/account/delete' => '/account/delete',
+            '/' => '/',
+            '/?ref=A1' => '/',
+            '/orders/5' => '/orders/5',
+            '/classroom/verify/TP-1' => '/classroom/verify/TP-1',
             '/user/wallet?amount=100' => '/user/wallet',
             '/user/wallet#top' => '/user/wallet',
             '  /user/profile  ' => '/user/profile',

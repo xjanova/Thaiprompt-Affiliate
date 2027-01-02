@@ -28,6 +28,15 @@
         'full' => 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
         'more' => 'M12 5.5v.01M12 12v.01M12 18.5v.01',
         'smile' => 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.01M15 9.5v.01',
+        'calendar' => 'M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4',
+        'clock' => 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 7.5V12l3 2',
+        'plus' => 'M12 5v14M5 12h14',
+        'minus' => 'M5 12h14',
+        'check' => 'M5 12.5l4.5 4.5L19 7.5',
+        'search' => 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16 16l4.5 4.5',
+        'refresh' => 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.5M20 4.5v5h-5',
+        'unlock' => 'M6 11h12v9H6ZM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2',
+        'alert' => 'M12 4l9 16H3ZM12 10v4.5M12 17.2v.01',
     ];
 @endphp
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ $name === 'more' ? 3 : 1.8 }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $paths[$name] }}"/></svg>

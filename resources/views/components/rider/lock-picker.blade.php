@@ -56,7 +56,7 @@
                     :disabled="!r.availability.lockable"
                     @click="if (r.availability.lockable) picked = r">
                 <template x-if="r.photo_url"><img :src="r.photo_url" alt="" class="h-10 w-10 flex-none rounded-full object-cover" loading="lazy"></template>
-                <template x-if="!r.photo_url"><span class="grid h-10 w-10 flex-none place-items-center rounded-full bg-gray-100 text-lg dark:bg-gray-700">🛵</span></template>
+                <template x-if="!r.photo_url"><span class="grid h-10 w-10 flex-none place-items-center rounded-full bg-gray-100 text-lg dark:bg-gray-700" x-text="r.vehicle_symbol || '📍'"></span></template>
                 <span class="min-w-0 flex-1">
                     <span class="flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
                         <span class="truncate" x-text="r.display_name"></span>

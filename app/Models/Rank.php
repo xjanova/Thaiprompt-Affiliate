@@ -545,6 +545,14 @@ class Rank extends Model
     }
 
     /**
+     * โบนัสเลื่อนยศที่เปิดใช้จริง (บาท) — ใช้แสดงผลแทนคอลัมน์ promotion_bonus ที่เป็นตัวเลขตั้งต้นและไม่ได้จ่ายตามนั้น
+     */
+    public function activePromotionBonus(): string
+    {
+        return number_format((float) $this->activeBonuses->where('bonus_type', 'one_time')->sum('amount'), 2, '.', '');
+    }
+
+    /**
      * คำนวณคอมมิชชันรวมสำหรับยอดขายที่กำหนด
      *
      * @param  float  $saleAmount  ยอดขาย

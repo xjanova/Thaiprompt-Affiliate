@@ -324,6 +324,9 @@ class OutsideProductMergeTest extends TestCase
         Sanctum::actingAs($this->makeBuyer());
         $data = $this->getJson("/api/v1/products/{$parent->id}")->assertOk()->json('data');
         $this->assertNull($data['options']);
+        $this->assertTrue($data['price_from']);
+        $row = collect($this->getJson('/api/v1/products?per_page=50')->assertOk()->json('data'))->firstWhere('id', $parent->id);
+        $this->assertTrue($row['price_from']);
         $this->assertSame('https://s.lazada.co.th/s.603', $data['outside_options']['variants'][2]['url']);
 
         $card = (new \ReflectionMethod(\App\Http\Controllers\EveAssistantController::class, 'toProductCard'))

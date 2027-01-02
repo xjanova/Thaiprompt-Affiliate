@@ -9,10 +9,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import * as WebBrowser from 'expo-web-browser';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button3D, formatBaht, GlassIconButton, Icon, openWebsite, Screen, tapHaptic, Text, TextInput } from '@/components/ui';
+import { Button3D, formatBaht, GlassIconButton, Icon, openWebsite, openWebUrl, Screen, tapHaptic, Text, TextInput } from '@/components/ui';
 import { EveAvatar } from '@/components/eve/EveAvatar';
 import type { EveEmotion } from '@/components/eve/eveFace';
 import { pickListingPhotosFromLibrary, takeListingPhoto } from '@/components/merchant/listingPhotos';
@@ -57,7 +56,8 @@ interface Message {
   retry?: { text: string; photo?: string };
 }
 
-const EMOTION: Record<EveMood, EveEmotion> = { happy: 'happy', thinking: 'thinking', concerned: 'idle', calm: 'idle' };
+/** หน้าหลังตอบเสร็จ — ท่าคิดมาจาก busy เท่านั้น ตอบแล้วต้องไม่ค้างตาเหลือบบน */
+const EMOTION: Record<EveMood, EveEmotion> = { happy: 'happy', thinking: 'idle', concerned: 'idle', calm: 'idle' };
 
 export default function EveChatScreen() {
   const { colors } = useTheme();
@@ -229,7 +229,7 @@ export default function EveChatScreen() {
   const openProduct = (product: EveProduct) => {
     tapHaptic();
     if (!product.external && product.id > 0) router.push(`/product/${product.id}` as never);
-    else if (/^https:\/\//i.test(product.url)) WebBrowser.openBrowserAsync(product.url).catch(() => undefined);
+    else if (/^https:\/\//i.test(product.url)) openWebUrl(product.url).catch(() => undefined);
   };
 
   const forget = () => {

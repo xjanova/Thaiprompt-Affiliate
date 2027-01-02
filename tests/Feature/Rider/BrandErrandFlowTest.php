@@ -64,10 +64,13 @@ class BrandErrandFlowTest extends TestCase
         $this->buyer = $this->user(1000);
 
         $riderUser = $this->user(0);
-        $this->rider = Rider::create([
+        $this->rider = Rider::forceCreate([
             'user_id' => $riderUser->id, 'full_name' => 'ไรเดอร์ทดสอบ', 'phone' => '0812345678', 'status' => 'approved', 'availability' => 'online',
             'rider_type' => 'delivery', 'vehicle_type' => 'motorcycle', 'last_latitude' => 13.7301, 'last_longitude' => 100.5220,
             'last_location_update' => now(), 'share_location_consent_at' => now(), 'approved_at' => now(),
+            'vehicle_registration_image' => 'riders/test/registration.jpg',
+            'vehicle_insurance_image' => 'riders/test/insurance.jpg',
+            'vehicle_insurance_expires_at' => today()->addYear(), 'vehicle_front_image' => 'riders/test/front.jpg', 'vehicle_rear_image' => 'riders/test/rear.jpg',
         ])->fresh();
     }
 

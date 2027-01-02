@@ -732,6 +732,7 @@ export default function TaladsodSellerScreen() {
             </Card3D>
             <Card3D padding={spacing.lg} style={styles.webCard}>
               <WebsiteButton path="/taladsod/seller-dashboard" label="แผงควบคุมร้านบนเว็บไซต์" icon="storefront" variant="navy" fullWidth />
+              <WebsiteButton path="/qr-barcode/vinyl" label="ป้ายไวนิลหน้าร้าน" icon="qr-code" size="sm" variant="secondary" fullWidth style={styles.webSecond} />
               <View style={styles.webNoteRow}>
                 <Icon name="lock" size={13} color={colors.textFaint} />
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
@@ -912,6 +913,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     padding: 14,
+  },
+  webSecond: {
+    marginTop: spacing.sm,
   },
   webCard: {
     marginTop: spacing.md,

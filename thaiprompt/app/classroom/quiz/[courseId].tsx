@@ -14,12 +14,12 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Text } from '@/components/ui/Text';
-import { Button3D, Card3D, EmptyState, Icon, Pill, Screen, resultHaptic } from '@/components/ui';
+import { Button3D, Card3D, EmptyState, Icon, Pill, Screen, openWebUrl, resultHaptic } from '@/components/ui';
 import { SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { TRAINING_ROLE_NAME } from '@/components/badges/trainingBadge';
@@ -380,7 +380,7 @@ export default function ClassroomQuizScreen() {
                   size="sm"
                   variant="primary"
                   onPress={() => {
-                    if (certificate.verify_url) Linking.openURL(certificate.verify_url).catch(() => {});
+                    if (certificate.verify_url) openWebUrl(certificate.verify_url).catch(() => {});
                   }}
                   style={styles.gapTop}
                 />

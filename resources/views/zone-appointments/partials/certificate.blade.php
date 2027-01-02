@@ -16,7 +16,7 @@
     <div class="zc-abs zc-title-en">CERTIFICATE OF APPOINTMENT</div>
     <div class="zc-abs zc-no">เลขที่ {{ $a->appointment_no }}</div>
 
-    <div class="zc-abs zc-intro">Thaiprompt Platform โดยบริษัท เอ็กซ์แมนเอนเตอร์ไพรส์ จำกัด ขอประกาศแต่งตั้ง</div>
+    <div class="zc-abs zc-intro">Thaiprompt Platform โดยบริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด ขอประกาศแต่งตั้ง</div>
     <div class="zc-abs zc-name {{ $zcNameCls }}"><span>{{ $a->appointee_name }}</span></div>
     <div class="zc-abs zc-position">ให้ดำรงตำแหน่ง <b>{{ $a->position_title }}</b></div>
     <div class="zc-abs zc-area">รับผิดชอบพื้นที่ {{ $a->territorySummary() }}</div>

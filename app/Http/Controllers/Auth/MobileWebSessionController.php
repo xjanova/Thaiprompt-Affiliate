@@ -205,6 +205,7 @@ class MobileWebSessionController extends Controller
             '/storefront' => 'หน้าร้าน',
             '/wallet' => 'กระเป๋าเงิน',
             '/account' => 'บัญชีของฉัน',
+            '/hive' => 'รังไทยพร้อม',
         ];
 
         foreach ($labels as $prefix => $label) {

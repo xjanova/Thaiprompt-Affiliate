@@ -32,7 +32,7 @@ Route::controller(RiderController::class)->group(function () {
     Route::get('/documents', 'documents')->name('documents');
     Route::post('/documents', 'uploadDocument')->middleware('throttle:20,1,web-rider-document')->name('documents.upload');
     Route::get('/documents/{type}/file', 'documentFile')
-        ->where('type', 'id_card|driver_license|vehicle_registration|profile')
+        ->where('type', 'id_card|driver_license|vehicle_registration|vehicle_tax|vehicle_insurance|vehicle_front|vehicle_rear|profile')
         ->name('documents.file');
 
     // เปิด/ปิดรับงาน, ความยินยอมแชร์ตำแหน่ง, ส่งตำแหน่งจากเบราว์เซอร์
@@ -57,6 +57,9 @@ Route::controller(RiderController::class)->group(function () {
     // รายได้
     Route::get('/earnings', 'earnings')->name('earnings');
 
+    // 🧮 ลองคิดค่าส่งด้วยสูตรและค่าตั้งจริง (ดูอย่างเดียว ไม่แตะงานหรือเงิน)
+    Route::get('/fee-simulator', 'feeSimulator')->name('fee-simulator');
+
     // ตั้งค่า
     Route::get('/settings', 'settings')->name('settings');
     Route::post('/settings', 'updateSettings')->name('settings.update');
@@ -68,8 +71,9 @@ Route::controller(RiderController::class)->group(function () {
     Route::post('/deposit-topup', 'depositTopUp')->middleware('throttle:10,1,web-rider-deposit-topup')->name('deposit-topup');
 });
 
-// 🪪 (2026-12-24) บัตรไรเดอร์ — ดู ดาวน์โหลด พิมพ์ ได้อย่างเดียว เฉพาะไรเดอร์ที่อนุมัติแล้ว
+// 🪪 (2026-12-24) บัตรไรเดอร์ — ดู ดาวน์โหลด พิมพ์ และจัดตำแหน่งรูปของตัวเอง เฉพาะไรเดอร์ที่อนุมัติแล้ว
 Route::controller(IdCardController::class)->group(function () {
     Route::get('/card', 'rider')->name('card');
     Route::get('/card/photo', 'riderPhoto')->name('card.photo');
+    Route::post('/card/crop', 'riderCrop')->middleware('throttle:60,1,web-rider-card-crop')->name('card.crop');
 });

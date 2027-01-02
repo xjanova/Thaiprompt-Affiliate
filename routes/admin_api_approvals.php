@@ -58,7 +58,7 @@ Route::prefix('approvals')->name('api.admin.approvals.')->group(function () {
         Route::get('/{rider}', [RiderApplicationsController::class, 'show'])->whereNumber('rider')->name('show');
         Route::get('/{rider}/document/{type}', [RiderApplicationsController::class, 'document'])
             ->whereNumber('rider')
-            ->whereIn('type', ['id_card', 'driver_license', 'vehicle_registration', 'profile'])
+            ->whereIn('type', ['id_card', 'driver_license', 'vehicle_front', 'vehicle_rear', 'vehicle_registration', 'vehicle_tax', 'vehicle_insurance', 'profile'])
             ->name('document');
         Route::post('/{rider}/approve', [RiderApplicationsController::class, 'approve'])->whereNumber('rider')->name('approve');
         Route::post('/{rider}/reject', [RiderApplicationsController::class, 'reject'])->whereNumber('rider')->name('reject');

@@ -8,6 +8,7 @@ use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\RiderLocation;
 use App\Models\RiderVehicleRequest;
+use App\Models\RiderVehicleViolation;
 use App\Models\ServiceCategory;
 use App\Models\Setting;
 use App\Services\DeliveryFeeCalculator;
@@ -16,6 +17,7 @@ use App\Services\Rider\RiderDepositService;
 use App\Services\Rider\TripCostService;
 use App\Services\Rider\VehicleRequestService;
 use App\Services\Rider\VehicleSpec;
+use App\Services\Rider\VehicleViolationService;
 use App\Services\RiderAccountService;
 use App\Services\RiderJobService;
 use Illuminate\Http\JsonResponse;
@@ -281,6 +283,10 @@ class RiderController extends Controller
 
         return view('admin.riders.show', [
             'vehicleRequest' => $vehicleRequest,
+            'vehicleViolations' => RiderVehicleViolation::with('recorder:id,name')->where('rider_id', $rider->id)->latest('id')->get(),
+            'nextVehiclePenalty' => app(VehicleViolationService::class)->nextPenalty($rider),
+            // บัตรประชาชนและรูปถ่ายคู่บัตรใช้ของ KYC
+            'kycVerification' => $rider->user?->latestKycVerification,
             'vehicleRequestMissing' => $vehicleRequest ? $this->accounts->documentLabels($this->vehicleRequests->missingDocuments($vehicleRequest, $rider)) : '',
             'vehicleEngineText' => VehicleSpec::engineText(VehicleSpec::fromRider($rider)),
             'rider' => $rider,
@@ -588,6 +594,72 @@ class RiderController extends Controller
     }
 
     // =====================================================
+    // ใช้รถไม่ตรงกับที่ลงทะเบียน (2027-01-01)
+    // =====================================================
+
+    /**
+     * บันทึกว่าตรวจพบ (admin.riders.vehicle-violations.store) — ครั้งแรกปิดรับงาน 3 วัน · ทำอีก = แบนบัญชีไรเดอร์
+     */
+    public function recordVehicleViolation(Request $request, Rider $rider): JsonResponse|RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+            'expected_penalty' => ['required', Rule::in([RiderVehicleViolation::PENALTY_BLOCK, RiderVehicleViolation::PENALTY_BAN])],
+        ], [
+            'reason.required' => 'กรุณาระบุสิ่งที่ตรวจพบ',
+            'reason.min' => 'กรุณาระบุสิ่งที่ตรวจพบให้ชัดเจน',
+            'reason.max' => 'ข้อความยาวเกินไป (ไม่เกิน 500 ตัวอักษร)',
+            'expected_penalty.*' => 'กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->respond($request, false, $validator->errors()->first(), 422, 'VALIDATION_ERROR');
+        }
+
+        $service = app(VehicleViolationService::class);
+        // หน้าที่เปิดค้างไว้บอกว่า "ปิด 3 วัน" ต้องไม่กลายเป็นแบน
+        if ($service->nextPenalty($rider) !== $request->input('expected_penalty')) {
+            return $this->respond($request, false, 'มีการบันทึกรายการอื่นไปแล้ว กรุณาโหลดหน้าใหม่ก่อน', 409, 'STALE_PAGE');
+        }
+
+        try {
+            $violation = $service->record($rider, Auth::user(), trim((string) $request->input('reason')));
+            $job = $violation->penalty === RiderVehicleViolation::PENALTY_BAN ? $this->jobs->handleRiderSuspended($rider->fresh()) : null;
+        } catch (RiderJobException $e) {
+            return $this->respond($request, false, $e->getMessage(), 409, 'INVALID_STATUS');
+        } catch (\Throwable $e) {
+            return $this->failure($request, 'vehicle_violation', $e, $rider);
+        }
+
+        $message = $violation->blocked_until
+            ? 'ปิดรับงานถึง '.$violation->blocked_until->thaidate('j M Y H:i').' น. แล้ว'
+            : 'แบนบัญชีไรเดอร์แล้ว';
+        if ($job) {
+            $message .= $job->status === 'pending'
+                ? ' — งาน #'.$job->job_number.' ถูกคืนเข้าคิวแล้ว'
+                : ' — ⚠️ ไรเดอร์ถือของงาน #'.$job->job_number.' อยู่ กรุณามอบหมายไรเดอร์ใหม่หรือปิดงาน';
+        }
+
+        return $this->respond($request, true, $message, 200, null, ['penalty' => $violation->penalty]);
+    }
+
+    /**
+     * ยกเลิกรายการที่บันทึกผิด (admin.riders.vehicle-violations.cancel)
+     */
+    public function cancelVehicleViolation(Request $request, RiderVehicleViolation $violation): JsonResponse|RedirectResponse
+    {
+        try {
+            app(VehicleViolationService::class)->cancel($violation, Auth::user());
+        } catch (RiderJobException $e) {
+            return $this->respond($request, false, $e->getMessage(), 409, 'INVALID_STATUS');
+        } catch (\Throwable $e) {
+            return $this->failure($request, 'vehicle_violation_cancel', $e);
+        }
+
+        return $this->respond($request, true, 'ยกเลิกรายการแล้ว');
+    }
+
+    // =====================================================
     // คำขอเปลี่ยนรถ (2026-12-28)
     // =====================================================
 
@@ -702,7 +774,7 @@ class RiderController extends Controller
      */
     public function map()
     {
-        $columns = ['id', 'full_name', 'phone', 'vehicle_type', 'vehicle_plate', 'availability', 'last_latitude', 'last_longitude', 'last_location_update'];
+        $columns = ['id', 'full_name', 'phone', 'vehicle_type', 'vehicle_engine_type', 'vehicle_plate', 'availability', 'last_latitude', 'last_longitude', 'last_location_update'];
 
         $onlineRiders = Rider::where('availability', 'online')
             ->whereNotNull('last_latitude')
@@ -810,7 +882,7 @@ class RiderController extends Controller
 
         $active = RiderJob::query()
             ->whereIn('status', RiderJob::ACTIVE_STATUSES)
-            ->with('rider:id,full_name,phone,last_latitude,last_longitude,last_location_update')
+            ->with('rider:id,full_name,phone,vehicle_type,vehicle_engine_type,last_latitude,last_longitude,last_location_update')
             ->orderBy('accepted_at')
             ->limit(200)
             ->get();
@@ -869,6 +941,7 @@ class RiderController extends Controller
             'rider' => $job->rider ? [
                 'id' => (int) $job->rider->id,
                 'full_name' => $job->rider->full_name,
+                'vehicle_symbol' => $job->rider->vehicle_symbol,
                 'phone' => $job->rider->phone,
             ] : null,
             'pickup' => [
@@ -1246,6 +1319,7 @@ class RiderController extends Controller
             'longitude' => (float) $rider->last_longitude,
             'updated_at' => $rider->last_location_update?->toIso8601String(),
             'updated_ago' => $rider->last_location_update?->diffForHumans(),
+            'vehicle_symbol' => $rider->vehicle_symbol,
             'is_stale' => $this->isStale($rider),
         ];
     }
@@ -1263,6 +1337,7 @@ class RiderController extends Controller
             'full_name' => $rider->full_name,
             'phone' => $rider->phone,
             'vehicle_type' => $rider->vehicle_type,
+            'vehicle_symbol' => $rider->vehicle_symbol,
             'vehicle_plate' => $rider->vehicle_plate,
             'availability' => (string) $rider->availability,
             'latitude' => $rider->last_latitude !== null ? (float) $rider->last_latitude : null,

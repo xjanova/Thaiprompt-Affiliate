@@ -44,7 +44,7 @@ import { TourTarget } from '@/components/eve/tour/EveTour';
 import { Field, StickyBar } from '@/components/shop';
 import { IconTile, NoticeBanner } from '@/components/merchant';
 import { SkeletonCard } from '@/components/merchant/SkeletonBlock';
-import { VEHICLES, digitsOnly, isValidThaiPhone } from '@/components/rider/riderHelpers';
+import { SAME_VEHICLE_RULE, VEHICLES, digitsOnly, isValidThaiPhone } from '@/components/rider/riderHelpers';
 import {
   changeVehicleType,
   formVehicleFrom,
@@ -643,6 +643,8 @@ export default function RiderSettingsScreen() {
         </TourTarget>
         {!!errors.jobTypes && <Text style={[typography.caption, styles.errorText, { color: colors.danger }]}>{errors.jobTypes}</Text>}
       </Card3D>
+
+      <NoticeBanner tone="warning" text={SAME_VEHICLE_RULE} style={styles.block} />
 
       <TourTarget id="rider.app.settings.status">
         <View style={[styles.statusRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>

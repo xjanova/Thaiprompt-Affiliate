@@ -515,6 +515,9 @@ class AdminAppLiveOpsTest extends TestCase
             'last_location_update' => now(),
             'share_location_consent_at' => now(),
             'approved_at' => now(),
+            'vehicle_registration_image' => 'riders/test/registration.jpg',
+            'vehicle_insurance_image' => 'riders/test/insurance.jpg',
+            'vehicle_insurance_expires_at' => today()->addYear(), 'vehicle_front_image' => 'riders/test/front.jpg', 'vehicle_rear_image' => 'riders/test/rear.jpg',
         ], $attrs))->save();
 
         return $rider->fresh();

@@ -2,6 +2,7 @@
 
 namespace App\Services\Sourcing;
 
+use App\Models\Product;
 use App\Models\Sourcing\SourcedProduct;
 use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingWorker;
@@ -34,7 +35,7 @@ class SourcingPicker
      * สินค้าเหล่านี้อยู่ในร้านแล้วหรือกำลังรอคิวไหม (ไม่มีในผลลัพธ์ = ยังไม่เคยเลือก)
      *
      * @param  array<int, string>  $itemIds
-     * @return array<string, array{state: string, price: ?float, note: ?string, url: ?string}>
+     * @return array<string, array{state: string, price: ?float, price_max?: float, note: ?string, url: ?string}>
      */
     public function status(string $platform, array $itemIds): array
     {
@@ -51,10 +52,13 @@ class SourcingPicker
 
         $sources = SourcedProduct::with('product')->whereHas('product')
             ->where('platform', $platform)->whereIn('item_id', $itemIds)->get();
+        $ranges = Product::optionPriceRanges($sources->pluck('product_id')->all());
         foreach ($sources as $source) {
+            [$low, $high] = $ranges[$source->product_id] ?? [(float) $source->product->price, (float) $source->product->price];
             $out[$source->item_id] = [
                 'state' => $source->status === SourcedProduct::ACTIVE ? 'selling' : 'stopped',
-                'price' => (float) $source->product->price,
+                'price' => $low,
+                'price_max' => $high,
                 'note' => $source->status_note,
                 'url' => route('admin.official-shop.products.edit', $source->product_id),
             ];
@@ -77,6 +81,9 @@ class SourcingPicker
         $skus = array_filter($item['skus'], fn ($s) => $s['stock'] > 0) ?: $item['skus'];
         $quotes = array_map(fn ($s) => $this->pricing->quote($s['price'], $s['shipping']), $skus);
         $range = fn (array $values) => [min($values), max($values)];
+        // ตัวเลือกที่หน้าต้นทางเปิดค้างอยู่ คนจะเทียบราคาของแบบนี้กับราคาใหญ่บนหน้านั้น
+        $open = $data['fields']['primaryKey']['skuId'] ?? null;
+        $sku = count($item['skus']) > 1 && is_scalar($open) ? collect($item['skus'])->firstWhere('sku_id', (string) $open) : null;
 
         return [
             'item_id' => $item['item_id'],
@@ -85,6 +92,11 @@ class SourcingPicker
             'shipping' => $range(array_column($skus, 'shipping')),
             'price' => $range(array_column($quotes, 'price')),
             'profit' => $range(array_column($quotes, 'profit')),
+            'selected' => $sku ? [
+                'name' => implode(' / ', array_filter($sku['values'], fn ($v) => $v !== '')),
+                'cost' => $sku['price'],
+                'shipping' => $sku['shipping'],
+            ] + array_intersect_key($this->pricing->quote($sku['price'], $sku['shipping']), ['price' => 0, 'profit' => 0]) : null,
             'shipping_included' => $this->pricing->shippingIncluded(),
             'price_seconds' => $item['price_seconds'] ?? null,
             // null = ยังไม่มีหมวดที่เหมือน ตอนกดเพิ่มระบบสร้างหมวดตาม Lazada ให้

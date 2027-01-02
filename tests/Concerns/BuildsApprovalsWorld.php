@@ -75,8 +75,8 @@ trait BuildsApprovalsWorld
         ], $attrs))->save();
 
         if ($withDocuments) {
-            $columns = [];
-            foreach (['id_card' => 'id_card_image', 'driver_license' => 'driver_license_image', 'vehicle_registration' => 'vehicle_registration_image', 'profile' => 'profile_image'] as $type => $column) {
+            $columns = ['vehicle_insurance_expires_at' => today()->addYear()];
+            foreach (['id_card' => 'id_card_image', 'driver_license' => 'driver_license_image', 'vehicle_front' => 'vehicle_front_image', 'vehicle_rear' => 'vehicle_rear_image', 'vehicle_registration' => 'vehicle_registration_image', 'vehicle_insurance' => 'vehicle_insurance_image', 'profile' => 'profile_image'] as $type => $column) {
                 $path = 'riders/'.$rider->id.'/'.$type.'/doc.jpg';
                 Storage::disk('local')->put($path, 'fake-image-'.$type);
                 $columns[$column] = $path;

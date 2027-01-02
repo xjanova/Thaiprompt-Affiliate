@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\LazadaHub;
 
 use App\Http\Controllers\Controller;
+use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ShippingProvider;
 use App\Models\Sourcing\SourcedProduct;
@@ -32,6 +33,7 @@ class SourcingController extends Controller
     public function index(SourcingPlanner $planner, SourcingPricing $pricing): View
     {
         $settings = SourcingSettings::all();
+        $latest = SourcedProduct::with('product')->whereHas('product')->latest('id')->limit(12)->get();
         $today = $planner->importedToday();
         $categoryIds = SourcingKeyword::runnable()->where('is_campaign', false)->distinct()->pluck('category_id');
 
@@ -53,7 +55,8 @@ class SourcingController extends Controller
             ],
             'examples' => collect([[100, 0], [265, 38], [1000, 50]])
                 ->map(fn ($e) => ['cost' => $e[0], 'ship' => $e[1]] + $pricing->quote($e[0], $e[1])),
-            'latest' => SourcedProduct::with('product')->whereHas('product')->latest('id')->limit(12)->get(),
+            'latest' => $latest,
+            'latestPrices' => Product::optionPriceRanges($latest->pluck('product_id')->all()),
             'failures' => SourcingJob::where('status', 'failed')->latest('finished_at')->limit(8)->get(),
         ]);
     }

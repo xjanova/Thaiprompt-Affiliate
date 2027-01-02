@@ -23,7 +23,9 @@
 <!DOCTYPE html>
 @php
     // พื้นที่ของเปลือก: สมาชิก (ค่าเริ่มต้น) ร้านค้า ไรเดอร์ หรือผู้รับงานช่างและบริการ — ค่าอื่นถือเป็นสมาชิก
-    $nvmArea = in_array($nvmArea ?? 'user', ['seller', 'rider', 'provider'], true) ? $nvmArea : 'user';
+    $nvmArea = in_array($nvmArea ?? 'user', ['seller', 'rider', 'provider', 'ceo', 'zone'], true) ? $nvmArea : 'user';
+    // เปิดเครื่องมือร่วม (ห้องประชุม แผนที่ ผัง) จากแผง CEO/ผู้จัดการเขต → เมนูของแผงยังอยู่
+    $nvmArea = empty($nvmLocked) ? \App\Support\LeadershipPanel::areaFor($nvmArea, request()->route()?->getName(), auth()->user()) : $nvmArea;
     $nvmLocked = ! empty($nvmLocked);
     $nvmHtmlClass = trim((! empty($nvmV4Bridge) ? 'nvm-v4 ' : '').'nvm-area-'.$nvmArea);
 @endphp
@@ -47,7 +49,7 @@
         $nvmBridgeVer = $nvmV4Bridge && is_file(public_path('theme-nova/nova-v4-bridge.css')) ? filemtime(public_path('theme-nova/nova-v4-bridge.css')) : 1;
     @endphp
 
-    <title>@yield('title', match ($nvmArea) { 'seller' => 'ร้านค้าของฉัน', 'rider' => 'แผงไรเดอร์', 'provider' => 'แผงงานช่างและบริการ', default => 'หน้าหลัก' }) · {{ config('app.brand_name', 'Thai Prompt') }}</title>
+    <title>@yield('title', match ($nvmArea) { 'seller' => 'ร้านค้าของฉัน', 'rider' => 'แผงไรเดอร์', 'provider' => 'แผงงานช่างและบริการ', 'ceo' => 'แผง CEO', 'zone' => 'แผงผู้จัดการเขต', default => 'หน้าหลัก' }) · {{ config('app.brand_name', 'Thai Prompt') }}</title>
 
     {{-- PWA / มือถือ --}}
     <meta name="mobile-web-app-capable" content="yes">
@@ -220,7 +222,7 @@
          mobileOffset=92 ยกพ้นแถบล่างมือถือ (nvm-tabbar สูง ~66px + ซุ้มกนก) --}}
     {{-- แผงไรเดอร์ใช้สวิตช์เปิด/ปิดน้อง Eve ชุดเดียวกับหน้าสมาชิก --}}
     @unless($nvmLocked)
-        <x-eve.widget :surface="in_array($nvmArea, ['rider', 'provider'], true) ? 'user' : $nvmArea" :mobile-offset="92" />
+        <x-eve.widget :surface="in_array($nvmArea, ['rider', 'provider', 'ceo', 'zone'], true) ? 'user' : $nvmArea" :mobile-offset="92" />
     @endunless
 
     {{-- 📲 ชวนติดตั้งแอป (ไม่โชว์ถ้าเปิดเป็นแอปอยู่แล้ว / อยู่ในเบราว์เซอร์ของ LINE-FB) --}}

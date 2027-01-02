@@ -66,7 +66,7 @@
             const html = '<span style="position:relative; display:grid; place-items:center; width:' + o.size + 'px; height:' + o.size + 'px; border-radius:50%; '
                 + ' background:var(' + v + '); '
                 + ' color:var(--w-on); border:3px solid var(--surf); ' + ring + ' font-size:' + Math.round(o.size * 0.4) + 'px">'
-                + '<i class="fas ' + (icon || 'fa-location-dot') + '"></i>' + label + '</span>';
+                + (o.symbol ? this.esc(o.symbol) : '<i class="fas ' + (icon || 'fa-location-dot') + '"></i>') + label + '</span>';
             return L.divIcon({ className: 'w1-pin', html: html, iconSize: [o.size, o.size], iconAnchor: [o.size / 2, o.size / 2], popupAnchor: [0, -o.size / 2] });
         },
         esc(value) {

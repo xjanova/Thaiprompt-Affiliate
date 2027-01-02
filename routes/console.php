@@ -59,6 +59,14 @@ Schedule::command('sourcing:plan')
     ->name('sourcing-plan')
     ->runInBackground();
 
+// 🐝 (2027-01-02) รังไทยพร้อมเปิดสาธารณะแล้วหรือยัง — ปุ่มเข้ารังบนเว็บหลักอ่านค่านี้
+Schedule::command('hive:status')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('hive-status')
+    ->runInBackground();
+
 // เฝ้าราคาต้นทางผ่าน API ทางการของ Lazada (ไม่เปิดหน้าเว็บ) ชิ้นที่ขยับส่งให้ Chrome ตรวจราคาจริงก่อน
 Schedule::command('sourcing:watch')
     ->hourlyAt(7)
@@ -848,6 +856,14 @@ Schedule::command('zones:release-unqualified')
     ->onOneServer()
     ->name('zones-release-unqualified');
 
+// 15b2.2) ⏰ (2027-01-02) เตือนผู้ถือเขตก่อนถูกปล่อยเขต + แจ้งแอดมินเมื่อมีคนผ่านครบ (ส่งซ้ำไม่ได้ จำไว้ในตาราง)
+Schedule::command('zones:remind-unqualified')
+    ->hourlyAt(10)
+    ->between('9:00', '20:00')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('zones-remind-unqualified');
+
 // 15b3) 🛵 (2026-12-25) ค่าเที่ยวไรเดอร์/ค่าหิ้ว — งานที่เงินเข้าแพลตฟอร์มแล้วแต่การแบ่งตอนปิดงานล้ม ทุก 30 นาที
 Schedule::command('gp:split-rider-fees --limit=100')
     ->everyThirtyMinutes()
@@ -1255,6 +1271,14 @@ Schedule::command('order-chat:sweep-calls')
     ->withoutOverlapping(5)
     ->onOneServer()
     ->name('order-chat-sweep-calls')
+    ->runInBackground();
+
+// 🎙️ (2027-01-01) เสียงสายโทร: ส่งไฟล์ที่อัดเสร็จขึ้น R2 + ลบไฟล์ที่ครบกำหนด (ไม่เกิน 7 วัน)
+Schedule::command('order-chat:call-recordings')
+    ->everyMinute()
+    ->withoutOverlapping(15)
+    ->onOneServer()
+    ->name('order-chat-call-recordings')
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════

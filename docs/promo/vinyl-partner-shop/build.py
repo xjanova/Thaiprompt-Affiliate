@@ -3,11 +3,12 @@
 ใช้:  python docs/promo/vinyl-partner-shop/build.py
       python docs/promo/vinyl-partner-shop/build.py --name "ชื่อร้าน" --url https://thaiprompt.online/store/ชื่อ-slug
 ลิงก์ร้าน: ร้าน e-commerce = /store/{slug} · ร้านตลาดไทยพร้อม = /taladsod/seller/{id}
-ได้ใน out/ (ใส่ชื่อร้าน = out/ชื่อร้าน/): .pdf ขนาดจริง ตัวหนังสือเป็นเวกเตอร์ · .jpg สำหรับร้านพิมพ์ · preview-*.jpg · overview.jpg
+ได้ใน out/ (ป้ายเฉพาะร้าน = out/ชื่อร้าน-รหัส/): .pdf ขนาดจริง ตัวหนังสือเป็นเวกเตอร์ · .jpg สำหรับร้านพิมพ์ · preview-*.jpg · overview.jpg
 ภาพคน (ChatGPT) และโลโก้เวกเตอร์เตรียมด้วย assets.py · รายละเอียดใน README.md
 """
 import argparse
 import base64
+import hashlib
 import html
 import io
 import re
@@ -161,6 +162,16 @@ def overview(files, out):
     c.save(out, quality=90)
 
 
+def output_dir(name, url):
+    root = HERE / "out"
+    if not name and url == HOME:
+        return root
+    # ชื่อที่แปลงเป็นชื่อโฟลเดอร์เดียวกัน หรือชื่อเดียวกันแต่ QR ต่างกัน ต้องแยกไฟล์
+    slug = re.sub(r'[\\/:*?"<>|\s\x00-\x1f]+', "-", name)[:60].strip("-.") or "shop"
+    key = hashlib.sha256(f"{name}\0{url}".encode("utf-8")).hexdigest()[:16]
+    return root / f"{slug}-{key}"
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -171,8 +182,7 @@ def main():
     if a.url and not a.url.startswith("https://"):
         ap.error("--url ต้องขึ้นต้นด้วย https://")
     name, url = a.name.strip(), a.url.strip() or HOME
-    slug = re.sub(r'[\\/:*?"<>|\s]+', "-", name).strip("-.")
-    out = HERE / "out" / slug if slug else HERE / "out"
+    out = output_dir(name, url)
     out.mkdir(parents=True, exist_ok=True)
     for n in ("nongprom", "rider"):
         if not (ART / f"{n}-clean.png").exists():

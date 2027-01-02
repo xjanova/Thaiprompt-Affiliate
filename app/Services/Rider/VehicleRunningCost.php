@@ -52,11 +52,32 @@ final class VehicleRunningCost
         $engine = (string) $spec['vehicle_engine_type'];
 
         if ($engine === 'electric') {
-            // หน่วยไฟฟ้าต่อกิโลเมตร: มอเตอร์ไซค์เล็ก 0.03 · ใหญ่ 0.05 · รถยนต์ 0.16
-            $kwhPerKm = $type === 'car' ? 0.16 : ((float) $spec['vehicle_motor_kw'] <= 4 ? 0.03 : 0.05);
-
-            return $price * $kwhPerKm;
+            return $price * self::kwhPerKm($spec);
         }
+
+        return $price / self::kmPerLitre($spec);
+    }
+
+    /**
+     * หน่วยไฟฟ้าต่อกิโลเมตร: มอเตอร์ไซค์เล็ก 0.03 · ใหญ่ 0.05 · รถยนต์ 0.16
+     *
+     * @param  array<string, mixed>  $spec
+     */
+    public static function kwhPerKm(array $spec): float
+    {
+        return $spec['vehicle_type'] === 'car' ? 0.16 : ((float) $spec['vehicle_motor_kw'] <= 4 ? 0.03 : 0.05);
+    }
+
+    /**
+     * กิโลเมตรต่อลิตร (NGV ต่อ กก.) รวมตัวคูณของเครื่องและเชื้อเพลิงแล้ว — ใช้กับรถที่ข้อมูลครบเท่านั้น
+     *
+     * @param  array<string, mixed>  $spec
+     */
+    public static function kmPerLitre(array $spec): float
+    {
+        $type = (string) $spec['vehicle_type'];
+        $engine = (string) $spec['vehicle_engine_type'];
+        $fuel = (string) $spec['vehicle_fuel_type'];
 
         $kmPerLitre = 1.0;
         foreach (self::KM_PER_LITRE[$engine === 'diesel' ? 'diesel' : $type] as $maxCc => $value) {
@@ -66,7 +87,7 @@ final class VehicleRunningCost
             }
         }
 
-        return $price / ($kmPerLitre * (self::ENGINE_FACTOR[$engine] ?? 1.0) * (self::FUEL_FACTOR[$fuel] ?? 1.0));
+        return $kmPerLitre * (self::ENGINE_FACTOR[$engine] ?? 1.0) * (self::FUEL_FACTOR[$fuel] ?? 1.0);
     }
 
     /** ส่วนที่แพงกว่ารถอ้างอิง (บาท/กม.) — ประหยัดกว่าไม่ถูกหัก */

@@ -1037,6 +1037,7 @@ export interface RiderLocationInfo {
   rider: {
     name: string | null;
     vehicle_type: string | null;
+    vehicle_symbol?: string | null;
     vehicle_type_text: string | null;
     vehicle_plate: string | null;
     phone: string | null;
@@ -1112,6 +1113,7 @@ const normalizeRiderLocation = (raw: any, source: DeliverySource, orderId: numbe
         ? {
             name: str(rider.name),
             vehicle_type: str(rider.vehicle_type),
+            vehicle_symbol: str(rider.vehicle_symbol),
             vehicle_type_text: str(rider.vehicle_type_text),
             vehicle_plate: str(rider.vehicle_plate),
             phone: str(rider.phone),

@@ -149,6 +149,19 @@ class WalletSetting extends Model
             return 0.0;
         }
 
+        return static::cashFee($amount);
+    }
+
+    /**
+     * ค่าย้ายเงินเข้ากระเป๋าส่วนตัว = อัตราค่าถอนเงินสด คิดทุกครั้งไม่ว่ายอดเท่าใด ไม่มียอดฟรี (เจ้าของสั่ง 2027-01-02)
+     */
+    public static function calculateOwnMoveFee(float $amount): float
+    {
+        return static::cashFee($amount);
+    }
+
+    private static function cashFee(float $amount): float
+    {
         $feeType = static::get('withdrawal_fee_type', 'percentage');
         $feeAmount = static::get('withdrawal_fee_amount', 0);
         $feeMin = static::get('withdrawal_fee_min', 0);

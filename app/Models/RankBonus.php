@@ -2,11 +2,10 @@
 
 namespace App\Models;
 
-use App\Services\WalletService;
+use App\Services\RankBonusPayoutService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\DB;
 
 class RankBonus extends Model
 {
@@ -91,7 +90,9 @@ class RankBonus extends Model
     }
 
     /**
-     * Apply this bonus to a user
+     * ให้โบนัสนี้กับผู้ใช้
+     *
+     * โบนัสที่เป็นเงินไม่เข้ากระเป๋าทันที: สร้างคำขอให้แอดมินอนุมัติ แล้วจ่ายจากกองโบนัสยศ (RankBonusPayoutService)
      */
     public function applyToUser(User $user): bool
     {
@@ -133,88 +134,31 @@ class RankBonus extends Model
     }
 
     /**
-     * Apply one-time bonus — จ่ายครั้งเดียวต่อผู้ใช้ต่อโบนัส
+     * โบนัสครั้งเดียว — สร้างคำขอจ่ายครั้งเดียวต่อผู้ใช้ต่อโบนัส
      */
     private function applyOneTimeBonus(User $user): bool
     {
-        return $this->payBonusToWallet($user, null);
+        return app(RankBonusPayoutService::class)->request($this, $user);
     }
 
     /**
-     * Apply monthly bonus — จ่ายได้เดือนละครั้งต่อผู้ใช้ต่อโบนัส
-     * (ยังไม่มีงานตั้งเวลาเรียกทุกเดือน — ตอนนี้จ่ายตอนขึ้นยศ และกันจ่ายซ้ำในเดือนเดียวกัน)
+     * โบนัสรายเดือน — สร้างคำขอจ่ายได้เดือนละครั้งต่อผู้ใช้ต่อโบนัส
+     * (ยังไม่มีงานตั้งเวลาเรียกทุกเดือน — ตอนนี้เกิดเฉพาะตอนขึ้นยศ)
      */
     private function applyMonthlyBonus(User $user): bool
     {
-        return $this->payBonusToWallet($user, now()->format('Y-m'));
-    }
-
-    /**
-     * จ่ายโบนัสยศเข้ากระเป๋าผ่าน WalletService (type = bonus, มี balance_before ครบ)
-     *
-     * 🐛 แก้ 2026-12-18: เดิมสร้าง WalletTransaction เองด้วย type 'credit' (ไม่มีใน enum) และไม่มี balance_before
-     *    → SQL error ทุกครั้ง + ไม่มีการกันจ่ายซ้ำ
-     * - กันจ่ายซ้ำด้วย reference_type = RankBonus / reference_id = id โบนัส / user_id
-     *   (รายเดือน: ดูเฉพาะรายการในเดือนเดียวกัน)
-     * - ล็อกแถวผู้ใช้ในทรานแซกชัน → เรียกพร้อมกันสองครั้งจ่ายได้ครั้งเดียว
-     *
-     * @param  string|null  $period  'Y-m' สำหรับโบนัสรายเดือน · null = ครั้งเดียวตลอดไป
-     * @return bool true = จ่ายแล้วครั้งนี้ · false = ไม่จ่าย (จ่ายไปแล้ว/ยอดเป็น 0)
-     */
-    private function payBonusToWallet(User $user, ?string $period): bool
-    {
-        $amount = round((float) $this->amount, 2);
-        if ($amount <= 0) {
-            return false;
-        }
-
-        return DB::transaction(function () use ($user, $amount, $period) {
-            User::whereKey($user->id)->lockForUpdate()->first();
-
-            $already = WalletTransaction::where('reference_type', self::class)
-                ->where('reference_id', $this->id)
-                ->where('user_id', $user->id)
-                ->where('type', 'bonus')
-                ->when($period !== null, function ($q) use ($period) {
-                    $start = \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $period.'-01')->startOfMonth();
-                    $q->whereBetween('created_at', [$start, $start->copy()->endOfMonth()]);
-                })
-                ->exists();
-            if ($already) {
-                return false;
-            }
-
-            $walletService = app(WalletService::class);
-            $wallet = $walletService->getOrCreateWallet($user);
-
-            $walletService->deposit(
-                $wallet,
-                $amount,
-                "โบนัสยศ: {$this->display_name}",
-                self::class,
-                (int) $this->id,
-                array_filter([
-                    'rank_bonus_id' => $this->id,
-                    'rank_id' => $this->rank_id,
-                    'bonus_type' => $this->bonus_type,
-                    'period' => $period,
-                ], fn ($v) => $v !== null),
-                'bonus'
-            );
-
-            return true;
-        });
+        return app(RankBonusPayoutService::class)->request($this, $user, now()->format('Y-m'));
     }
 
     /**
      * Apply commission bonus
      *
-     * ถ้ามี amount > 0: จ่ายเงินเข้ากระเป๋าเป็นโบนัสคอมมิชชัน (เหมือน one_time)
+     * ถ้ามี amount > 0: สร้างคำขอจ่ายเงิน (เหมือน one_time)
      * ถ้ามีเฉพาะ percentage: เป็น passive bonus ที่ใช้ผ่าน Rank.bonus_multiplier
      */
     private function applyCommissionBonus(User $user): bool
     {
-        // ถ้ามี amount ให้จ่ายเป็นเงินโบนัสเข้ากระเป๋า
+        // ถ้ามี amount ให้สร้างคำขอจ่ายเงิน
         if ($this->amount > 0) {
             return $this->applyOneTimeBonus($user);
         }
@@ -229,11 +173,11 @@ class RankBonus extends Model
      * Multiplier bonus เป็น passive bonus ที่ทำงานผ่าน Rank.bonus_multiplier
      * ซึ่งจะถูกใช้อัตโนมัติใน MlmUnilevelService และ InvestmentService
      *
-     * ถ้ามี amount > 0: จ่ายเงินเข้ากระเป๋าเพิ่มเติมด้วย
+     * ถ้ามี amount > 0: สร้างคำขอจ่ายเงินเพิ่มด้วย
      */
     private function applyMultiplierBonus(User $user): bool
     {
-        // ถ้ามี amount ให้จ่ายเป็นเงินโบนัสเข้ากระเป๋าด้วย
+        // ถ้ามี amount ให้สร้างคำขอจ่ายเงินด้วย
         if ($this->amount > 0) {
             return $this->applyOneTimeBonus($user);
         }

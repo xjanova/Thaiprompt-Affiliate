@@ -8,6 +8,7 @@ use App\Models\RiderJob;
 use App\Models\RiderVehicleRequest;
 use App\Models\User;
 use App\Services\Rider\RiderDepositService;
+use App\Services\Rider\VehicleDocuments;
 use App\Services\Rider\VehicleRequestService;
 use App\Services\Rider\VehicleSpec;
 use Carbon\Carbon;
@@ -45,14 +46,18 @@ class RiderAccountService
     public const DOCUMENT_TYPES = [
         'id_card' => ['column' => 'id_card_image', 'label' => 'บัตรประชาชน'],
         'driver_license' => ['column' => 'driver_license_image', 'label' => 'ใบอนุญาตขับขี่'],
-        'vehicle_registration' => ['column' => 'vehicle_registration_image', 'label' => 'สำเนาทะเบียนรถ'],
+        'vehicle_front' => ['column' => 'vehicle_front_image', 'label' => 'รูปรถด้านหน้า'],
+        'vehicle_rear' => ['column' => 'vehicle_rear_image', 'label' => 'รูปรถด้านหลัง (เห็นป้ายทะเบียน)'],
+        'vehicle_registration' => ['column' => 'vehicle_registration_image', 'label' => 'หน้าเล่มทะเบียนรถ'],
+        'vehicle_tax' => ['column' => 'vehicle_tax_image', 'label' => 'ป้ายภาษีรถ (ป้ายวงกลม)'],
+        'vehicle_insurance' => ['column' => 'vehicle_insurance_image', 'label' => 'พ.ร.บ. รถ'],
         'profile' => ['column' => 'profile_image', 'label' => 'รูปถ่ายหน้าตรง'],
     ];
 
     /**
      * เอกสารที่เปลี่ยนหลังอนุมัติแล้วต้องให้แอดมินตรวจซ้ำ
      */
-    private const REVIEW_SENSITIVE_TYPES = ['id_card', 'driver_license', 'vehicle_registration'];
+    private const REVIEW_SENSITIVE_TYPES = ['id_card', 'driver_license', 'vehicle_registration', 'vehicle_insurance', 'vehicle_tax', 'vehicle_front', 'vehicle_rear'];
 
     /**
      * ประเภทยานพาหนะ (value => ชื่อไทย)
@@ -197,6 +202,10 @@ class RiderAccountService
         return DB::transaction(function () use ($existing, $data) {
             /** @var Rider $locked */
             $locked = Rider::withTrashed()->whereKey($existing->id)->lockForUpdate()->firstOrFail();
+            if (($locked->trashed() || in_array($locked->status, ['pending', 'rejected', 'inactive'], true))
+                && array_intersect(VehicleSpec::gatedChanges(VehicleSpec::fromRider($locked), $data), ['vehicle_type', 'vehicle_plate']) !== []) {
+                $data += $this->clearVehicleProofs($locked);
+            }
 
             if ($locked->trashed()) {
                 $locked->restore();
@@ -270,7 +279,9 @@ class RiderAccountService
     // =====================================================
 
     /**
-     * เอกสารที่ต้องมีก่อนอนุมัติ: ใช้รถ = บัตรประชาชน + รูปหน้าตรง + ใบขับขี่ + ทะเบียนรถ · จักรยาน/เดินเท้า = ไม่ต้องอัปโหลด
+     * เอกสารที่ต้องมีก่อนอนุมัติ: ใช้รถ = ใบขับขี่ + รูปรถหน้า/หลัง + ทะเบียนรถ + พ.ร.บ. · จักรยาน/เดินเท้า = ไม่ต้องอัปโหลด
+     *
+     * (เจ้าของสั่ง 2027-01-01) บัตรประชาชนกับรูปถ่ายคู่บัตรใช้ของ KYC ไม่ขอซ้ำ — KYC ต้องผ่านก่อนอนุมัติอยู่แล้ว (approvalBlockers)
      *
      * @return array<int, string>
      */
@@ -282,11 +293,13 @@ class RiderAccountService
             return [];
         }
 
-        $required = ['id_card', 'profile'];
+        $required = [];
 
         if (in_array($vehicle, ['motorcycle', 'car'], true)) {
-            $required[] = 'driver_license';
-            $required[] = 'vehicle_registration';
+            $required = ['driver_license', ...VehicleDocuments::PHOTO_TYPES];
+            $required[] = $riderOrVehicle instanceof Rider && ! $riderOrVehicle->vehicle_registration_image && VehicleDocuments::valid($riderOrVehicle, 'vehicle_tax')
+                ? 'vehicle_tax' : 'vehicle_registration';
+            $required[] = 'vehicle_insurance';
         }
 
         return $required;
@@ -302,6 +315,10 @@ class RiderAccountService
         $flags = [];
         foreach (self::DOCUMENT_TYPES as $type => $meta) {
             $flags[$type] = ! empty($rider->getAttribute($meta['column']));
+        }
+
+        foreach (array_keys(VehicleDocuments::EXPIRY_COLUMNS) as $type) {
+            $flags[$type] = VehicleDocuments::valid($rider, $type);
         }
 
         return $flags;
@@ -407,12 +424,18 @@ class RiderAccountService
         $list = [];
 
         foreach (self::DOCUMENT_TYPES as $type => $meta) {
+            // บัตรประชาชนใช้ของ KYC → แสดงเฉพาะไฟล์ที่เคยส่งไว้
+            if ($type === 'id_card' && ! $rider->getAttribute($meta['column'])) {
+                continue;
+            }
+
             $list[] = [
                 'type' => $type,
                 'label' => $meta['label'],
                 'uploaded' => $flags[$type],
                 'required' => in_array($type, $required, true),
-                'url' => ($flags[$type] && $urlFor) ? $urlFor($rider, $type) : null,
+                'url' => ($rider->getAttribute($meta['column']) && $urlFor) ? $urlFor($rider, $type) : null,
+                'expires_at' => VehicleDocuments::expiresAt($rider, $type),
             ];
         }
 
@@ -426,7 +449,7 @@ class RiderAccountService
      */
     public function documentLabels(array $types): string
     {
-        return implode(', ', array_map(fn ($t) => self::DOCUMENT_TYPES[$t]['label'] ?? $t, $types));
+        return implode(', ', array_map(fn ($t) => $t === 'vehicle_registration' ? 'หน้าเล่มทะเบียนรถหรือป้ายภาษีที่ยังใช้ได้' : (self::DOCUMENT_TYPES[$t]['label'] ?? $t), $types));
     }
 
     /**
@@ -438,7 +461,7 @@ class RiderAccountService
      *
      * @throws RiderJobException INVALID_DOCUMENT_TYPE|UPLOAD_FAILED
      */
-    public function storeDocument(Rider $rider, string $type, UploadedFile $file): Rider
+    public function storeDocument(Rider $rider, string $type, UploadedFile $file, ?string $expiresAt = null, ?string $target = null): Rider
     {
         $meta = self::DOCUMENT_TYPES[$type] ?? null;
         if (! $meta) {
@@ -449,10 +472,7 @@ class RiderAccountService
             throw new RiderJobException('UPLOAD_FAILED', 'ไฟล์รูปไม่ถูกต้อง กรุณาเลือกรูปใหม่', 422);
         }
 
-        $wasComplete = $this->documentsComplete($rider);
-        $column = $meta['column'];
-        $oldPath = $rider->getAttribute($column);
-
+        VehicleDocuments::proof($type, '', $expiresAt);
         $path = $file->store("riders/{$rider->id}/{$type}", self::DOCUMENT_DISK);
         if (! $path) {
             Log::error('Rider: cannot store document', ['rider_id' => $rider->id, 'type' => $type]);
@@ -460,9 +480,9 @@ class RiderAccountService
         }
 
         // 🛵 (2026-12-28) เอกสารของรถคันใหม่ → เก็บไว้กับคำขอจนกว่าแอดมินอนุมัติ
-        if ($request = $this->pendingVehicleRequestFor($rider, $type)) {
+        if ($target !== 'current' && ($request = $this->pendingVehicleRequestFor($rider, $type))) {
             try {
-                $attached = $this->vehicleRequests->attach($request, $rider, $type, $path);
+                $attached = $this->vehicleRequests->attach($request, $rider, $type, $path, $expiresAt);
             } catch (\Throwable $e) {
                 $this->deleteDocumentFile($path);
                 throw $e;
@@ -475,15 +495,37 @@ class RiderAccountService
             }
         }
 
-        $needsReview = $this->wasEverApproved($rider) && in_array($type, self::REVIEW_SENSITIVE_TYPES, true);
+        if (($request ?? null) || $target === 'pending') {
+            $this->deleteDocumentFile($path);
+            throw new RiderJobException('REQUEST_NOT_PENDING', 'คำขอเปลี่ยนรถเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง', 409);
+        }
 
         try {
-            $rider->forceFill(array_filter([
-                $column => $path,
-                'documents_changed_at' => $needsReview ? now() : null,
-                // รอแอดมินตรวจเอกสารใหม่ → ปิดรับงาน (ถ้ากำลังวิ่งงานอยู่ ให้จบงานเดิมก่อน แล้วระบบจะปิดเองหลังจบงาน)
-                'availability' => $needsReview && $rider->availability === 'online' ? 'offline' : null,
-            ], fn ($v) => $v !== null))->save();
+            [$rider, $oldPath, $wasComplete, $needsReview] = DB::transaction(function () use ($rider, $type, $meta, $path, $expiresAt) {
+                $locked = Rider::whereKey($rider->id)->lockForUpdate()->firstOrFail();
+                if (isset(RiderVehicleRequest::DOCUMENT_COLUMNS[$type])
+                    && array_intersect(VehicleSpec::gatedChanges(VehicleSpec::fromRider($rider), VehicleSpec::fromRider($locked)), ['vehicle_type', 'vehicle_plate']) !== []) {
+                    throw new RiderJobException('VEHICLE_CHANGED', 'ยานพาหนะที่ใช้อยู่เปลี่ยนแล้ว กรุณาโหลดหน้าใหม่ก่อนอัปโหลดเอกสาร', 409);
+                }
+
+                $old = $locked->getAttribute($meta['column']);
+                $complete = $this->documentsComplete($locked);
+                $review = $this->wasEverApproved($locked) && in_array($type, self::REVIEW_SENSITIVE_TYPES, true);
+                $proof = VehicleDocuments::proof($type, $path, $expiresAt);
+                if ($review) {
+                    $proof['documents_changed_at'] = now();
+                    // ส่ง พ.ร.บ./ป้ายภาษี/รูปรถระหว่างผ่อนผัน = เข้าคิวตรวจแต่ยังรับงานได้ · เปลี่ยนเอกสารอื่น = หมดสิทธิ์ผ่อนผัน ต้องรอตรวจก่อน
+                    if (! $locked->inDocumentsGrace() || ! in_array($type, VehicleDocuments::GRACE_TYPES, true)) {
+                        $proof['documents_grace_until'] = null;
+                        if ($locked->availability === 'online') {
+                            $proof['availability'] = 'offline';
+                        }
+                    }
+                }
+                $locked->forceFill($proof)->save();
+
+                return [$locked, $old, $complete, $review];
+            });
         } catch (\Throwable $e) {
             $this->deleteDocumentFile($path);
             throw $e;
@@ -646,15 +688,19 @@ class RiderAccountService
             'preferred_min_fee' => isset($data['preferred_min_fee']) && $data['preferred_min_fee'] !== '' ? round((float) $data['preferred_min_fee'], 2) : null,
         ]);
 
-        if (! $requested) {
-            $rider->forceFill($vehicle);
-        }
-
         if (isset($data['show_on_nearby'])) { // ไรเดอร์รอบ 2 (social)
             $rider->forceFill(['show_on_nearby' => filter_var($data['show_on_nearby'], FILTER_VALIDATE_BOOLEAN)]);
         }
 
-        $rider->save();
+        DB::transaction(function () use ($rider, $requested, $changes, $vehicle) {
+            if (! $requested) {
+                if (array_intersect($changes, ['vehicle_type', 'vehicle_plate']) !== []) {
+                    $vehicle += $this->clearVehicleProofs($rider);
+                }
+                $rider->forceFill($vehicle);
+            }
+            $rider->save();
+        });
         $rider->refresh();
 
         if ($requested) {
@@ -715,6 +761,20 @@ class RiderAccountService
         return isset(RiderVehicleRequest::DOCUMENT_COLUMNS[$type]) && $this->wasEverApproved($rider)
             ? $this->vehicleRequests->pendingFor($rider)
             : null;
+    }
+
+    /** @return array<string, null> */
+    private function clearVehicleProofs(Rider $rider): array
+    {
+        $fields = ['vehicle_registration_image', 'vehicle_tax_image', 'vehicle_insurance_image', 'vehicle_front_image', 'vehicle_rear_image'];
+        $paths = array_map(fn (string $field) => $rider->getAttribute($field), $fields);
+        DB::afterCommit(function () use ($paths) {
+            foreach ($paths as $path) {
+                $this->deleteDocumentFile($path);
+            }
+        });
+
+        return array_fill_keys([...$fields, ...VehicleDocuments::EXPIRY_COLUMNS], null);
     }
 
     /**
@@ -855,6 +915,7 @@ class RiderAccountService
             'province' => $rider->province,
             'district' => $rider->district,
             'vehicle_type' => $rider->vehicle_type,
+            'vehicle_symbol' => $rider->vehicle_symbol,
             'vehicle_type_text' => $rider->vehicle_type_text,
             'vehicle_plate' => $rider->vehicle_plate,
             'vehicle_brand' => $rider->vehicle_brand,
@@ -890,6 +951,8 @@ class RiderAccountService
             'documents_missing' => $missing,
             'documents_complete' => $missing === [],
             'documents_pending_review' => $documentsChangedAt !== null,
+            'documents_grace_until' => $rider->inDocumentsGrace() ? $rider->documents_grace_until->toIso8601String() : null,
+            'work_blocked_until' => $rider->isWorkBlocked() ? $rider->work_blocked_until->toIso8601String() : null,
             'document_urls' => $documentUrl
                 ? collect($this->documentList($rider, $documentUrl))->mapWithKeys(fn ($d) => [$d['type'] => $d['url']])->all()
                 : null,

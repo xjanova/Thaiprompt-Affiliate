@@ -62,6 +62,7 @@ class VehicleRequestService
                     $orphans[] = $row->{$column};
                     $row->{$column} = null;
                 }
+                $row->forceFill(array_fill_keys(VehicleDocuments::EXPIRY_COLUMNS, null));
             }
             $row->fill(['current' => $current, 'requested' => $requested])->save();
 
@@ -98,9 +99,19 @@ class VehicleRequestService
         $changes = VehicleSpec::gatedChanges(VehicleSpec::fromRider($rider), $row->requested);
         $typeChanged = in_array('vehicle_type', $changes, true);
 
+        $newVehicle = $typeChanged || in_array('vehicle_plate', $changes, true);
+        $currentMissing = VehicleDocuments::missing($rider);
         $required = [];
-        if ($typeChanged || in_array('vehicle_plate', $changes, true) || ! $rider->vehicle_registration_image) {
-            $required[] = 'vehicle_registration';
+        if ($newVehicle || in_array('vehicle_registration', $currentMissing, true)) {
+            $required[] = VehicleDocuments::valid($row, 'vehicle_tax') ? 'vehicle_tax' : 'vehicle_registration';
+        }
+        if ($newVehicle || in_array('vehicle_insurance', $currentMissing, true)) {
+            $required[] = 'vehicle_insurance';
+        }
+        foreach (VehicleDocuments::PHOTO_TYPES as $photo) {
+            if ($newVehicle || in_array($photo, $currentMissing, true)) {
+                $required[] = $photo;
+            }
         }
         // ใบขับขี่มอเตอร์ไซค์กับรถยนต์เป็นคนละใบ
         if ($typeChanged || ! $rider->driver_license_image) {
@@ -117,26 +128,28 @@ class VehicleRequestService
     {
         return array_values(array_filter(
             $this->requiredDocuments($row, $rider),
-            fn (string $type) => empty($row->{RiderVehicleRequest::DOCUMENT_COLUMNS[$type]})
+            fn (string $type) => isset(VehicleDocuments::EXPIRY_COLUMNS[$type])
+                ? ! VehicleDocuments::valid($row, $type)
+                : empty($row->{RiderVehicleRequest::DOCUMENT_COLUMNS[$type]})
         ));
     }
 
     /**
      * แนบรูปที่เก็บไฟล์แล้วเข้ากับคำขอ — false = คำขอไม่ได้รออยู่แล้ว (ผู้เรียกใช้เส้นทางปกติต่อ)
      */
-    public function attach(RiderVehicleRequest $row, Rider $rider, string $type, string $path): bool
+    public function attach(RiderVehicleRequest $row, Rider $rider, string $type, string $path, ?string $expiresAt = null): bool
     {
         $column = RiderVehicleRequest::DOCUMENT_COLUMNS[$type];
 
-        $result = DB::transaction(function () use ($row, $rider, $column, $path) {
+        $result = DB::transaction(function () use ($row, $rider, $type, $column, $path, $expiresAt) {
             $locked = RiderVehicleRequest::whereKey($row->id)->lockForUpdate()->first();
-            if (! $locked?->isPending()) {
+            if (! $locked?->isPending() || VehicleSpec::gatedChanges($row->requested, $locked->requested) !== []) {
                 return null;
             }
 
             $wasMissing = $this->missingDocuments($locked, $rider) !== [];
             $old = $locked->{$column};
-            $locked->forceFill([$column => $path])->save();
+            $locked->forceFill(VehicleDocuments::proof($type, $path, $expiresAt))->save();
 
             return ['old' => $old, 'completed' => $wasMissing && $this->missingDocuments($locked, $rider) === [], 'row' => $locked];
         });
@@ -196,12 +209,23 @@ class VehicleRequestService
             }
 
             $fill = array_intersect_key($locked->requested, array_flip(VehicleSpec::FIELDS));
-            foreach (RiderVehicleRequest::DOCUMENT_COLUMNS as $column) {
-                if ($locked->{$column}) {
+            $changes = VehicleSpec::gatedChanges(VehicleSpec::fromRider($rider), $locked->requested);
+            $newVehicle = array_intersect($changes, ['vehicle_type', 'vehicle_plate']) !== [];
+            foreach (RiderVehicleRequest::DOCUMENT_COLUMNS as $type => $column) {
+                $expiryColumn = VehicleDocuments::EXPIRY_COLUMNS[$type] ?? null;
+                $clearOld = $newVehicle && ($type !== 'driver_license' || in_array('vehicle_type', $changes, true));
+                $useNew = $expiryColumn ? VehicleDocuments::valid($locked, $type) : (bool) $locked->{$column};
+                if ($useNew || $clearOld) {
                     $orphans[] = $rider->{$column};
-                    $fill[$column] = $locked->{$column};
-                    // ไฟล์ย้ายเจ้าของไปอยู่ที่โปรไฟล์แล้ว
+                    $fill[$column] = $useNew ? $locked->{$column} : null;
+                    if (! $useNew) {
+                        $orphans[] = $locked->{$column};
+                    }
                     $locked->{$column} = null;
+                    if ($expiryColumn) {
+                        $fill[$expiryColumn] = $useNew ? $locked->{$expiryColumn} : null;
+                        $locked->{$expiryColumn} = null;
+                    }
                 }
             }
 
@@ -346,7 +370,7 @@ class VehicleRequestService
                 $orphans[] = $locked->{$column};
                 $values[$column] = null;
             }
-            $locked->forceFill($values)->save();
+            $locked->forceFill($values + array_fill_keys(VehicleDocuments::EXPIRY_COLUMNS, null))->save();
 
             return $locked;
         });
@@ -375,7 +399,7 @@ class VehicleRequestService
     /** @param  array<int, string>  $types */
     private function labels(array $types): string
     {
-        return implode(', ', array_map(fn (string $t) => RiderAccountService::DOCUMENT_TYPES[$t]['label'] ?? $t, $types));
+        return implode(', ', array_map(fn (string $t) => $t === 'vehicle_registration' ? 'หน้าเล่มทะเบียนรถหรือป้ายภาษีที่ยังใช้ได้' : (RiderAccountService::DOCUMENT_TYPES[$t]['label'] ?? $t), $types));
     }
 
     /** @param  array<int, string|null>  $paths */

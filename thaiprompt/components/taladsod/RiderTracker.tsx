@@ -212,6 +212,7 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
       out.push({
         id: 'rider',
         kind: 'rider',
+        vehicleSymbol: rider?.vehicle_symbol,
         latitude: info.rider_location.latitude,
         longitude: info.rider_location.longitude,
         label: info.rider?.name ? `ไรเดอร์ ${info.rider.name}` : 'ไรเดอร์',
@@ -309,7 +310,7 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
               )}
             </View>
             <Text numberOfLines={2} style={[typography.caption, { color: colors.textMuted }]}>
-              {[rider.vehicle_type_text, rider.vehicle_plate ? `ทะเบียน ${rider.vehicle_plate}` : null].filter(Boolean).join(' · ') ||
+              {[[rider.vehicle_symbol, rider.vehicle_type_text].filter(Boolean).join(' '), rider.vehicle_plate ? `ทะเบียน ${rider.vehicle_plate}` : null].filter(Boolean).join(' · ') ||
                 'ไรเดอร์ในชุมชน'}
             </Text>
           </View>

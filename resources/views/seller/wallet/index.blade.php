@@ -41,7 +41,7 @@
         <div class="sv4-well" style="margin-top:16px; padding:20px 22px;" data-tour="shop.wallet.balance">
             <div style="font-size:12px; color:var(--ink2);">ยอดเงินคงเหลือ (ถอนได้)</div>
             <div class="tp-num" style="font-size:clamp(34px,7vw,50px); font-weight:800; line-height:1.1; color:var(--deep1);">฿{{ number_format((float) $balance, 2) }}</div>
-            <div class="sv4-sub" style="margin-top:6px;">โอนเข้าบัญชี{{ \App\Support\Wallet\PayoutRound::text('shop') }} · ไม่มีค่าธรรมเนียมการถอน · แยกจากกระเป๋าส่วนตัว ย้ายเงินข้ามใบไม่ได้</div>
+            <div class="sv4-sub" style="margin-top:6px;">โอนเข้าบัญชี{{ \App\Support\Wallet\PayoutRound::text('shop') }} · ไม่มีค่าธรรมเนียมการถอน · <a href="{{ route('user.wallet.index', ['move' => 'shop']) }}" class="sv4-link">ย้ายเข้ากระเป๋าส่วนตัว</a> (มีค่าธรรมเนียม)</div>
         </div>
     </div>
 

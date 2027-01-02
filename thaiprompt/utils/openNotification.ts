@@ -42,7 +42,7 @@ export const openNotificationTarget = async (
   // ล็อกอินอยู่ = หน้าต้อนรับกำลังจะพาไปแท็บหลัก → รอให้จบก่อน ไม่งั้นหน้าที่เปิดโดนทับหาย
   if (useAuthStore.getState().isAuthenticated) await waitForHome();
 
-  // เรื่องที่มีเฉพาะบนเว็บ (ตั๋วช่วยเหลือ) → เปิดเว็บแบบล็อกอินให้ · เปิดไม่ได้ → บอกผู้ใช้ แล้วไปกล่องแจ้งเตือนให้แตะใหม่ได้
+  // เรื่องที่มีเฉพาะบนเว็บ (ตั๋วช่วยเหลือ · คำเชิญประชุม · งานผู้จัดการเขต) → เปิดเว็บแบบล็อกอินให้ · เปิดไม่ได้ → บอกผู้ใช้ แล้วไปกล่องแจ้งเตือนให้แตะใหม่ได้
   const webPath = websitePathForNotification(data);
   if (webPath) {
     if ((await openWebsite(webPath)) !== 'failed') return;

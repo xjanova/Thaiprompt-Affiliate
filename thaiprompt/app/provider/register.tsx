@@ -326,8 +326,8 @@ export default function ProviderRegisterScreen() {
               icon="user-circle"
               hint="รูปหน้าตรงช่วยให้ลูกค้ามั่นใจ"
               actions={[
-                { label: 'ถ่ายรูป', icon: 'camera', onPress: async () => { const p = await pickPhoto('camera', PROFILE_PHOTO_MAX); if (p && mountedRef.current) set('profile_photo', p); } },
-                { label: 'เลือกจากคลัง', icon: 'image', onPress: async () => { const p = await pickPhoto('library', PROFILE_PHOTO_MAX); if (p && mountedRef.current) set('profile_photo', p); } },
+                { label: 'ถ่ายรูป', icon: 'camera', onPress: async () => { const p = await pickPhoto('camera', PROFILE_PHOTO_MAX, true); if (p && mountedRef.current) set('profile_photo', p); } },
+                { label: 'เลือกจากคลัง', icon: 'image', onPress: async () => { const p = await pickPhoto('library', PROFILE_PHOTO_MAX, true); if (p && mountedRef.current) set('profile_photo', p); } },
               ]}
             />
             {!!err('profile_photo') && <Text style={[typography.caption, { color: colors.danger }]}>{err('profile_photo')}</Text>}

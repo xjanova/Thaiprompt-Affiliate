@@ -1,0 +1,74 @@
+{
+  "id": "network.zone-office",
+  "group": "network",
+  "title": "แผงผู้จัดการเขต",
+  "summary": "ดูภาพรวมเขต งาน ประกาศ และห้องประชุมของผู้จัดการเขต",
+  "pages": {
+    "web": [
+      "user.zone-office.dashboard"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "nav",
+      "title": "เมนูของแผง",
+      "body": "เครื่องมือดูแลเขตอยู่ในเมนูนี้ทั้งหมด กด กลับหน้าสมาชิก เมื่อใช้เสร็จ",
+      "target": {
+        "web": "network.leadership.nav"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "bills",
+      "title": "บิลในเขต",
+      "body": "ชี้หรือแตะแท่งเพื่อดูจำนวนบิลของวันนั้น นับเฉพาะบิลที่ลูกค้าจ่ายแล้ว",
+      "target": {
+        "web": "network.zone-office.bills"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "numbers",
+      "title": "ตัวเลขวันนี้",
+      "body": "ดูส่วนแบ่งเดือนนี้ ร้าน งาน และแชทที่ยังไม่อ่าน กดการ์ดเพื่อเปิดหน้านั้น",
+      "target": {
+        "web": "network.zone-office.numbers"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "news",
+      "title": "ประกาศจาก CEO",
+      "body": "ประกาศล่าสุดอยู่ตรงนี้ กด อ่าน เพื่อดูเนื้อหาเต็ม",
+      "target": {
+        "web": "network.zone-office.news"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "meetings",
+      "title": "ห้องประชุม",
+      "body": "ห้องที่คุณจัดและห้องที่ได้รับเชิญอยู่ด้วยกัน ผู้ที่บริษัทอนุมัติแล้วสร้างห้องเองได้",
+      "target": {
+        "web": "network.leadership.meetings"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "tools",
+      "title": "เครื่องมือ",
+      "body": "ทางลัดไปผัง ทีม คลังเอกสาร และบัตรแนะนำตัว",
+      "target": {
+        "web": "network.zone-office.tools"
+      },
+      "action": "info",
+      "optional": true
+    }
+  ]
+}

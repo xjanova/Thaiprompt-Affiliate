@@ -44,6 +44,7 @@ class OrderChatAdminController extends Controller
             'pageTitle' => 'แชท & โทรระหว่างออเดอร์',
             'values' => $settings->all(),
             'mediaDisk' => $media->preferredDisk(),
+            'recordingReady' => $media->r2Configured(),
             'ownRelay' => $turn->ownRelayConfigured(),
             'cloudflareTurn' => $turn->cloudflareConfigured(),
             'stats' => $stats,
@@ -63,10 +64,13 @@ class OrderChatAdminController extends Controller
             'media_retention_days' => 'required|integer|min:1|max:365',
             'max_call_minutes' => 'required|integer|min:1|max:120',
             'read_only_after_hours' => 'required|integer|min:1|max:168',
+            'call_recording_enabled' => 'sometimes|boolean',
+            'call_recording_days' => 'sometimes|integer|min:1|max:7',
         ], [], [
             'media_retention_days' => 'จำนวนวันเก็บรูป/เสียง',
             'max_call_minutes' => 'เวลาโทรสูงสุด',
             'read_only_after_hours' => 'ปิดห้องหลังออเดอร์จบ',
+            'call_recording_days' => 'จำนวนวันเก็บเสียงสาย',
         ]);
 
         $settings->save($validated);
@@ -93,7 +97,7 @@ class OrderChatAdminController extends Controller
         $names = $senderIds ? DB::table('users')->whereIn('id', $senderIds)->pluck('name', 'id')->all() : [];
 
         $calls = $conversation
-            ? OrderCall::query()->where('conversation_id', $conversation->id)->latest('id')->limit(50)->get()
+            ? OrderCall::query()->with('recordings')->where('conversation_id', $conversation->id)->latest('id')->limit(50)->get()
             : collect();
 
         $orderUrl = $type === 'service' ? route('admin.service-bookings.show', $order) : ($type === 'shop'

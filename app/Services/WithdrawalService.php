@@ -186,25 +186,46 @@ class WithdrawalService
             return 'ไม่มีค่าธรรมเนียมการถอน';
         }
 
+        $fee = $this->feeAmountText();
+        if ($fee === null) {
+            return 'ไม่มีค่าธรรมเนียมการถอน';
+        }
+
+        $freeBelow = (float) WalletSetting::get('withdrawal_fee_free_below', 0);
+        $free = rtrim(rtrim(number_format($freeBelow, 2), '0'), '.');
+
+        return 'กระเป๋าส่วนตัว '
+            .($freeBelow > 0 ? 'ถอนรวมในรอบเดียวกันไม่ถึง '.$free.' บาท ไม่มีค่าธรรมเนียม ตั้งแต่ '.$free.' บาทขึ้นไป ' : '')
+            .'ค่าธรรมเนียม '.$fee.' ต่อรอบ · กระเป๋าร้านค้าและกระเป๋าไรเดอร์ไม่มีค่าธรรมเนียม';
+    }
+
+    /**
+     * กติกาค่าย้ายเงินเข้ากระเป๋าส่วนตัว — อัตราเดียวกับค่าถอนเงินสด แต่คิดทุกครั้ง ไม่มียอดฟรี
+     */
+    public function moveFeeText(): string
+    {
+        $fee = $this->feeAmountText();
+
+        return $fee === null ? 'ไม่มีค่าธรรมเนียม' : 'ค่าธรรมเนียม '.$fee.' ทุกครั้งที่ย้าย ไม่ว่ายอดเท่าใด';
+    }
+
+    /** อัตราค่าธรรมเนียมเป็นข้อความ เช่น "10 บาท" (null = ตั้งเป็นศูนย์) */
+    private function feeAmountText(): ?string
+    {
         $number = fn ($value): string => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
         $amount = (float) WalletSetting::get('withdrawal_fee_amount', 0);
         $min = (float) WalletSetting::get('withdrawal_fee_min', 0);
         $max = (float) WalletSetting::get('withdrawal_fee_max', 999999);
 
         if ($amount <= 0 && $min <= 0) {
-            return 'ไม่มีค่าธรรมเนียมการถอน';
+            return null;
         }
 
-        $freeBelow = (float) WalletSetting::get('withdrawal_fee_free_below', 0);
-        $fee = (string) WalletSetting::get('withdrawal_fee_type', 'percentage') !== 'percentage'
+        return (string) WalletSetting::get('withdrawal_fee_type', 'percentage') !== 'percentage'
             ? $number(max($min, min($max, $amount))).' บาท'
             : $number($amount).'%'
                 .($min > 0 ? ' ขั้นต่ำ '.$number($min).' บาท' : '')
                 .($max > 0 && $max < 999999 ? ' สูงสุด '.$number($max).' บาท' : '');
-
-        return 'กระเป๋าส่วนตัว '
-            .($freeBelow > 0 ? 'ถอนรวมในรอบเดียวกันไม่ถึง '.$number($freeBelow).' บาท ไม่มีค่าธรรมเนียม ตั้งแต่ '.$number($freeBelow).' บาทขึ้นไป ' : '')
-            .'ค่าธรรมเนียม '.$fee.' ต่อรอบ · กระเป๋าร้านค้าและกระเป๋าไรเดอร์ไม่มีค่าธรรมเนียม';
     }
 
     /**

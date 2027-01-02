@@ -232,7 +232,7 @@ export const RiderPickerSection: React.FC<RiderPickerSectionProps> = ({
         <Image source={{ uri: lock.rider.photo_url }} style={styles.avatar} contentFit="cover" />
       ) : (
         <View style={[styles.avatar, styles.avatarEmpty, { backgroundColor: colors.card }]}>
-          <Text>🛵</Text>
+          <Text>{lock.rider.vehicle_symbol || '📍'}</Text>
         </View>
       )}
       <View style={styles.info}>
@@ -340,7 +340,7 @@ export const RiderPickerSection: React.FC<RiderPickerSectionProps> = ({
                   <Image source={{ uri: r.photo_url }} style={styles.avatar} contentFit="cover" />
                 ) : (
                   <View style={[styles.avatar, styles.avatarEmpty, { backgroundColor: colors.inset }]}>
-                    <Text>🛵</Text>
+                    <Text>{r.vehicle_symbol || '📍'}</Text>
                   </View>
                 )}
                 <View style={styles.info}>

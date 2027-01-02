@@ -58,6 +58,23 @@ class AdminShopPagesTest extends TestCase
         $this->admin = User::factory()->create(['role' => 'admin']);
     }
 
+    /** แอดมินที่ไม่มีร้านเปิดหน้ารีวิวร้านแล้วต้องได้ดูรีวิวของทุกร้าน (เดิม 403) */
+    public function test_admin_without_a_store_sees_shop_reviews_instead_of_403(): void
+    {
+        $reviews = route('admin.ecommerce.reviews.index', ['type' => 'store']);
+        foreach (['seller.store-rating.index', 'seller.store-rating.all', 'seller.store-rating.statistics'] as $name) {
+            $this->actingAs($this->admin)->get(route($name))->assertRedirect($reviews);
+        }
+        $this->get($reviews)->assertOk()->assertSee('ยังไม่มีรีวิวร้าน');
+
+        $owner = User::factory()->create(['role' => 'seller']);
+        $store = \App\Models\VendorStore::create(['user_id' => $owner->id, 'store_name' => 'ร้านทดสอบรีวิว', 'store_slug' => 'review-shop', 'status' => 'active', 'is_active' => true]);
+        \App\Models\StoreRating::create(['store_id' => $store->id, 'user_id' => $this->admin->id, 'rating' => 4, 'comment' => 'ส่งไวมาก', 'is_approved' => true]);
+
+        $this->get($reviews)->assertOk()->assertSee('ร้านทดสอบรีวิว')->assertSee('ส่งไวมาก')->assertSee('ยังไม่ตอบ');
+        $this->get($reviews.'&search=ไม่มีคำนี้')->assertOk()->assertDontSee('ส่งไวมาก');
+    }
+
     public function test_pages_render_empty_state_on_v4(): void
     {
         foreach ([

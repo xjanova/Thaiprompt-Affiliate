@@ -464,6 +464,9 @@ class RiderCostCapTest extends TestCase
         $rider->forceFill([
             'user_id' => $user->id, 'full_name' => 'ไรเดอร์ ทดสอบ', 'phone' => '08'.str_pad((string) $user->id, 8, '0', STR_PAD_LEFT),
             'status' => 'approved', 'availability' => 'busy', 'rider_type' => 'delivery', 'vehicle_type' => 'motorcycle', 'approved_at' => now(),
+            'vehicle_registration_image' => 'riders/test/registration.jpg',
+            'vehicle_insurance_image' => 'riders/test/insurance.jpg',
+            'vehicle_insurance_expires_at' => today()->addYear(), 'vehicle_front_image' => 'riders/test/front.jpg', 'vehicle_rear_image' => 'riders/test/rear.jpg',
         ])->save();
 
         return $rider->fresh();

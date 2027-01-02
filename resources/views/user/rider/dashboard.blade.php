@@ -123,7 +123,7 @@
                 @endif
                 <div class="nvm-rc-dash__name">
                     <h1 id="nvm-rd-dash-h">{{ $rider->full_name }}</h1>
-                    <p>{{ $rider->vehicle_type_text }}@if($rider->vehicle_plate)<span class="nvm-rc-plate">{{ $rider->vehicle_plate }}</span>@endif</p>
+                    <p><span aria-hidden="true">{{ $rider->vehicle_symbol }}</span> {{ $rider->vehicle_type_text }}@if($rider->vehicle_plate)<span class="nvm-rc-plate">{{ $rider->vehicle_plate }}</span>@endif</p>
                 </div>
             </div>
             <div x-ref="status" data-tour="rider.dashboard.availability">
@@ -192,7 +192,7 @@
         <section class="nvm-card nvm-alert nvm-alert--bad" role="alert" data-tour="rider.dashboard.alert">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg></span>
             <div class="nvm-alert__txt">
-                <b>บัญชีไรเดอร์ถูกระงับชั่วคราว</b>
+                <b>บัญชีไรเดอร์ถูกระงับ</b>
                 @if(!empty($rd['suspension_reason']))<p>{{ $rd['suspension_reason'] }}</p>@endif
             </div>
             <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.tickets.create') }}">ติดต่อทีมงาน</a>
@@ -214,6 +214,19 @@
                 <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.rider.documents') }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ตรวจสอบเอกสาร</a>
             @endif
         </section>
+    @elseif($rider->inDocumentsGrace() && !empty($rd['documents_missing']))
+        <section class="nvm-card nvm-alert" role="status" data-tour="rider.dashboard.alert">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
+            <div class="nvm-alert__txt">
+                <b>ส่งเอกสารรถและรูปรถภายใน {{ $rider->documents_grace_until->thaidate('j M Y') }}</b>
+                <p>ตอนนี้ยังรับงานได้ตามปกติ หลังวันดังกล่าว ถ้าเอกสารรถไม่ครบหรือยังไม่ผ่านการตรวจ ระบบจะหยุดให้รับงานใหม่</p>
+            </div>
+            <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.rider.documents') }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ส่งเอกสาร</a>
+        </section>
+    @endif
+
+    @if($rider->status === 'approved')
+        @include('user.rider.partials.same-vehicle-rule')
     @endif
 
     @if($mustStudy)

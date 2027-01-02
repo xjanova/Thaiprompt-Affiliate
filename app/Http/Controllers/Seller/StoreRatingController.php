@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
 use App\Models\StoreRating;
+use App\Models\VendorStore;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,24 @@ use Illuminate\View\View;
  */
 class StoreRatingController extends Controller
 {
-    use \App\Http\Controllers\Seller\Concerns\ResolvesSellerStore;
+    use \App\Http\Controllers\Seller\Concerns\ResolvesSellerStore {
+        requireStore as private requireOwnStore;
+    }
+
+    /**
+     * แอดมินเข้าแผงผู้ขายได้โดยไม่มีร้าน (EnsureHasVendorStore ข้ามให้) → พาไปดูรีวิวของทุกร้านในหลังบ้าน แทนหน้า 403
+     */
+    protected function requireStore(Request $request): VendorStore
+    {
+        $user = $request->user();
+        $isAdmin = $user && ($user->is_super_admin || in_array($user->role, ['admin', 'super_admin'], true));
+
+        if ($isAdmin && ! $request->expectsJson() && ! $this->currentStore($request)) {
+            throw new HttpResponseException(redirect()->route('admin.ecommerce.reviews.index', ['type' => 'store']));
+        }
+
+        return $this->requireOwnStore($request);
+    }
 
     /**
      * แสดง Dashboard คะแนนร้าน

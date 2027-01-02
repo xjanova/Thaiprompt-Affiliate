@@ -38,6 +38,49 @@ final class WebSessionRedirect
         '/storefront',
         '/wallet',
         '/account',
+        // หน้าอื่นที่สมาชิกเปิดจากแอปได้ (2027-01-01: เข้าเว็บจากแอปต้องล็อกอินให้เองทุกหน้า)
+        // ⚠️ ห้ามเพิ่ม /admin /login /oauth /auth /mobile-login และลิงก์ย่อที่พาออกนอกเว็บ (/go /q)
+        '/home',
+        '/about',
+        '/about-us',
+        '/contact',
+        '/faq',
+        '/how-to-register',
+        '/page',
+        '/privacy',
+        '/privacy-policy',
+        '/terms',
+        '/terms-of-service',
+        '/cookie-policy',
+        '/seller-agreement',
+        '/wiki',
+        '/documents',
+        '/store',
+        '/stores',
+        '/official-shop',
+        '/marketplace',
+        '/live',
+        '/cart',
+        '/checkout',
+        '/orders',
+        '/order-chat',
+        '/shipping-addresses',
+        '/gifts',
+        '/tpix-pay',
+        '/classroom',
+        '/certificates',
+        '/provider',
+        '/rider',
+        '/meeting',
+        '/hive',
+        '/pos',
+        '/hotels',
+        '/tarot',
+        '/horoscope',
+        '/my-rentals',
+        '/business-card',
+        '/qr-barcode',
+        '/label-designer',
     ];
 
     /** จำนวน query param สูงสุดที่แอปแนบได้ */
@@ -94,6 +137,12 @@ final class WebSessionRedirect
 
         // ต้องอยู่ใต้ prefix ที่อนุญาต แบบเต็ม segment
         $normalized = '/'.ltrim($pathOnly, '/');
+
+        // หน้าแรกของเว็บ (ตรงตัวเท่านั้น — ไม่ได้เปิดทุก path)
+        if ($normalized === '/') {
+            return '/';
+        }
+
         foreach (self::ALLOWED_PREFIXES as $prefix) {
             if ($normalized === $prefix || str_starts_with($normalized, $prefix.'/')) {
                 return rtrim($normalized, '/') ?: $prefix;

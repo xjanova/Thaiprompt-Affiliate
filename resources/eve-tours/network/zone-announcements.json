@@ -1,0 +1,24 @@
+{
+  "id": "network.zone-announcements",
+  "group": "network",
+  "title": "ประกาศจาก CEO",
+  "summary": "อ่านประกาศของผู้บริหาร",
+  "pages": {
+    "web": [
+      "user.zone-office.announcements"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "list",
+      "title": "อ่านประกาศ",
+      "body": "ประกาศปักหมุดอยู่บนสุด เปิดหน้านี้แล้วระบบบันทึกว่าอ่านแล้ว",
+      "target": {
+        "web": "network.zone-news.list"
+      },
+      "action": "info",
+      "optional": true
+    }
+  ]
+}

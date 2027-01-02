@@ -14,6 +14,7 @@ use App\Services\DebtCollectionService;
 use App\Services\Payment\CompanyBankAccount;
 use App\Services\Payment\PaymentService;
 use App\Services\PaymentGatewayService;
+use App\Services\Wallet\OwnWalletTransferService;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
@@ -51,7 +52,7 @@ class WalletController extends Controller
     /**
      * Display wallet dashboard
      */
-    public function index()
+    public function index(OwnWalletTransferService $moves)
     {
         $user = auth()->user();
         $wallet = $this->walletService->getOrCreateWallet($user);
@@ -110,10 +111,16 @@ class WalletController extends Controller
 
         // 🏪 การ์ดกระเป๋าแยกตามที่มา: ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce / ไรเดอร์
         $ownWallets = $this->walletService->ownWalletCards($user);
+        $moveSources = $moves->sources($user, $ownWallets);
+        $moveFeeText = $moves->feeText();
+        $moveRequirement = $moves->requirement($user);
 
         return view('user.wallet.index', compact(
             'wallet',
             'ownWallets',
+            'moveSources',
+            'moveFeeText',
+            'moveRequirement',
             'statistics',
             'recentTransactions',
             'paymentMethods',
@@ -635,6 +642,73 @@ class WalletController extends Controller
             // คืนยอด/บัญชี/หมายเหตุที่กรอกไว้ (ไม่คืน PIN) — ลูกค้าไม่ต้องพิมพ์ใหม่ทั้งฟอร์ม
             return redirect()->back()->withInput($request->except(['pin', 'expected_net_amount']))->with('error', $this->userErrorText($e));
         }
+    }
+
+    /** กติกาตรวจฟอร์มย้ายเงินเข้ากระเป๋าส่วนตัว (พรีวิวและตอนย้ายจริง) */
+    private function moveRules(): array
+    {
+        return [[
+            'move_from' => 'required|in:'.implode(',', OwnWalletTransferService::sourceTypes()),
+            'move_amount' => 'required|numeric|min:0.01|max:99999999|decimal:0,2',
+        ], [
+            'move_from.*' => 'กรุณาเลือกกระเป๋าที่จะย้ายเงินออก',
+            'move_amount.required' => 'กรุณาระบุจำนวนเงินที่จะย้าย',
+            'move_amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
+            'move_amount.*' => 'จำนวนเงินไม่ถูกต้อง',
+            'move_expected_net.*' => WithdrawalService::AMOUNTS_CHANGED_MESSAGE,
+        ]];
+    }
+
+    /**
+     * ค่าธรรมเนียมและยอดที่จะเข้ากระเป๋าส่วนตัว (JSON) — GET /user/wallet/move/preview
+     */
+    public function movePreview(Request $request, OwnWalletTransferService $moves): \Illuminate\Http\JsonResponse
+    {
+        [$rules, $messages] = $this->moveRules();
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), $rules, $messages);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+
+        try {
+            $data = $moves->preview($request->user(), (string) $request->input('move_from'), (float) $request->input('move_amount'));
+        } catch (\DomainException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['success' => true, 'data' => $data]);
+    }
+
+    /**
+     * ย้ายเงินจากกระเป๋าร้าน/ไรเดอร์ของตัวเองเข้ากระเป๋าส่วนตัว — POST /user/wallet/move
+     */
+    public function moveToPersonal(Request $request, OwnWalletTransferService $moves)
+    {
+        [$rules, $messages] = $this->moveRules();
+        $data = $request->validate($rules + [
+            'move_expected_net' => 'required|numeric',
+            'move_pin' => 'nullable|string|max:20',
+        ], $messages);
+        $user = $request->user();
+
+        // กดย้ำเร็ว ๆ = ย้ายครั้งเดียว (ปล่อยให้หมดอายุเองเมื่อสำเร็จ)
+        $lock = Cache::lock('own-wallet-move:'.$user->id, 10);
+        if (! $lock->get()) {
+            return redirect()->route('user.wallet.index')->with('error', 'เพิ่งกดย้ายเงินไป กรุณาดูยอดก่อน แล้วรอ 10 วินาทีค่อยทำรายการใหม่');
+        }
+
+        try {
+            $done = $moves->transfer($user, $data['move_from'], (float) $data['move_amount'], $data['move_pin'] ?? null, (float) $data['move_expected_net']);
+        } catch (Exception $e) {
+            $lock->release();
+
+            return redirect()->route('user.wallet.index')
+                ->withInput($request->only(['move_from', 'move_amount']))
+                ->with('error', $e instanceof \DomainException ? $e->getMessage() : $this->userErrorText($e));
+        }
+
+        return redirect()->route('user.wallet.index')->with('success', 'ย้ายเงินเข้ากระเป๋าส่วนตัวแล้ว '.number_format($done['net_amount'], 2).' บาท'
+            .($done['fee'] > 0 ? ' (หักค่าธรรมเนียม '.number_format($done['fee'], 2).' บาท)' : ' ไม่มีค่าธรรมเนียม'));
     }
 
     /**

@@ -34,7 +34,11 @@ class RiderVehicleRequest extends Model
     /** เอกสารที่แนบกับคำขอได้ → คอลัมน์ (ชื่อเดียวกับตาราง riders) */
     public const DOCUMENT_COLUMNS = [
         'vehicle_registration' => 'vehicle_registration_image',
+        'vehicle_insurance' => 'vehicle_insurance_image',
+        'vehicle_tax' => 'vehicle_tax_image',
         'driver_license' => 'driver_license_image',
+        'vehicle_front' => 'vehicle_front_image',
+        'vehicle_rear' => 'vehicle_rear_image',
     ];
 
     protected $table = 'rider_vehicle_requests';
@@ -45,6 +49,8 @@ class RiderVehicleRequest extends Model
     ];
 
     protected $casts = [
+        'vehicle_insurance_expires_at' => 'date',
+        'vehicle_tax_expires_at' => 'date',
         'current' => 'array',
         'requested' => 'array',
         'reviewed_at' => 'datetime',

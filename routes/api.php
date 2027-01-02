@@ -40,6 +40,16 @@ Route::middleware(['auth:api-oauth', 'scopes:kyc', 'throttle:60,1,oauth-kyc'])
     ->get('/oauth/kyc', [\App\Http\Controllers\Api\OAuthKycStatusController::class, 'show'])
     ->name('api.oauth.kyc');
 
+// 🐝 (2027-01-02) ล็อกอินชุมชนรังไทยพร้อม (tphive.thaiprompt.online) — GET /api/oauth/hive
+Route::middleware(['auth:api-oauth', 'scopes:hive', 'throttle:60,1,oauth-hive'])
+    ->get('/oauth/hive', [\App\Http\Controllers\Api\OAuthHiveController::class, 'show'])
+    ->name('api.oauth.hive');
+
+// 🐝 (2027-01-02) รังไทยพร้อมถามข้อมูลสินค้า/ร้าน/ไลฟ์/คอร์สที่สมาชิกแนบ — ตรวจลายเซ็นในตัวควบคุม
+Route::post('/hive/cards', \App\Http\Controllers\Api\HiveCardController::class)
+    ->middleware('throttle:600,1,hive-cards')
+    ->name('api.hive.cards');
+
 // Webhooks (no CSRF, no auth)
 // LINE Webhook with rate limiting and signature verification
 Route::post('/webhook/line', [LineWebhookController::class, 'handle'])
@@ -198,7 +208,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::get('/rider/documents/file/{rider}/{type}', [\App\Http\Controllers\Api\V1\RiderApiController::class, 'documentFile'])
         ->middleware(['signed', 'throttle:60,1,api-rider-doc-file'])
         ->whereNumber('rider')
-        ->where('type', 'id_card|driver_license|vehicle_registration|profile')
+        ->where('type', 'id_card|driver_license|vehicle_registration|vehicle_tax|vehicle_insurance|vehicle_front|vehicle_rear|profile')
         ->name('api.v1.rider.documents.file');
 
     // 🔒 (2026-10-29) รูปเอกสาร KYC แบบเดิมของตัวเอง (บัตร/คู่บัตร) — เปิดได้เฉพาะ signed URL อายุ 30 นาที
@@ -314,7 +324,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/withdraw', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'withdraw'])
                 ->middleware(['throttle:5,1,api-withdraw', 'idempotency'])
                 ->name('api.v1.wallet.withdraw');
-            // ย้ายเงินระหว่างกระเป๋าของตัวเอง — ปิดแล้ว ตอบ MOVE_CLOSED ให้แอปรุ่นเก่า
+            // ย้ายเงินเข้ากระเป๋าส่วนตัวทำบนเว็บ — ตอบ MOVE_CLOSED ให้แอปรุ่นเก่าที่ไม่แสดงค่าธรรมเนียม
             Route::post('/move', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'move'])
                 ->middleware(['throttle:10,1,api-wallet-move', 'idempotency'])
                 ->name('api.v1.wallet.move');
@@ -1793,3 +1803,9 @@ Route::prefix('v1/moderation')
         Route::post('/content-reports', [\App\Http\Controllers\Moderation\ContentReportController::class, 'store'])
             ->middleware('throttle:10,1,api-moderation-content-report')->name('content-reports.store');
     });
+
+// 🎙️ เสียงสายโทรที่บันทึกเป็นหลักฐาน (2027-01-01) — หน้าเครื่องโทรของแอปไม่มี token สิทธิ์อยู่ในลิงก์ลงชื่อ
+// เพดานต่อ IP เผื่อเน็ตมือถือที่หลายคนใช้ IP เดียวกัน (สายหนึ่งส่ง ~6 ครั้งต่อนาที)
+Route::post('v1/order-chat/recordings', [\App\Http\Controllers\OrderChat\CallRecordingController::class, 'store'])
+    ->middleware(['signed:relative', 'throttle:600,1,call-recording'])
+    ->name('api.v1.order-chat.recordings.store');

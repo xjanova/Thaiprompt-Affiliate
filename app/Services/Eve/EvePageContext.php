@@ -10,6 +10,7 @@ use App\Services\Meeting\MeetingAccess;
 use App\Services\MenuService;
 use App\Services\ZoneAppointmentService;
 use App\Support\DirectPayment;
+use App\Support\LeadershipPanel;
 use App\Support\ProviderPanel;
 use App\Support\UserManual;
 use Illuminate\Support\Facades\Route as RouteFacade;
@@ -527,7 +528,10 @@ class EvePageContext
                     'mlm' => MlmMember::where('user_id', $user->id)->exists(),
                     'kyc_open' => ! $user->isKycVerified() && ! $user->isKycPending(),
                     'zone_issuer' => app(ZoneAppointmentService::class)->canManage($user),
+                    'ceo_panel' => LeadershipPanel::isCeo($user),
+                    'zone_panel' => LeadershipPanel::canOpenZone($user),
                     'meeting_host' => app(MeetingAccess::class)->canHost($user),
+                    'hive' => \App\Support\HiveLink::visibleTo($user),
                     'not_seller' => $user->role !== 'seller',
                     'bot_package' => VendorStore::userHasBotPackage($user),
                     'rider' => $this->riderStatus($user->id) !== null,

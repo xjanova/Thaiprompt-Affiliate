@@ -51,7 +51,7 @@ export type { BannerSliderProps } from './BannerSlider';
 export { ConsentSheet } from './ConsentSheet';
 export type { ConsentSheetProps, ConsentReason } from './ConsentSheet';
 
-export { WebsiteButton, openWebsite } from './WebsiteButton';
+export { WebsiteButton, openWebsite, openWebUrl } from './WebsiteButton';
 export type { WebsiteButtonProps, OpenWebsiteResult } from './WebsiteButton';
 
 export { PriceText, formatBaht, toAmount } from './PriceText';

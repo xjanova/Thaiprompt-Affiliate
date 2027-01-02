@@ -23,7 +23,6 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import {
   getBanners,
   FALLBACK_BANNERS,
@@ -33,10 +32,10 @@ import {
   type AppBanner,
   type BannerPlacement,
 } from '@/services/api/bannerApi';
-import { isAllowedInternalRoute, isTrustedWebUrl, isWebSessionPath } from '@/utils/linking';
+import { isAllowedInternalRoute, isTrustedWebUrl } from '@/utils/linking';
 import { useTheme, spacing, radii } from '@/theme';
 import { BannerCard } from './BannerCard';
-import { openWebsite } from './WebsiteButton';
+import { openWebUrl } from './WebsiteButton';
 
 /** เปิดปลายทางของแบนเนอร์อย่างปลอดภัย */
 export const openBannerTarget = async (banner: AppBanner): Promise<void> => {
@@ -51,17 +50,8 @@ export const openBannerTarget = async (banner: AppBanner): Promise<void> => {
   }
 
   if (banner.cta_type === 'url' && isTrustedWebUrl(value)) {
-    const match = /^https:\/\/[^/?#]+(\/[^?#]*)?/i.exec(value);
-    const path = match?.[1] || '/';
-    if (isWebSessionPath(path)) {
-      await openWebsite(path);
-      return;
-    }
-    try {
-      await WebBrowser.openBrowserAsync(value);
-    } catch {
-      // เปิดไม่ได้ก็เงียบไว้ (ไม่มีอะไรเสียหาย)
-    }
+    // เปิดไม่ได้ก็เงียบไว้ (ไม่มีอะไรเสียหาย)
+    await openWebUrl(value);
   }
 };
 

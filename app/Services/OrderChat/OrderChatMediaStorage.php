@@ -141,6 +141,35 @@ class OrderChatMediaStorage
     }
 
     /**
+     * ส่งไฟล์ในเครื่องขึ้น R2 (ไม่มีทางสำรองลงเครื่อง — ล้ม = throw ให้ผู้เรียกลองใหม่)
+     */
+    public function putFileToR2(string $localFile, string $path, string $mime): void
+    {
+        $stream = fopen($localFile, 'rb');
+        if ($stream === false) {
+            throw new \RuntimeException('cannot open '.basename($localFile));
+        }
+
+        try {
+            if (! $this->r2()->put($path, $stream, ['ContentType' => $mime, 'CacheControl' => 'private, no-store'])) {
+                throw new \RuntimeException('R2 put returned false');
+            }
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+    }
+
+    /**
+     * ลิงก์เปิดไฟล์บน R2 อายุสั้น
+     */
+    public function r2TemporaryUrl(string $path, int $minutes): string
+    {
+        return $this->r2()->temporaryUrl($path, now()->addMinutes($minutes));
+    }
+
+    /**
      * ดิสก์ R2 (สร้างตอนใช้ ไม่ต้องแก้ config/filesystems)
      */
     protected function r2(): Filesystem

@@ -42,6 +42,7 @@ import {
   RoyalHeader,
   SectionHeader,
   formatBaht,
+  openWebsite,
   tapHaptic,
   type IconName,
 } from '@/components/ui';
@@ -290,6 +291,7 @@ export default function WalletScreen() {
   };
 
   const ownWallets = normalizeOwnWallets(wallet?.wallets);
+  const movable = ownWallets.find((w) => w.type !== 'personal' && w.balance > 0);
 
   // ---------- การกระทำ ----------
   const handleTopUp = () => {
@@ -555,6 +557,18 @@ export default function WalletScreen() {
                   <Icon name="caret-right" size={16} color={colors.textFaint} weight="bold" />
                 </Pressable>
               ))}
+              {/* ย้ายเข้ากระเป๋าส่วนตัวทำบนเว็บ (แสดงค่าธรรมเนียมก่อนยืนยัน) */}
+              {!!movable && (
+                <Pressable
+                  onPress={() => openWebsite('/user/wallet', { move: movable.type })}
+                  accessibilityRole="link"
+                  accessibilityHint="เปิดหน้ากระเป๋าเงินบนเว็บไซต์"
+                  style={({ pressed }) => [styles.moveLink, { opacity: pressed ? 0.7 : 1 }]}
+                >
+                  <Text style={[typography.bodyStrong, { color: colors.goldDeep }]}>ย้ายเงินเข้ากระเป๋าส่วนตัว (มีค่าธรรมเนียม)</Text>
+                  <Icon name="caret-right" size={16} color={colors.goldDeep} weight="bold" />
+                </Pressable>
+              )}
             </View>
           )}
 
@@ -808,6 +822,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   walletCards: { gap: spacing.sm, marginBottom: spacing.lg },
+  moveLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: 44 },
   walletCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderLeftWidth: 5 },
   statsRow: {
     flexDirection: 'row',

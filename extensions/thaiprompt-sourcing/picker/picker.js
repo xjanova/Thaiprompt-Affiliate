@@ -135,6 +135,9 @@
   const baht = (value) => `฿${Number(value).toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
   const range = ([low, high]) => (low === high ? baht(low) : `${baht(low)} ถึง ${baht(high)}`);
 
+  /** ราคาขายในร้านของสินค้าที่มีอยู่แล้ว (หลายตัวเลือกราคาไม่เท่ากัน = บอกเป็นช่วง) */
+  const shopPrice = (item) => (item?.price ? range([item.price, item.priceMax ?? item.price]) : '');
+
   function idFromUrl(value) {
     try {
       const url = new URL(value, location.href);
@@ -264,7 +267,7 @@
       if (item) known.set(id, item);
       picked.delete(id);
       if (productId !== id) return;
-      preview = { ...preview, busy: false, done: item?.state === 'stopped' ? null : `ลงขายแล้ว ${item?.price ? baht(item.price) : ''}`.trim() };
+      preview = { ...preview, busy: false, done: item?.state === 'stopped' ? null : `ลงขายแล้ว ${shopPrice(item)}`.trim() };
     } catch (error) {
       if (productId !== id) return;
       preview = { ...preview, busy: false, error: error.message };
@@ -287,15 +290,17 @@
       ];
       ui.rows.replaceChildren(...rows.flatMap(([name, value, className]) => [make('dt', className, name), make('dd', className, value)]));
       const options = quote.options > 1 ? ` จาก ${quote.options} ตัวเลือก` : '';
+      const one = quote.selected;
+      const opened = one ? ` แบบ ${one.name} ซื้อ ${baht(one.cost)} ค่าส่ง ${baht(one.shipping)} ขาย ${baht(one.price)} กำไร ${baht(one.profit)}` : '';
       const flash = quote.price_seconds ? ' ตอนนี้เป็นราคา Flash Sale หมดเวลาแล้วระบบจะตรวจราคาใหม่ให้เอง' : '';
-      ui.basis.textContent = `ราคาจริงก่อนหักคูปองและส่วนลดค่าส่ง${options}${flash}`;
+      ui.basis.textContent = `ราคาจริงก่อนหักคูปองและส่วนลดค่าส่ง${options}${opened}${flash}`;
     }
 
     const failed = error || (quote?.problem ? `ลงขายไม่ได้: ${quote.problem}` : null);
     if (failed) say(ui.productSay, failed, 'bad');
     else if (busy) say(ui.productSay, quote ? 'กำลังเพิ่มเข้าร้าน' : 'กำลังอ่านราคาจริงจากหน้านี้', 'wait');
     else if (done) say(ui.productSay, done, 'good');
-    else if (item?.state === 'selling') say(ui.productSay, `มีในร้านแล้ว ขาย ${baht(item.price)}`, 'good');
+    else if (item?.state === 'selling') say(ui.productSay, `มีในร้านแล้ว ขาย ${shopPrice(item)}`, 'good');
     else if (item?.state === 'stopped') say(ui.productSay, `มีในร้านแล้วแต่หยุดขายอยู่${item.note ? `: ${item.note}` : ''}`, 'wait');
     else if (item?.state === 'queued') say(ui.productSay, 'อยู่ในคิวแล้ว กดเพิ่มเพื่อลงขายทันที', 'wait');
     else say(ui.productSay, '');
@@ -344,7 +349,7 @@
 
   function drawCard(card) {
     const item = known.get(card.id) ?? (card.appOnly ? { state: 'app', note: 'หน้าเว็บสั่งซื้อไม่ได้ จึงเพิ่มเข้าร้านไม่ได้' } : null);
-    const labels = { selling: `ในร้าน ${baht(item?.price)}`, stopped: 'ในร้าน หยุดขาย', queued: 'รอคิว', failed: 'เพิ่มไม่ได้', app: 'ซื้อได้เฉพาะในแอป' };
+    const labels = { selling: `ในร้าน ${shopPrice(item)}`, stopped: 'ในร้าน หยุดขาย', queued: 'รอคิว', failed: 'เพิ่มไม่ได้', app: 'ซื้อได้เฉพาะในแอป' };
     const name = card.place.querySelector('img[alt]')?.alt || `สินค้า ${card.id}`;
     card.tick.hidden = !canTick(card);
     card.tick.setAttribute('aria-checked', String(picked.has(card.id)));

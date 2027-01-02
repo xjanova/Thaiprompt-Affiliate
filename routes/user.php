@@ -86,6 +86,32 @@ Route::prefix('prospects')->name('prospects.')->group(function () {
     Route::post('/{id}/resend', [\App\Http\Controllers\User\MlmProspectController::class, 'resend'])->name('resend');
 });
 
+// 👑 แผง CEO (2027-01-01) — ภาพรวม ทีมผู้จัดการเขต ผังองค์กร งาน ประกาศ
+Route::prefix('ceo')->name('ceo.')->middleware('leadership:ceo')->controller(\App\Http\Controllers\Leadership\CeoController::class)->group(function () {
+    Route::get('/', 'dashboard')->name('dashboard');
+    Route::get('/team', 'team')->name('team');
+    Route::get('/team/{user}', 'member')->whereNumber('user')->name('team.show');
+    Route::get('/org', 'org')->name('org');
+    Route::get('/org/nodes', 'orgNodes')->middleware('throttle:120,1,ceo-org')->name('org.nodes');
+    Route::get('/tasks', 'tasks')->name('tasks');
+    Route::post('/tasks', 'storeTask')->middleware('throttle:20,1,ceo-task')->name('tasks.store');
+    Route::post('/tasks/{task}', 'updateTask')->whereNumber('task')->middleware('throttle:60,1,ceo-task-update')->name('tasks.update');
+    Route::get('/announcements', 'announcements')->name('announcements');
+    Route::post('/announcements', 'storeAnnouncement')->middleware('throttle:10,1,ceo-announce')->name('announcements.store');
+    Route::delete('/announcements/{announcement}', 'destroyAnnouncement')->whereNumber('announcement')->middleware('throttle:30,1,ceo-announce-del')->name('announcements.destroy');
+    Route::post('/meetings/{room}/invite', 'inviteTeam')->middleware('throttle:10,1,ceo-invite')->name('meetings.invite');
+});
+
+// 🏢 แผงผู้จัดการเขต (2027-01-01) — เขต ร้าน งาน ประกาศ ของตัวเอง
+Route::prefix('zone-office')->name('zone-office.')->middleware('leadership:zone')->controller(\App\Http\Controllers\Leadership\ZoneOfficeController::class)->group(function () {
+    Route::get('/', 'dashboard')->name('dashboard');
+    Route::get('/zones', 'zones')->name('zones');
+    Route::get('/shops', 'shops')->name('shops');
+    Route::get('/tasks', 'tasks')->name('tasks');
+    Route::post('/tasks/{task}', 'updateTask')->whereNumber('task')->middleware('throttle:60,1,zone-task')->name('tasks.update');
+    Route::get('/announcements', 'announcements')->name('announcements');
+});
+
 // 🗺️ แผนที่เขตผู้จัดการสายงาน (2026-12-17) — จองอำเภอ ปักหมุดออฟฟิศ แชทหากัน
 Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\User\ZoneMapController::class)->group(function () {
     Route::get('/', 'index')->name('index');
@@ -203,6 +229,10 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
         Route::get('/year/{year}', 'year')->where('year', '20[0-9]{2}')->name('year');
         Route::get('/{certificate}', 'show')->whereNumber('certificate')->name('show');
     });
+
+    // ย้ายเงินจากกระเป๋าร้าน/ไรเดอร์เข้ากระเป๋าส่วนตัว (มีค่าธรรมเนียมเท่าถอนเงินสด)
+    Route::get('/move/preview', [WalletController::class, 'movePreview'])->middleware('throttle:60,1,user-wallet-move-preview')->name('move.preview');
+    Route::post('/move', [WalletController::class, 'moveToPersonal'])->middleware('throttle:10,1,user-wallet-move')->name('move');
 
     // Transfer Routes
     Route::get('/transfer', [WalletController::class, 'transfer'])->name('transfer');
@@ -488,6 +518,7 @@ Route::prefix('ranks')->name('ranks.')->group(function () {
     Route::post('/request-promotion', [RankController::class, 'requestPromotion'])->name('request-promotion');
     Route::get('/id-card', [\App\Http\Controllers\User\IdCardController::class, 'member'])->name('id-card');
     Route::get('/id-card/photo', [\App\Http\Controllers\User\IdCardController::class, 'memberPhoto'])->name('id-card.photo');
+    Route::post('/id-card/crop', [\App\Http\Controllers\User\IdCardController::class, 'memberCrop'])->middleware('throttle:60,1,web-id-card-crop')->name('id-card.crop');
 });
 
 // 🏆 ทำเนียบคนเก่ง — 50 อันดับแรกของแต่ละด้าน

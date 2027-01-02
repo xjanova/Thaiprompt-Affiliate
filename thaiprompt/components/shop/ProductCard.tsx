@@ -49,7 +49,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, width, onPres
       radius={CARD_RADIUS}
       shadow="sm"
       style={{ width }}
-      accessibilityLabel={`${product.name} ราคา ${price} บาท`}
+      accessibilityLabel={`${product.name} ราคา${product.price_from ? 'เริ่มต้น' : ''} ${price} บาท`}
     >
       <View style={[styles.imageBox, { height: width, backgroundColor: colors.inset }]}>
         {image ? (
@@ -107,6 +107,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, width, onPres
 
         <View style={styles.priceRow}>
           <View style={styles.priceCol}>
+            {product.price_from && <Text style={[typography.micro, { color: colors.textMuted }]}>เริ่มต้น</Text>}
             <PriceText amount={price} size={width < 170 && price >= 1000 ? 'sm' : 'md'} tone="strong" />
             {hasDiscount && <PriceText amount={original} size="xs" tone="muted" strike bold={false} />}
             {/* 🪙 ราคาเหรียญ TPIX (ไม่มีข้อมูล = ไม่แสดง) */}

@@ -34,6 +34,15 @@ describe('isRestrictedNotification', () => {
   });
 });
 
+describe('งานของผู้จัดการเขต', () => {
+  it('งาน/ประกาศจาก CEO ต้องเห็น แต่โบนัส leadership และถ้อยคำต้องห้ามยังซ่อน', () => {
+    expect(isRestrictedNotification({ type: 'system', title: 'งานใหม่: ตรวจร้าน', data: { source_type: 'leadership_task' } })).toBe(false);
+    expect(isRestrictedNotification({ type: 'leadership_announcement', title: 'ประกาศ: วันหยุด' })).toBe(false);
+    expect(isRestrictedNotification({ type: 'leadership_bonus', title: 'ยอดเข้า' })).toBe(true);
+    expect(isRestrictedNotification({ type: 'leadership_task', title: 'งานใหม่: เพิ่มดาวน์ไลน์' })).toBe(true);
+  });
+});
+
 describe('walletTransactionTitle', () => {
   it('คอมมิชชั่นหลายชั้น → ค่าแนะนำ', () => {
     expect(walletTransactionTitle('จ่ายคอมมิชชั่นดูดวง L2', 'App\Models\FortuneCommission', true)).toBe('ค่าแนะนำ');

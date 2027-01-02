@@ -161,6 +161,7 @@ class GpSplitSettingsController extends Controller
                 'min_bills' => ZoneManagerQualification::minBills(),
                 'trial_days' => ZoneManagerQualification::trialDays(),
                 'deadline' => ZoneManagerQualification::deadline()?->format('Y-m-d') ?? '',
+                'reminders' => filter_var(Setting::get(ZoneManagerQualification::KEY_REMINDERS, false), FILTER_VALIDATE_BOOLEAN),
                 'candidates' => $this->zoneCandidates($zoneMap),
                 'course_ids' => $this->qualification->requiredCourses()->modelKeys(),
                 'courses' => $this->qualification->selectableCourses(),
@@ -199,6 +200,7 @@ class GpSplitSettingsController extends Controller
         $deadline = ZoneManagerQualification::deadline()?->format('Y-m-d') ?? '';
         $validator = Validator::make($request->all(), [
             'enabled' => ['nullable', 'boolean'],
+            'reminders' => ['nullable', 'boolean'],
             'min_bills' => ['required', 'integer', 'between:0,100000'],
             'trial_days' => ['required', 'integer', 'between:1,3650'],
             // ค่าเดิมที่พ้นไปแล้วส่งกลับมาได้ (แก้ช่องอื่นอยู่) แต่วันใหม่ต้องเป็นอนาคต ไม่งั้นเขตถูกปล่อยทันที
@@ -221,7 +223,11 @@ class GpSplitSettingsController extends Controller
         $current = $this->qualification->requiredCourses()->modelKeys();
         sort($current);
 
+        $reminders = filter_var(Setting::get(ZoneManagerQualification::KEY_REMINDERS, false), FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+
         $changes = array_filter([
+            // ฟอร์มเก่าที่เปิดค้างไว้ไม่มีช่องนี้ → คงค่าเดิม
+            [ZoneManagerQualification::KEY_REMINDERS, 'boolean', 'เตือนผู้ถือเขตก่อนหมดเวลา', $reminders, $request->exists('reminders') ? ($request->boolean('reminders') ? '1' : '0') : $reminders],
             [ZoneManagerQualification::KEY_ENABLED, 'boolean', 'ใช้เกณฑ์คุณสมบัติผู้จัดการเขต', ZoneManagerQualification::enabled() ? '1' : '0', $request->boolean('enabled') ? '1' : '0'],
             [ZoneManagerQualification::KEY_MIN_BILLS, 'integer', 'บิลขั้นต่ำของผู้จัดการเขต', (string) ZoneManagerQualification::minBills(), (string) (int) $request->input('min_bills')],
             [ZoneManagerQualification::KEY_TRIAL_DAYS, 'integer', 'เวลาทำผลงานของผู้จัดการเขต (วัน)', (string) ZoneManagerQualification::trialDays(), (string) (int) $request->input('trial_days')],

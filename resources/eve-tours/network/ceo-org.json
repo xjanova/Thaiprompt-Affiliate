@@ -1,0 +1,34 @@
+{
+  "id": "network.ceo-org",
+  "group": "network",
+  "title": "ผังองค์กร",
+  "summary": "ดูว่าใครดูแลพื้นที่ไหน และดูสายงานนักธุรกิจทั้งระบบ",
+  "pages": {
+    "web": [
+      "user.ceo.org"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "tabs",
+      "title": "เลือกผัง",
+      "body": "ผู้จัดการเขต แสดงคนดูแลตามภาค ส่วน ผังผู้บริหาร แสดงสายงานนักธุรกิจทั้งระบบ",
+      "target": {
+        "web": "network.ceo-org.tabs"
+      },
+      "action": "info",
+      "optional": true
+    },
+    {
+      "id": "tree",
+      "title": "เปิดดูทีละชั้น",
+      "body": "กดชื่อเพื่อดูรายละเอียดหรือคนชั้นถัดไป ในผังผู้บริหารค้นหาด้วยชื่อหรือรหัสสมาชิกได้",
+      "target": {
+        "web": "network.ceo-org.tree"
+      },
+      "action": "info",
+      "optional": true
+    }
+  ]
+}
