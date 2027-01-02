@@ -176,9 +176,11 @@ class ZoneAppointmentTest extends TestCase
         // ลิงก์ออนไลน์: ไม่ต้องล็อกอิน · รหัสตัวพิมพ์เล็กก็เปิดได้ · รหัสผิดรูปแบบ = 404
         auth()->logout();
         // คนนอกอ่านหนังสือได้ จึงต้องไม่บอกชื่อก้อนหรืออัตราส่วนแบ่งของผู้จัดการเขต (เจ้าของสั่ง 2026-12-26)
-        $this->get($a->publicUrl())->assertOk()->assertSee('ตรวจสอบแล้ว')->assertSee('นายผู้จัดการ เขตทดสอบ')
+        $public = $this->get($a->publicUrl())->assertOk()->assertSee('ตรวจสอบแล้ว')->assertSee('นายผู้จัดการ เขตทดสอบ')
             ->assertSee('ออกโดย Thaiprompt Platform · '.self::COMPANY)
-            ->assertDontSee('ส่วนแบ่ง')->assertDontSee('ค่าเที่ยว')->assertDontSee('ค่าส่ง')->assertDontSee('GP');
+            ->assertDontSee('ส่วนแบ่ง')->assertDontSee('ค่าเที่ยว')->assertDontSee('ค่าส่ง');
+        // รหัสใบรับรองและ token ในแท็กเป็นตัวสุ่ม อาจมีตัวอักษร GP ติดกันพอดี จึงตรวจเฉพาะข้อความที่คนอ่าน
+        $this->assertStringNotContainsString('GP', str_replace($a->verify_code, '', strip_tags($public->getContent())));
         $this->get(route('zone-certificate.show', ['code' => strtolower($a->verify_code)]))->assertOk();
         $this->get(route('zone-certificate.print', ['code' => $a->verify_code, 'type' => 'letter']))->assertOk();
         $this->get('/certificates/zone-manager/ABCD-EFGH-JKMN')->assertNotFound();
