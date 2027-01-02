@@ -63,7 +63,9 @@ class ZoneSuggestionService
 
         // ของตัวเองก็นับว่าไม่ว่าง แม้ถูกถอดสิทธิ์แสดงบนแผนที่ (จองซ้ำไม่ได้)
         $taken = $this->zones->visibleClaims()->pluck('user_id', 'amp_code')
-            ->union(ZoneClaim::query()->where('user_id', $user->id)->pluck('user_id', 'amp_code'));
+            ->union(ZoneClaim::query()->where('user_id', $user->id)->pluck('user_id', 'amp_code'))
+            // เพิ่งถูกปลดจากคนนี้ → ยังจองซ้ำไม่ได้ ไม่แนะนำ
+            ->union($this->zones->coolingAreas((int) $user->id));
         $free = array_filter(
             array_map('strval', array_keys($index)),
             fn (string $code) => ! isset($taken[$code]) && ($province === null || $index[$code][1] === $province)
