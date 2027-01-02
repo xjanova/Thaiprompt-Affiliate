@@ -316,6 +316,40 @@ class MeetingRoomTest extends TestCase
         $this->assertTrue($room->fresh()->spotlight);
     }
 
+    public function test_host_shows_youtube_clips_and_shuffle_moves_on_once_per_round(): void
+    {
+        $feed = fn (string ...$ids) => Http::response('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015">'
+            .implode('', array_map(fn ($id) => "<entry><yt:videoId>$id</yt:videoId><title>คลิป $id</title></entry>", $ids)).'</feed>');
+        Http::fake([
+            '*playlist_id=*EfNuxMsSvg8OTUzo53yIYg' => $feed('metalx00001', 'metalx00002'),
+            '*playlist_id=*' => $feed('thaipro0001'),
+            '*oembed*' => Http::response('Unauthorized', 401),
+        ]);
+        $room = $this->room();
+        $send = fn (array $data) => $this->actingAs($this->host)->postJson("/meeting/{$room->code}/clip", $data);
+
+        $list = collect($this->actingAs($this->host)->getJson("/meeting/{$room->code}/clips")->assertOk()->json('clips'));
+        $this->assertSame('metalx', $list->firstWhere('id', 'metalx00001')['channel']);
+        $this->assertSame('thaiprompt', $list->firstWhere('id', 'thaipro0001')['channel']);
+
+        // สุ่มเฉพาะช่องที่เลือก ไม่ซ้ำจนครบ และสองเครื่องแจ้งว่าจบพร้อมกัน เลื่อนแค่ครั้งเดียว
+        $first = $send(['action' => 'shuffle', 'channel' => 'metalx'])->assertOk()->json('room.clip');
+        $this->assertArrayNotHasKey('seen', $first);
+        $second = $send(['action' => 'next', 'seq' => $first['seq']])->json('room.clip');
+        $this->assertEqualsCanonicalizing(['metalx00001', 'metalx00002'], [$first['id'], $second['id']]);
+        $this->assertSame($second['seq'], $send(['action' => 'next', 'seq' => $first['seq']])->json('room.clip.seq'));
+
+        $this->travel(10)->seconds();
+        $this->assertEqualsWithDelta(10, $send(['action' => 'pause'])->json('room.clip.pos'), 1.5);
+
+        $send(['action' => 'play', 'link' => 'https://example.com/a'])->assertStatus(422);
+        $send(['action' => 'play', 'link' => 'https://youtu.be/blocked0001'])->assertStatus(422);
+        $this->assertSame('thaipro0001', $send(['action' => 'play', 'link' => 'https://youtu.be/thaipro0001?si=x'])->assertOk()->json('room.clip.id'));
+        $this->assertNull($send(['action' => 'stop'])->assertOk()->json('room.clip'));
+
+        $this->actingAs($this->member)->postJson("/meeting/{$room->code}/clip", ['action' => 'shuffle'])->assertForbidden();
+    }
+
     public function test_slides_are_private_to_the_room_and_deleted_when_it_ends(): void
     {
         Storage::fake('local');

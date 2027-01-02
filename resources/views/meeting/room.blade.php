@@ -196,10 +196,36 @@
                             </div>
                         </div>
                     </template>
+                    {{-- คลิป YouTube: แถบควบคุมอยู่ใต้ภาพ ไม่บังตัวเล่นของ YouTube --}}
+                    <div class="mt-clip" x-show="focus === 'clip'" x-cloak>
+                        <div class="mt-clip-view" data-part="clip"></div>
+                        <div class="mt-clip-bar">
+                            <div class="who"><b x-text="state.clip?.title"></b><small x-text="clipDuck ? 'เบาเสียงคลิป เพราะ MC กำลังพูด' : (state.clip?.paused ? 'หยุดไว้' : (state.clip?.shuffle ? 'ฉายสุ่มต่อเนื่อง' : 'กำลังฉาย'))"></small></div>
+                            <button type="button" class="mt-act small primary" x-show="clipTap && !clipTouch" @click="clipUnmute()">เปิดเสียงคลิป</button>
+                            <b class="mt-clip-hint" x-show="clipTap && clipTouch">แตะรูปลำโพงบนคลิปเพื่อเปิดเสียง</b>
+                            <template x-if="moderator">
+                                <span class="mt-clip-btns">
+                                    <button type="button" @click="clipSend(state.clip?.paused ? 'resume' : 'pause')" :disabled="clipBusy" :aria-label="state.clip?.paused ? 'เล่นคลิปต่อ' : 'หยุดคลิปชั่วคราว'"><span x-show="state.clip?.paused">@include('meeting._icon', ['name' => 'play'])</span><span x-show="!state.clip?.paused">@include('meeting._icon', ['name' => 'pause'])</span></button>
+                                    <button type="button" x-show="state.clip?.shuffle" @click="clipSend('next', { seq: state.clip.seq })" :disabled="clipBusy" aria-label="คลิปถัดไป"><span>@include('meeting._icon', ['name' => 'right'])</span></button>
+                                    <button type="button" @click="openClips()" aria-label="เลือกคลิป"><span>@include('meeting._icon', ['name' => 'search'])</span></button>
+                                    <button type="button" @click="clipSend('stop')" :disabled="clipBusy" aria-label="เลิกฉายคลิป"><span>@include('meeting._icon', ['name' => 'close'])</span></button>
+                                </span>
+                            </template>
+                            <span class="mt-clip-btns">
+                                <button type="button" @click="clipMute = !clipMute; applyClipSound()" :aria-pressed="clipMute" :aria-label="clipMute ? 'เปิดเสียงคลิปเครื่องนี้' : 'ปิดเสียงคลิปเครื่องนี้'"><span x-show="!clipMute">@include('meeting._icon', ['name' => 'sound'])</span><span x-show="clipMute">@include('meeting._icon', ['name' => 'sound-off'])</span></button>
+                                <input type="range" min="0" max="1" step="0.05" x-show="!clipTouch" x-model="clipVolume" @input="setClipVolume()" aria-label="ความดังของคลิป">
+                                <button type="button" x-show="canFull" @click="fullscreen()" aria-label="เต็มจอ"><span>@include('meeting._icon', ['name' => 'full'])</span></button>
+                            </span>
+                        </div>
+                    </div>
                     <template x-if="focus === 'slides'"><canvas data-part="slide" x-init="$nextTick(() => drawSlide())"></canvas></template>
                     <p x-show="focus === 'slides' && deckState === 'loading'" class="absolute">กำลังเปิดสไลด์…</p>
                     <div x-show="focus === 'slides' && deckState === 'error'" class="absolute text-center space-y-3">
                         <p>เปิดสไลด์ไม่ได้</p><button type="button" class="mt-act" @click="openDeck()">ลองใหม่</button>
+                    </div>
+                    <div class="mt-sharewait" x-show="focus === 'share' && !sharer?.me && shareView" x-cloak role="status">
+                        <p x-text="shareView === 'stuck' ? 'ภาพจอยังไม่ขึ้นบนเครื่องนี้' : 'กำลังเปิดภาพจอ…'"></p>
+                        <button type="button" class="mt-act primary" x-show="shareView === 'stuck'" @click="tapAudio(); reloadShare()" :disabled="reloading">โหลดภาพใหม่</button>
                     </div>
                     <span class="mt-chip mt-focus-label mt-onhover" x-show="focus === 'share' && !sharer?.me" x-text="(sharer?.name || '') + (sharer?.sound ? ' กำลังแชร์จอพร้อมเสียง' : ' กำลังแชร์จอ')"></span>
                     <div class="mt-slidebar" x-show="focus === 'slides' && pages">
@@ -208,8 +234,9 @@
                         <button type="button" x-show="moderator" @click="turn(1)" :disabled="page >= pages" aria-label="หน้าถัดไป"><span class="w-6 h-6">@include('meeting._icon', ['name' => 'right'])</span></button>
                         <button type="button" x-show="canFull" @click="fullscreen()" aria-label="เต็มจอ"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'full'])</span></button>
                     </div>
-                    <div class="mt-slidebar mt-onhover" x-show="focus === 'pin' || focus === 'spot' && canFull || focus === 'share' && !sharer?.me && (canFull || sharer?.sound)">
+                    <div class="mt-slidebar mt-onhover" x-show="focus === 'pin' || focus === 'spot' && canFull || focus === 'share' && !sharer?.me">
                         <label class="mt-volume" x-show="focus === 'share' && sharer?.sound"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'sound'])</span><input type="range" min="0" max="1" step="0.05" x-model="clipVolume" @input="setClipVolume()" aria-label="ความดังของเสียงจากจอ"></label>
+                        <button type="button" x-show="focus === 'share'" @click="reloadShare()" :disabled="reloading" aria-label="โหลดภาพจอใหม่" title="ภาพไม่ขึ้นหรือสีเพี้ยน กดโหลดใหม่"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'refresh'])</span></button>
                         <button type="button" x-show="canFull" @click="fullscreen()" aria-label="เต็มจอ"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'full'])</span></button>
                         <button type="button" x-show="focus === 'pin'" @click="pin(pinned)" aria-label="เลิกขยาย"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'close'])</span></button>
                     </div>
@@ -334,6 +361,10 @@
             {{-- แชร์ --}}
             <div x-show="modal === 'share'">
                 <h2 class="mt-title mb-3">แชร์ให้ทุกคนดู</h2>
+                <button type="button" class="mt-choice primary !mt-0 mb-3" x-show="moderator" @click="openClips()">
+                    <span class="ic">@include('meeting._icon', ['name' => 'play'])</span>
+                    <span><b>ฉายคลิป YouTube</b><small>เลือกจากช่องไทยพร้อมหรือ Metal-X ฉายสุ่มรอคนเข้า หรือวางลิงก์</small></span>
+                </button>
                 @include('meeting._files')
                 <template x-if="canShareScreen">
                     <div>
@@ -365,6 +396,38 @@
                     <label class="mt-act w-full" :class="uploading && 'opacity-60'"><span x-text="uploading ? 'กำลังส่งไฟล์…' : (state.slides ? 'เปลี่ยนไฟล์ PDF' : 'เลือกไฟล์ PDF')"></span><input type="file" accept="application/pdf" class="sr-only" @change="upload($event)" :disabled="uploading"></label>
                     <p class="mt-sub mt-2" x-text="'PDF ไม่เกิน ' + boot.slidesMaxMb + ' MB · ไฟล์ .ppt รุ่นเก่าให้บันทึกเป็น .pptx หรือ PDF ก่อน'"></p>
                 </div>
+            </div>
+
+            {{-- คลิป YouTube --}}
+            <div x-show="modal === 'clips'" class="space-y-3">
+                <h2 class="mt-title">ฉายคลิป YouTube</h2>
+                <form class="flex gap-2" @submit.prevent="clipLink.trim() && clipSend('play', { link: clipLink })">
+                    <input type="text" inputmode="url" class="mt-input" x-model="clipLink" maxlength="500" placeholder="วางลิงก์คลิป YouTube" aria-label="ลิงก์คลิป YouTube">
+                    <button type="submit" class="mt-act primary" :disabled="clipBusy || !clipLink.trim()">ฉาย</button>
+                </form>
+                <p class="mt-sub" role="alert" x-show="clipError" x-text="clipError"></p>
+                <div class="mt-clip-tabs" x-show="clips.length">
+                    <button type="button" class="mt-act small" :class="!clipTab && 'primary'" :aria-pressed="!clipTab" @click="clipTab = ''">ทั้งหมด</button>
+                    <template x-for="(label, key) in clipTabs" :key="key">
+                        <button type="button" class="mt-act small" :class="clipTab === key && 'primary'" :aria-pressed="clipTab === key" @click="clipTab = key" x-text="label"></button>
+                    </template>
+                </div>
+                <button type="button" class="mt-choice" :disabled="clipBusy" @click="clipSend('shuffle', { channel: clipTab || null })">
+                    <span class="ic">@include('meeting._icon', ['name' => 'refresh'])</span>
+                    <span><b x-text="'ฉายสุ่มต่อเนื่อง ' + (clipTabs[clipTab] || 'ทุกช่อง')"></b><small>เล่นไปเรื่อยๆ ระหว่างรอคนเข้า จนกว่าจะกดเลิกฉาย</small></span>
+                </button>
+                <button type="button" class="mt-act danger w-full" x-show="state.clip" :disabled="clipBusy" @click="clipSend('stop')">เลิกฉายคลิป</button>
+                <input type="search" class="mt-input" x-show="clips.length" x-model="clipFind" placeholder="ค้นหาชื่อคลิป" aria-label="ค้นหาชื่อคลิป">
+                <p x-show="clipLoading" role="status">กำลังโหลดรายการคลิป…</p>
+                <p class="mt-sub" x-show="!clipLoading && clips.length && !clipRows().length">ไม่พบคลิปชื่อนี้</p>
+                <ul class="mt-cliplist">
+                    <template x-for="c in clipRows()" :key="c.id">
+                        <li><button type="button" :class="state.clip?.id === c.id && 'live'" :disabled="clipBusy" @click="clipSend('play', { link: c.id })">
+                            <span class="mt-thumb"><img :src="'https://i.ytimg.com/vi/' + c.id + '/mqdefault.jpg'" alt="" loading="lazy"></span>
+                            <span class="min-w-0"><b x-text="c.title"></b><small x-text="clipTabs[c.channel] + (c.seconds ? ' · ' + Math.floor(c.seconds / 60) + ':' + String(c.seconds % 60).padStart(2, '0') : '')"></small></span>
+                        </button></li>
+                    </template>
+                </ul>
             </div>
 
             {{-- เลือกแท็บแล้วแต่ไม่มีเสียงติดมา --}}
@@ -485,7 +548,7 @@
         </div>
     </div>
 
-    <button type="button" class="mt-toast is-key" x-show="needTap && phase === 'room'" x-cloak @click="tapAudio()">แตะที่นี่เพื่อเปิดเสียงห้องประชุม</button>
+    <button type="button" class="mt-toast is-key" x-show="needTap && phase === 'room'" x-cloak @click="tapAudio()">แตะที่นี่เพื่อเปิดภาพและเสียงห้องประชุม</button>
     <div class="mt-toast" x-show="toastText && !(needTap && phase === 'room')" x-cloak x-text="toastText" role="status"></div>
     <div class="mt-reacts" aria-hidden="true"><template x-for="f in flying" :key="f.id"><span class="mt-react" :style="{ left: f.x + 'px' }"><span x-text="f.e"></span><small x-text="f.name"></small></span></template></div>
 </div>

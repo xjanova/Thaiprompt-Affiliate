@@ -458,7 +458,7 @@ class MeetingService
             $slides = $current->slides_path;
             $current->update([
                 'status' => MeetingRoom::STATUS_ENDED, 'ended_at' => now(),
-                'slides_path' => null, 'slides_name' => null, 'slides_showing' => false,
+                'slides_path' => null, 'slides_name' => null, 'slides_showing' => false, 'clip' => null,
             ]);
 
             return [true, $slides];

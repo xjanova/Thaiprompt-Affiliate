@@ -96,7 +96,7 @@ function fakeDevices({ phone }) {
   function contextFor(account, view) {
     const key = `${account}|${view}`;
     contexts[key] ??= (async () => {
-      const ctx = await browser.newContext({ ...VIEWS[view], locale: 'th-TH', timezoneId: 'Asia/Bangkok', colorScheme: 'light', permissions: ['microphone', 'camera'] });
+      const ctx = await browser.newContext({ ...VIEWS[view], serviceWorkers: 'block', locale: 'th-TH', timezoneId: 'Asia/Bangkok', colorScheme: 'light', permissions: ['microphone', 'camera'] });
       await ctx.addInitScript(() => { try { localStorage.setItem('theme', 'light'); } catch { /* ไม่มี storage */ } });
       await ctx.addInitScript(fakeDevices, { phone: view === 'phone' });
       // รูปโปรไฟล์เริ่มต้นมาจากเว็บนอก → ไม่เรียกออกไป หน้าห้องจะใช้วงกลมตัวอักษรของตัวเอง

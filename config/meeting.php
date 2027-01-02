@@ -24,4 +24,10 @@ return [
 
     // สไลด์ PDF ขนาดสูงสุด (KB)
     'slides_max_kb' => 40960,
+
+    // ช่อง YouTube ที่เลือกคลิปมาฉายในห้องได้ (ช่องไทยพร้อมอ่านรหัสจาก config/marketing_library.php)
+    'clip_channels' => [
+        'thaiprompt' => ['label' => 'ไทยพร้อม', 'id' => null],
+        'metalx' => ['label' => 'Metal-X', 'id' => 'UCEfNuxMsSvg8OTUzo53yIYg'],
+    ],
 ];

@@ -10,6 +10,7 @@ import {
 } from 'livekit-client';
 import { SlideDeck } from './slides.js';
 import { presentation } from './presentation.js';
+import { clipPlayer } from './clips.js';
 import { TileMotion, flash, reveal, settle } from './motion.js';
 import { SoundMeter } from './sound.js';
 import { MeetingRecorder, canRecord } from './recorder.js';
@@ -71,6 +72,9 @@ function chooseShare(participants) {
 
 const selectedAudio = (pub, sharer) => pub.source !== Track.Source.ScreenShareAudio || pub.trackSid === sharer?.audioSid;
 let micTrack = null;
+// ตัวเฝ้าภาพจอแชร์ และจอที่ขอภาพใหม่อัตโนมัติไปแล้ว (ครั้งเดียวต่อจอ กันวนไม่จบ)
+let shareWatch = null;
+const reloadedShares = new Set();
 // รอบที่กำลังต่อสายใหม่ (กดออกหรือเข้าใหม่เอง = รอบเก่าเลิกทำงาน)
 let dropTurn = 0;
 let micSince = 0;
@@ -146,6 +150,7 @@ function mediaError(e, what) {
 document.addEventListener('alpine:init', () => {
     Alpine.data('meetingRoom', () => ({
         ...presentation(),
+        ...clipPlayer({ api, part }),
         boot,
         reactions: REACTIONS,
         phase: boot.ended ? 'gone' : 'lobby',
@@ -176,6 +181,8 @@ document.addEventListener('alpine:init', () => {
         hand: false,
         link: 'ok',
         needTap: false,
+        shareView: '', // ภาพจอแชร์ของคนอื่น: '' ขึ้นแล้ว · wait กำลังรอ · stuck ไม่ขึ้น
+        reloading: false,
 
         panel: '',
         modal: '',
@@ -224,6 +231,7 @@ document.addEventListener('alpine:init', () => {
             frame = this.$el;
             // $watch ถูกเรียกทุกครั้งที่ห้องอัปเดต (เช่นมีคนพูด) แม้ค่าเดิม → ต้องเทียบก่อนเล่นแสง ไม่งั้นจอกระพริบ
             this.$watch('focus', (now, was) => { if (now === 'pin' && was !== 'pin') this.$nextTick(() => reveal(part('focus'))); });
+            this.$watch('focus', (now, was) => { if (now !== was && this.state.clip) this.$nextTick(() => this.syncClip()); });
             this.$watch('spot', (now, was) => { if (now !== was && this.focus === 'spot') this.$nextTick(() => settle(part('big'))); });
             this.loadFiles();
             // เพิ่งโหลดหน้าใหม่กลางบันทึก ไฟล์อาจยังถูกแท็บเดิมจองอยู่ชั่วครู่ ดูซ้ำอีกครั้ง
@@ -240,7 +248,8 @@ document.addEventListener('alpine:init', () => {
             document.addEventListener('visibilitychange', () => { if (!document.hidden && this.phase === 'room') this.keepAwake(); });
             navigator.mediaDevices?.addEventListener?.('devicechange', () => this.listDevices());
             // เบราว์เซอร์กันเสียงไว้จนกว่าจะแตะจอ → แตะตรงไหนก็เปิดเสียงให้
-            document.addEventListener('pointerdown', () => { if (this.needTap) this.tapAudio(); });
+            // iPad นับว่าผู้ใช้แตะตอนยกนิ้วเท่านั้น แตะลงแล้วสั่งเล่นทันทีจะถูกปฏิเสธ
+            ['pointerup', 'touchend'].forEach((ev) => document.addEventListener(ev, () => { if (this.needTap) this.tapAudio(); }));
             this.startIntro();
             if (this.opensIn) this.countDown();
         },
@@ -299,6 +308,7 @@ document.addEventListener('alpine:init', () => {
         get focus() {
             if (this.sharer) return 'share';
             if (this.state.slides?.showing) return 'slides';
+            if (this.state.clip) return 'clip';
             if (this.pinnedCard) return 'pin';
             return this.spotOn && this.spotCard && this.people.length > 1 ? 'spot' : '';
         },
@@ -308,8 +318,8 @@ document.addEventListener('alpine:init', () => {
         get big() { return this.focus === 'pin' ? this.pinnedCard : this.focus === 'spot' ? this.spotCard : null; },
         get cards() { return [...this.people, ...this.extras]; },
         get pinnedCard() { return this.pinned ? this.cards.find((p) => p.id === this.pinned) : null; },
-        /** กำลังดูจอแชร์หรือสไลด์ = หยุดแสงและการเคลื่อนไหวทั้งหมด ไม่ให้รบกวนภาพ */
-        get calm() { return this.focus === 'share' || this.focus === 'slides'; },
+        /** กำลังดูจอแชร์ สไลด์ หรือคลิป = หยุดแสงและการเคลื่อนไหวทั้งหมด ไม่ให้รบกวนภาพ */
+        get calm() { return ['share', 'slides', 'clip'].includes(this.focus); },
         get tiles() {
             const byId = new Map(this.cards.map((p) => [p.id, p]));
             let list = slots.map((id) => byId.get(id)).filter(Boolean);
@@ -416,6 +426,7 @@ document.addEventListener('alpine:init', () => {
 
         // ── เข้าห้อง ──────────────────────────────
         async enter(res) {
+            this.setClipClock(res.now);
             this.role = res.role;
             this.moderator = isMod(res.role);
             this.applyState(res.room);
@@ -455,7 +466,7 @@ document.addEventListener('alpine:init', () => {
             this.applyState(parse(next.metadata));
             this.readPermissions();
             this.refresh();
-            next.startAudio().catch(() => { this.needTap = true; });
+            next.startAudio().catch(() => this.checkTap());
             this.keepAwake();
             this.listDevices();
             this.startMeter();
@@ -511,6 +522,7 @@ document.addEventListener('alpine:init', () => {
                 speakingSince.forEach((_t, id) => { if (!ids.has(id)) { speakingSince.delete(id); lastSpoke.set(id, now); } });
                 list.forEach((p) => lastSpoke.set(tileOf(p.identity), now));
                 this.speakers = list.map((p) => p.identity);
+                this.duckClip(list.some((p) => p.isMicrophoneEnabled && isMod(parse(p.metadata).role)));
                 this.refresh();
             });
             r.on(RoomEvent.RoomMetadataChanged, (raw) => this.applyState(parse(raw)));
@@ -524,7 +536,8 @@ document.addEventListener('alpine:init', () => {
             r.on(RoomEvent.Reconnecting, () => { this.link = 'wait'; });
             r.on(RoomEvent.SignalReconnecting, () => { this.link = 'wait'; });
             r.on(RoomEvent.Reconnected, () => { this.link = 'ok'; this.refresh(); });
-            r.on(RoomEvent.AudioPlaybackStatusChanged, () => { this.needTap = !r.canPlaybackAudio; });
+            // iPad โหมดประหยัดพลังงานไม่ยอมเล่นภาพเองจนกว่าจะแตะจอ ต้องขอแตะทั้งตอนเสียงและภาพถูกกัน
+            [RoomEvent.AudioPlaybackStatusChanged, RoomEvent.VideoPlaybackStatusChanged].forEach((ev) => r.on(ev, () => this.checkTap()));
             r.on(RoomEvent.MediaDevicesError, (e) => this.toast(mediaError(e, 'กล้องหรือไมค์')));
             r.on(RoomEvent.Disconnected, (reason) => { if (room === r) this.onDrop(reason); });
         },
@@ -588,6 +601,7 @@ document.addEventListener('alpine:init', () => {
             part('audio').replaceChildren();
             this.gone = gone;
             this.phase = 'gone';
+            this.closeClip();
             this.link = 'ok';
             this.modal = '';
             this.panel = '';
@@ -646,6 +660,7 @@ document.addEventListener('alpine:init', () => {
                 this.page = next.slides.page;
                 if (next.slides.url !== before || !deck.ready) this.openDeck(); else this.drawSlide();
             } else { deck.close(); this.pages = 0; }
+            this.$nextTick(() => this.syncClip());
             this.refresh();
         },
         readRole() {
@@ -806,6 +821,7 @@ document.addEventListener('alpine:init', () => {
         /** เสียงที่เครื่องนี้เล่น: เครื่องเงียบ = ไม่เล่นอะไรเลย · ไมค์จากเครื่องอื่นของตัวเองไม่เล่น (วนเข้าไมค์แล้วหอน) นอกจากสั่งเปิดฟัง */
         applySound() {
             this.applyFileSound();
+            this.applyClipSound();
             if (!room) return;
             const mine = personOf(room.localParticipant.identity);
             room.remoteParticipants.forEach((p) => p.audioTrackPublications.forEach((pub) => {
@@ -829,6 +845,40 @@ document.addEventListener('alpine:init', () => {
             el._track?.detach(el);
             el._track = track;
             track?.attach(el);
+            if (source === 'share') this.watchShare(el, p !== room?.localParticipant);
+        },
+        /**
+         * เฝ้าภาพจอแชร์ของคนอื่น: Safari บน iPad บางครั้งต่อสายแล้วแต่ไม่วาดภาพ เห็นเป็นสีพื้นหลังเปล่า (ธีมศาลา = จอม่วง)
+         * สั่งเล่นซ้ำ → ต่อภาพเข้าช่องใหม่ → ขอภาพจากรีเลย์ใหม่หนึ่งครั้ง → บอกผู้ใช้พร้อมปุ่มโหลดใหม่
+         */
+        watchShare(el, remote) {
+            clearInterval(shareWatch);
+            this.shareView = '';
+            if (!remote || !el._track) return;
+            const sid = this.sharer?.videoSid;
+            let wait = 0;
+            const watch = shareWatch = setInterval(() => {
+                if (!el.isConnected || !el._track) { clearInterval(watch); if (shareWatch === watch) this.shareView = ''; return; }
+                if (document.hidden) { wait = 0; return; }
+                if (el.videoWidth && el.readyState >= 2 && !el.paused) { wait = 0; this.shareView = ''; return; }
+                wait++;
+                if (wait < 2) return;
+                this.shareView = wait < 12 ? 'wait' : 'stuck';
+                if (wait === 4) { el._track.detach(el); el._track.attach(el); }
+                else if (wait === 8 && !reloadedShares.has(sid)) { reloadedShares.add(sid); this.reloadShare(); }
+                else el.play().catch(() => {});
+            }, 1000);
+        },
+        /** ขอภาพจอแชร์จากรีเลย์ใหม่ทั้งสาย (ได้ตัวถอดรหัสภาพใหม่ด้วย) */
+        async reloadShare() {
+            const pub = room?.remoteParticipants.get(this.sharer?.id)?.trackPublications.get(this.sharer?.videoSid);
+            if (!pub || this.reloading) return;
+            this.reloading = true;
+            pub.setSubscribed(false);
+            await new Promise((done) => setTimeout(done, 500));
+            pub.setSubscribed(true);
+            this.reloading = false;
+            this.refresh();
         },
 
         // ── ปุ่มของตัวเอง ──────────────────────────────
@@ -988,7 +1038,12 @@ document.addEventListener('alpine:init', () => {
             if (kind === 'audioinput' && this.testing) { this.stopMicTest(); await this.testMic(); return; }
             try { await room?.switchActiveDevice(kind, this.picked[kind]); } catch { this.toast('เปลี่ยนอุปกรณ์ไม่สำเร็จ'); }
         },
-        async tapAudio() { await room?.startAudio().catch(() => {}); this.needTap = room ? !room.canPlaybackAudio : false; },
+        checkTap() { this.needTap = !!room && (!room.canPlaybackAudio || room.canPlaybackVideo === false); },
+        async tapAudio() {
+            // สั่งพร้อมกันในจังหวะแตะเดียว ถ้ารอเสียงก่อน Safari จะไม่นับว่าภาพมาจากการแตะ
+            await Promise.allSettled([room?.startAudio(), room?.startVideo?.()]);
+            this.checkTap();
+        },
         pin(id) { this.pinned = this.pinned === id ? null : id; this.refresh(); },
         fullscreen() {
             if (document.fullscreenElement) document.exitFullscreen(); else part('focus').requestFullscreen?.();
@@ -1050,7 +1105,8 @@ document.addEventListener('alpine:init', () => {
                 name: p.name, avatar: p.avatar, letter: this.initial(p.name), speaking: p.speaking, cam: p.cam,
                 track: p.cam ? video(p.src, Track.Source.Camera) : null,
             });
-            const focus = this.focus;
+            // คลิป YouTube อยู่ในกรอบของ YouTube เอง เบราว์เซอร์ไม่ให้นำภาพและเสียงมาบันทึก จึงบันทึกภาพคนในห้องแทน
+            const focus = this.focus === 'clip' ? '' : this.focus;
             return {
                 theme: this.theme, title: this.state.title, focus, tiles: this.tiles.map(card),
                 big: focus === 'share' ? who(this.sharer.id)?.trackPublications.get(this.sharer.videoSid)?.track : (this.big ? card(this.big) : null),

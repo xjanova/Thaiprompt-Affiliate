@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $locked ปิดรับคนใหม่
  * @property bool $multi_device ไอดีเดียวเข้าห้องพร้อมกันได้หลายเครื่อง
  * @property bool $spotlight จอใหญ่ตามคนที่กำลังพูด ทุกคนเห็นเหมือนกัน
+ * @property array<string, mixed>|null $clip คลิป YouTube ที่กำลังฉาย (โครงสร้างอยู่ที่ MeetingClips)
  */
 class MeetingRoom extends Model
 {
@@ -53,7 +54,7 @@ class MeetingRoom extends Model
     protected $fillable = [
         'code', 'host_id', 'title', 'starts_at', 'status', 'theme', 'duration_minutes', 'expected_people',
         'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked', 'multi_device', 'spotlight',
-        'slides_path', 'slides_name', 'slides_page', 'slides_showing', 'started_at', 'ended_at',
+        'slides_path', 'slides_name', 'slides_page', 'slides_showing', 'clip', 'started_at', 'ended_at',
     ];
 
     protected $attributes = [
@@ -76,6 +77,7 @@ class MeetingRoom extends Model
         'spotlight' => 'boolean',
         'slides_showing' => 'boolean',
         'slides_page' => 'integer',
+        'clip' => 'array',
     ];
 
     public function getRouteKeyName(): string
@@ -153,6 +155,8 @@ class MeetingRoom extends Model
             'page' => max(1, (int) $this->slides_page),
             'showing' => (bool) $this->slides_showing,
         ] : null;
+        // รายการที่ฉายไปแล้วใช้สุ่มฝั่งเซิร์ฟเวอร์เท่านั้น
+        $state['clip'] = $this->clip ? array_diff_key($this->clip, ['seen' => 1]) : null;
 
         return $state;
     }

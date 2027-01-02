@@ -8,6 +8,7 @@ use App\Models\MeetingParticipant;
 use App\Models\MeetingRoom;
 use App\Services\Meeting\LiveKitClient;
 use App\Services\Meeting\MeetingAccess;
+use App\Services\Meeting\MeetingClips;
 use App\Services\Meeting\MeetingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -187,7 +188,7 @@ class MeetingController extends Controller
             return response()->json(['state' => 'error', 'message' => 'ต่อเครื่องประชุมไม่ได้ ลองใหม่อีกครั้ง'], 503);
         }
 
-        return response()->json(['state' => 'admitted', 'role' => $participant->role, 'room' => $room->fresh()->sharedState()] + $pass);
+        return response()->json(['state' => 'admitted', 'role' => $participant->role, 'room' => $room->fresh()->sharedState(), 'now' => MeetingClips::now()] + $pass);
     }
 
     /** เรียกหลังเชื่อมต่อสำเร็จ ตรวจเครื่องที่เข้ากับรีเลย์ก่อนลงเวลา */

@@ -88,6 +88,7 @@
 .mt-big .mt-name { left: 12px; bottom: 12px; font-size: 16px; padding: 4px 14px; }
 .mt-big.is-speaking::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 3px var(--line-2); }
 .mt-focus-label { position: absolute; left: 12px; top: 12px; }
+.mt-sharewait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; font-size: 17px; background: #0b0f1c; color: #fff; }
 .mt-slidebar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 999px; background: rgba(8, 12, 28, .78); color: #fff; }
 .mt-slidebar button { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: inherit; }
 .mt-slidebar button:hover { background: rgba(255, 255, 255, .16); }
@@ -256,6 +257,28 @@
 .mt-volume { display: flex; align-items: center; gap: 8px; padding: 0 10px; min-height: 42px; }
 .mt-volume input { width: 110px; accent-color: var(--accent); }
 .mt-toast.is-key { background: var(--accent-grad); color: var(--accent-ink); font-weight: 700; font-size: 16px; padding: 14px 22px; }
+
+/* ── คลิป YouTube ── */
+.mt-clip { width: 100%; height: 100%; display: flex; flex-direction: column; background: #05070d; }
+.mt-clip-view { position: relative; flex: 1; min-height: 0; }
+.mt-clip-view iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.mt-clip-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px; background: #0e1424; color: #fff; }
+.mt-clip-bar .who { flex: 1 1 160px; min-width: 0; }
+.mt-clip-bar .who b, .mt-clip-bar .who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-clip-bar .who small { font-size: 13px; color: #c3c9d8; }
+.mt-clip-hint { font-size: 14px; color: #ffd15c; }
+.mt-clip-btns { display: flex; align-items: center; gap: 2px; }
+.mt-clip-btns button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: inherit; }
+.mt-clip-btns button:hover { background: rgba(255, 255, 255, .16); }
+.mt-clip-btns button:disabled { opacity: .4; }
+.mt-clip-btns button > span { width: 22px; height: 22px; }
+.mt-clip-btns input { width: 90px; accent-color: #ffd15c; }
+.mt-clip-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.mt-cliplist { max-height: 42dvh; overflow-y: auto; display: grid; gap: 6px; }
+.mt-cliplist button { width: 100%; display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 12px; padding: 6px; border-radius: 10px; text-align: left; border: 1px solid transparent; }
+.mt-cliplist button:hover, .mt-cliplist button.live { background: var(--panel-2); border-color: var(--accent); }
+.mt-cliplist b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: 14.5px; line-height: 1.45; }
+.mt-cliplist small { color: var(--ink-2); font-size: 13px; }
 
 /* ── ไฟล์บันทึกในเครื่อง ── */
 .mt-files { display: grid; gap: 8px; text-align: left; }
