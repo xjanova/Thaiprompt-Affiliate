@@ -101,16 +101,24 @@
                 reject({ code: 'UNSUPPORTED', message: 'เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง' });
                 return;
             }
-            navigator.geolocation.getCurrentPosition(function (pos) {
+            var opts = Object.assign({ enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 }, options || {});
+            var done = function (pos) {
                 resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy });
-            }, function (err) {
+            };
+            var fail = function (err) {
                 var map = {
-                    1: { code: 'DENIED', message: 'ยังไม่ได้อนุญาตให้เข้าถึงตำแหน่ง กรุณากดอนุญาตในเบราว์เซอร์แล้วลองใหม่' },
+                    // กดบล็อกไว้แล้วเบราว์เซอร์จะไม่ถามซ้ำ → ต้องบอกวิธีปลดเอง
+                    1: { code: 'DENIED', message: 'เบราว์เซอร์ยังไม่อนุญาตตำแหน่ง ถ้าไม่มีกล่องถามขึ้นมา ให้กดไอคอนหน้าที่อยู่เว็บ เลือก "ตำแหน่ง" เป็นอนุญาต แล้วโหลดหน้าใหม่ (ถ้าเปิดจาก LINE หรือ Facebook ให้เปิดใน Chrome หรือ Safari · ส่วนขยาย VPN ก็บล็อกตำแหน่งได้ ให้ปิดก่อน)' },
                     2: { code: 'UNAVAILABLE', message: 'หาตำแหน่งไม่ได้ กรุณาเปิด GPS แล้วลองใหม่' },
                     3: { code: 'TIMEOUT', message: 'หาตำแหน่งนานเกินไป กรุณาลองใหม่อีกครั้ง' }
                 };
                 reject(map[err && err.code] || map[2]);
-            }, Object.assign({ enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 }, options || {}));
+            };
+            navigator.geolocation.getCurrentPosition(done, function (err) {
+                if (!opts.enableHighAccuracy || (err && err.code === 1)) { fail(err); return; }
+                // คอมพิวเตอร์/ในอาคารไม่มีสัญญาณ GPS → ลองใหม่ด้วยตำแหน่งจาก Wi-Fi/เครือข่าย
+                navigator.geolocation.getCurrentPosition(done, fail, Object.assign({}, opts, { enableHighAccuracy: false, timeout: 10000 }));
+            }, opts);
         });
     }
 
