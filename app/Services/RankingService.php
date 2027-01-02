@@ -301,7 +301,7 @@ class RankingService
      * Apply rank bonuses to user
      *
      * public: หน้าอนุมัติเลื่อนยศของแอดมินเรียกหลังอนุมัติสำเร็จด้วย (เหมือนตอนเลื่อนอัตโนมัติ/ซื้อยศ)
-     * โบนัสที่เป็นเงินกันจ่ายซ้ำในตัว (RankBonus::payBonusToWallet) เรียกซ้ำได้ไม่จ่ายเบิ้ล
+     * โบนัสที่เป็นเงินจะกลายเป็นคำขอรอแอดมินอนุมัติ (RankBonusPayoutService) เรียกซ้ำได้ไม่เกิดคำขอซ้ำ
      */
     public function applyRankBonuses(User $user, Rank $rank): void
     {

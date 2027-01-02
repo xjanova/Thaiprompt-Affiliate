@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\DB;
 class PlatformIncome
 {
     /** กระเป๋าที่เงินในนั้นเป็นของแพลตฟอร์ม (ย้ายระหว่างกันเองหักล้างกันพอดี) */
-    public const OWN_WALLETS = ['fee', GpSplitService::CENTRAL_WALLET_SLUG, 'admin_shop', 'admin_services'];
+    public const OWN_WALLETS = ['fee', GpSplitService::CENTRAL_WALLET_SLUG, 'admin_shop', 'admin_services', PlatformWallet::SLUG_RANK_BONUS];
 
     public const REVENUE_LABELS = [
         'gp_shop' => 'GP ร้านค้าออนไลน์',
@@ -51,6 +51,7 @@ class PlatformIncome
         'gp_split' => 'ส่วนแบ่ง GP ที่จ่ายให้ทีม',
         'promo' => 'Cash Back คูปอง และค่าแนะนำ',
         'fortune_commission' => 'ค่าแนะนำดูดวง',
+        'rank_bonus' => 'โบนัสยศ',
         'support' => 'ช่วยออกให้ลูกค้าและไรเดอร์',
         'other' => 'รายจ่ายอื่น ๆ',
     ];
@@ -72,6 +73,7 @@ class PlatformIncome
         'cashback_expense' => 'promo', 'order_discount' => 'promo',
         'fresh_market_cashback' => 'promo', 'fresh_market_cashback_clawback' => 'promo',
         'fresh_market_referral' => 'promo', 'fresh_market_referral_clawback' => 'promo',
+        'rank_bonus_payout' => 'rank_bonus',
         'rider_tax_subsidy' => 'support', 'rider_failed_half_fee' => 'support', 'rider_failed_half_recovered' => 'support',
         'shop_refund_delivery' => 'support', 'shop_refund_goodwill' => 'support', 'shop_refund_goodwill_return' => 'support',
         'fresh_market_refund_delivery' => 'support', 'fresh_market_refund_goodwill' => 'support', 'fresh_market_refund_goodwill_return' => 'support',

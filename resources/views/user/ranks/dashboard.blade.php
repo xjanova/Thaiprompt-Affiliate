@@ -33,7 +33,7 @@
                 'icon' => $bonusIcons[$b->bonus_type] ?? '🎁',
                 'name' => $b->name_th ?: $b->name,
                 'value' => $b->amount > 0 ? '฿'.number_format((float) $b->amount, 2) : ($b->percentage > 0 ? $pct($b->percentage).'%' : null),
-                'desc' => $b->description_th ?: $b->description,
+                'desc' => $b->description_th ?: ($b->description ?: ($b->amount > 0 ? 'เข้ากระเป๋าหลังแอดมินอนุมัติ' : null)),
             ];
         }
         foreach ($privileges as $p) {

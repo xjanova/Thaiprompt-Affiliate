@@ -1842,7 +1842,7 @@ class MobileApiController extends Controller
      */
     public function getRanks(): JsonResponse
     {
-        $ranks = \App\Models\Rank::where('is_active', true)
+        $ranks = \App\Models\Rank::with('activeBonuses')->where('is_active', true)
             ->orderBy('level', 'asc')
             ->get();
 
@@ -1863,7 +1863,7 @@ class MobileApiController extends Controller
                         'avatarFrame' => $rank->avatar_frame,
                         'commissionRate' => $rank->commission_rate,
                         'bonusMultiplier' => $rank->bonus_multiplier,
-                        'promotionBonus' => $rank->promotion_bonus,
+                        'promotionBonus' => $rank->activePromotionBonus(),
                         'minPoints' => $rank->min_points,
                         'minReferrals' => $rank->min_referrals,
                         'minSales' => $rank->min_sales,
@@ -1908,7 +1908,7 @@ class MobileApiController extends Controller
                     'frameAnimation' => $rank->frame_animation,
                     'commissionRate' => $rank->commission_rate,
                     'bonusMultiplier' => $rank->bonus_multiplier,
-                    'promotionBonus' => $rank->promotion_bonus,
+                    'promotionBonus' => $rank->activePromotionBonus(),
                     'maxDownlineLevelBonus' => $rank->max_downline_level_bonus,
                     'unilevelCommissionLevels' => $rank->unilevel_commission_levels,
                     'privileges' => $rank->privileges ?? [],
@@ -2013,7 +2013,7 @@ class MobileApiController extends Controller
                     'level' => $nextRank->level,
                     'icon' => $nextRank->icon,
                     'color' => $nextRank->color,
-                    'promotionBonus' => $nextRank->promotion_bonus,
+                    'promotionBonus' => $nextRank->activePromotionBonus(),
                 ] : null,
                 'statistics' => [
                     'rankPoints' => $rankPoints,

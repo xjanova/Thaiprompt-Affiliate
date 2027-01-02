@@ -9,6 +9,7 @@ use App\Models\KycVerification;
 use App\Models\MlmTeamTransferRequest;
 use App\Models\Notification;
 use App\Models\PartyReport;
+use App\Models\RankBonusPayout;
 use App\Models\RankPromotion;
 use App\Models\Rider;
 use App\Models\RiderJob;
@@ -38,7 +39,7 @@ class AdminNotificationSettler
 {
     /** ประเภทแจ้งเตือนที่มีงานให้แอดมินทำ */
     private const TYPES = [
-        'withdrawal', 'kyc', 'ticket', 'seller_application', 'team_transfer', 'rank_approval_needed',
+        'withdrawal', 'kyc', 'ticket', 'seller_application', 'team_transfer', 'rank_approval_needed', RankBonusPayoutService::NOTIFY_TYPE,
         'shop_order_case', 'party_report', 'handover_disputed', 'rider_admin', FreshMarketOrderNotifier::TYPE,
     ];
 
@@ -137,6 +138,7 @@ class AdminNotificationSettler
                 'seller_application' => $this->gone($items, fn ($n) => $this->ref($n, 'store_id'), VendorStore::query()->where('status', 'pending')),
                 'team_transfer' => $this->gone($items, fn ($n) => $this->ref($n, 'request_id'), MlmTeamTransferRequest::query()->whereIn('status', [MlmTeamTransferRequest::STATUS_PAID, MlmTeamTransferRequest::STATUS_PROCESSING])),
                 'rank' => $this->gone($items, fn ($n) => $this->ref($n, 'promotion_id'), RankPromotion::pending()),
+                'rank_bonus' => $this->gone($items, fn ($n) => $this->ref($n, 'payout_id'), RankBonusPayout::pending()),
                 'shop_case' => $this->gone($items, fn ($n) => $this->ref($n, 'case_id'), ShopOrderCase::query()->awaitingDecision()),
                 'party_report' => $this->gone($items, fn ($n) => $this->ref($n, 'report_id'), PartyReport::query()->where('status', 'open')),
                 'handover' => $this->gone($items, fn ($n) => $this->ref($n, 'job_id'), DeliveryHandover::query()->where('status', DeliveryHandover::STATUS_DISPUTED), 'rider_job_id'),
@@ -165,6 +167,10 @@ class AdminNotificationSettler
     {
         $type = (string) $n->type;
         $data = $this->data($n);
+
+        if ($type === RankBonusPayoutService::NOTIFY_TYPE) {
+            return 'rank_bonus';
+        }
 
         if ($type === 'rank_approval_needed') {
             return 'rank';

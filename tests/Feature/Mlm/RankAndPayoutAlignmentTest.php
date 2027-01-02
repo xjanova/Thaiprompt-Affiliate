@@ -12,6 +12,7 @@ use App\Models\MlmPvTransaction;
 use App\Models\PlatformWallet;
 use App\Models\Rank;
 use App\Models\RankBonus;
+use App\Models\RankBonusPayout;
 use App\Models\RankPromotion;
 use App\Models\RankRequirement;
 use App\Models\RankSetting;
@@ -32,7 +33,7 @@ use Tests\Feature\Money\MoneyTestCase;
  * ยศ / โบนัสยศ / เลื่อนยศอัตโนมัติ / Pool Bonus / สมาชิกที่ถูกระงับ ให้ตรงกับแผนผังผู้บริโภค 5 ชั้น
  *
  * - team_sales คิดสดจาก PV ลูกทีม 5 ชั้น (ชั้น 6 ไม่นับ) · consecutive_months ไม่ติดลบ
- * - โบนัสยศเข้ากระเป๋าผ่าน WalletService ครั้งเดียว · แอดมินอนุมัติเลื่อนยศแล้วได้โบนัส
+ * - โบนัสยศรอแอดมินอนุมัติ จ่ายครั้งเดียวจากกองโบนัสยศเท่านั้น
  * - เลื่อนยศอัตโนมัติไม่สร้างคำขอซ้ำ และข้ามสมาชิกที่ถูกระงับ
  * - Pool Bonus อนุมัติแล้วเงินเข้ากระเป๋าจริง
  * - ผู้แนะนำ/ผู้รับคอมที่ถูกระงับ ไม่ได้ค่าแนะนำ / ไม่ถูกจ่าย
@@ -212,36 +213,88 @@ class RankAndPayoutAlignmentTest extends MoneyTestCase
 
     // ─── B. โบนัสยศ ─────────────────────────────────────────────
 
-    public function test_one_time_rank_bonus_credits_wallet_once(): void
+    private function fund(float $amount): void
+    {
+        PlatformWallet::getRankBonusWallet()->addFunds($amount, 'test_funding');
+    }
+
+    public function test_rank_bonus_waits_for_admin_and_is_paid_once_from_its_own_fund(): void
     {
         $user = $this->makeUser('ผู้รับโบนัส');
         $bonus = $this->bonus($this->rank(2, 'Silver'), 'one_time', 300);
 
         $this->assertTrue($bonus->applyToUser($user));
-        $this->assertFalse($bonus->applyToUser($user->fresh()), 'เรียกซ้ำต้องไม่จ่ายเบิ้ล');
+        $this->assertFalse($bonus->applyToUser($user->fresh()), 'เรียกซ้ำต้องไม่เกิดคำขอซ้ำ');
+        $payout = RankBonusPayout::where('user_id', $user->id)->sole();
+        $this->assertSame('pending', $payout->status);
+        $this->assertCount(0, $this->bonusTransactions($user), 'ยังไม่อนุมัติ เงินต้องไม่เข้า');
+
+        $admin = $this->admin();
+        $approve = fn () => $this->actingAs($admin)->post(route('admin.ranks.bonus-payouts.approve', $payout));
+
+        // กองว่าง → ไม่จ่าย คำขอยังรออยู่ แม้กองสายงานมีเงิน
+        PlatformWallet::getMlmPoolWallet()->addFunds(5000, 'test_funding');
+        $this->fund(299.99);
+        $approve()->assertSessionHas('error');
+        $this->assertSame('pending', $payout->fresh()->status);
+        $this->assertCount(0, $this->bonusTransactions($user));
+
+        $this->fund(100.01);
+        $approve()->assertSessionHas('success');
+        $approve()->assertSessionHas('error');
 
         $txs = $this->bonusTransactions($user);
         $this->assertCount(1, $txs);
         $this->assertSame('bonus', $txs[0]->type);
         $this->assertSame($bonus->id, (int) $txs[0]->reference_id);
-        $this->assertEqualsWithDelta(0.0, (float) $txs[0]->balance_before, 0.001);
-        $this->assertEqualsWithDelta(300.0, (float) $txs[0]->balance_after, 0.001);
         $this->assertEqualsWithDelta(300.0, $this->walletBalance($user), 0.001);
+        $this->assertEqualsWithDelta(100.0, (float) PlatformWallet::getRankBonusWallet()->balance, 0.001);
+        $this->assertEqualsWithDelta(5000.0, (float) PlatformWallet::getMlmPoolWallet()->balance, 0.001);
+        $this->assertSame('paid', $payout->fresh()->status);
+
+        $this->actingAs($admin)->get(route('admin.ranks.bonus-payouts.index'))->assertOk()->assertSee('ผู้รับโบนัส');
     }
 
-    public function test_monthly_rank_bonus_pays_once_per_month(): void
+    public function test_monthly_rank_bonus_is_requested_once_per_month_and_can_be_rejected(): void
     {
         $user = $this->makeUser('ผู้รับโบนัสรายเดือน');
         $bonus = $this->bonus($this->rank(2, 'Silver'), 'monthly', 120);
+        $this->fund(500);
 
         $this->assertTrue($bonus->applyToUser($user));
         $this->assertFalse($bonus->applyToUser($user->fresh()));
+        $payout = RankBonusPayout::where('user_id', $user->id)->sole();
 
-        $this->assertCount(1, $this->bonusTransactions($user));
-        $this->assertEqualsWithDelta(120.0, $this->walletBalance($user), 0.001);
+        $admin = $this->admin();
+        $this->actingAs($admin)->post(route('admin.ranks.bonus-payouts.reject', $payout), ['reason' => 'ยอดไม่ตรง'])->assertSessionHas('success');
+        $this->actingAs($admin)->post(route('admin.ranks.bonus-payouts.approve', $payout))->assertSessionHas('error');
+        $this->assertFalse($bonus->applyToUser($user->fresh()), 'ไม่จ่ายแล้ว เดือนเดียวกันต้องไม่ขอใหม่');
+        $this->assertCount(0, $this->bonusTransactions($user));
+        $this->assertEqualsWithDelta(500.0, (float) PlatformWallet::getRankBonusWallet()->balance, 0.001);
     }
 
-    public function test_admin_approval_pays_rank_bonus_once(): void
+    public function test_only_super_admin_moves_fund_money_and_never_more_than_available(): void
+    {
+        PlatformWallet::getFeeWallet()->addFunds(1000, 'test_funding');
+        $move = fn (User $by, float $amount, string $id, string $direction = 'in') => $this->actingAs($by)
+            ->post(route('admin.ranks.bonus-payouts.fund'), ['direction' => $direction, 'amount' => $amount, 'form_id' => $id]);
+
+        $staff = User::factory()->create();
+        $staff->forceFill(['role' => 'admin', 'is_super_admin' => false])->save();
+        $this->assertFalse($move($staff->fresh(), 100, (string) Str::uuid())->isSuccessful());
+
+        $owner = $this->admin();
+        $id = (string) Str::uuid();
+        $move($owner, 400, $id)->assertSessionHas('success');
+        $move($owner, 400, $id)->assertSessionHas('error');
+        $move($owner, 601, (string) Str::uuid())->assertSessionHas('error');
+        $move($owner, 150, (string) Str::uuid(), 'out')->assertSessionHas('success');
+
+        $this->assertEqualsWithDelta(250.0, (float) PlatformWallet::getRankBonusWallet()->balance, 0.001);
+        $this->assertEqualsWithDelta(750.0, (float) PlatformWallet::getFeeWallet()->balance, 0.001);
+    }
+
+    public function test_approving_a_promotion_only_queues_the_bonus(): void
     {
         $bronze = $this->rank(1, 'Bronze');
         $silver = $this->rank(2, 'Silver');
@@ -267,8 +320,8 @@ class RankAndPayoutAlignmentTest extends MoneyTestCase
             ->assertSessionHas('error');
 
         $this->assertSame($silver->id, (int) $user->fresh()->current_rank_id);
-        $this->assertCount(1, $this->bonusTransactions($user));
-        $this->assertEqualsWithDelta(500.0, $this->walletBalance($user), 0.001);
+        $this->assertSame(1, RankBonusPayout::where('user_id', $user->id)->pending()->count());
+        $this->assertCount(0, $this->bonusTransactions($user));
     }
 
     // ─── C. เลื่อนยศอัตโนมัติ ─────────────────────────────────────

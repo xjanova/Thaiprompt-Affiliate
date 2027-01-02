@@ -7,7 +7,7 @@
     use App\Services\Analytics\PlatformIncome;
     use App\Support\Analytics\Period;
 
-    $trWalletIcon = ['fee' => 'fa-coins', 'gp_central' => 'fa-coins', 'vat' => 'fa-receipt', 'mlm_pool' => 'fa-users', 'admin_shop' => 'fa-store', 'admin_services' => 'fa-bell-concierge', 'refund_pool' => 'fa-rotate-left', 'withholding_tax' => 'fa-landmark', 'seller_escrow' => 'fa-hourglass-half'];
+    $trWalletIcon = ['fee' => 'fa-coins', 'gp_central' => 'fa-coins', 'vat' => 'fa-receipt', 'mlm_pool' => 'fa-users', 'admin_shop' => 'fa-store', 'admin_services' => 'fa-bell-concierge', 'refund_pool' => 'fa-rotate-left', 'withholding_tax' => 'fa-landmark', 'rank_bonus' => 'fa-gift', 'seller_escrow' => 'fa-hourglass-half'];
     $metric = fn (string $label, string $key, bool $up, string $note) => ['label' => $label, 'value' => $now[$key], 'previous' => $before[$key], 'change' => Period::change($now[$key], $before[$key]), 'format' => 'baht', 'up_is_good' => $up, 'note' => $note];
     $longest = max(array_merge([0.01], $now['by_revenue'], $now['by_cost']));
     $lines = fn (string $key, array $labels) => collect($now[$key])->filter(fn ($v) => abs($v) >= 0.01)->sortDesc()

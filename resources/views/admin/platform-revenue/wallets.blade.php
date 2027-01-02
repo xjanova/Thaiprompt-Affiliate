@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $trIcons = ['fee' => 'fa-coins', 'vat' => 'fa-receipt', 'mlm_pool' => 'fa-users', 'admin_shop' => 'fa-store', 'admin_services' => 'fa-bell-concierge', 'refund_pool' => 'fa-rotate-left', 'withholding_tax' => 'fa-landmark'];
+    $trIcons = ['fee' => 'fa-coins', 'vat' => 'fa-receipt', 'mlm_pool' => 'fa-users', 'admin_shop' => 'fa-store', 'admin_services' => 'fa-bell-concierge', 'refund_pool' => 'fa-rotate-left', 'withholding_tax' => 'fa-landmark', 'rank_bonus' => 'fa-gift'];
     $trHelp = [
         'fee' => ['Platform Fee', 'ค่าธรรมเนียมที่แพลตฟอร์มเก็บจากทุกธุรกรรมการซื้อขาย'],
         'vat' => ['VAT', 'ภาษีมูลค่าเพิ่มที่เก็บจากธุรกรรม สำหรับนำส่งสรรพากร'],
@@ -13,6 +13,7 @@
         'admin_services' => ['Admin Services', 'รายได้จากบริการต่างๆ เช่น โฆษณา, Premium features'],
         'refund_pool' => ['Refund Pool', 'กองทุนสำรองสำหรับการคืนเงินลูกค้า'],
         'withholding_tax' => ['ภาษีหัก ณ ที่จ่าย', 'ภาษีที่หักตอนสมาชิกถอนเงิน รวมส่วนที่แพลตฟอร์มออกให้ไรเดอร์ รอนำส่งสรรพากร ไม่นับเป็นรายได้'],
+        'rank_bonus' => ['กองโบนัสยศ', 'เงินที่กันจากค่าธรรมเนียมไว้จ่ายโบนัสยศ จ่ายเมื่อแอดมินอนุมัติเท่านั้น'],
     ];
 @endphp
 <div class="space-y-4 md:space-y-5">

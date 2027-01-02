@@ -246,7 +246,7 @@
                             </div>
                             <div class="flex-none flex flex-wrap items-center gap-1.5">
                                 <span class="tr-pill {{ $bonus->is_active ? 'is-success' : '' }}">{{ $bonus->is_active ? 'เปิดใช้งาน' : 'ปิดอยู่' }}</span>
-                                @if($bonus->auto_apply)<span class="tr-pill is-success">ให้อัตโนมัติ</span>@endif
+                                @if($bonus->auto_apply)<span class="tr-pill is-success">สร้างคำขอเมื่อเลื่อนยศ</span>@endif
                                 <button type="button" class="tr-btn tr-btn-sm" @click="editing = !editing" :aria-expanded="editing.toString()"><i class="fas fa-pen"></i> <span x-text="editing ? 'ปิด' : 'แก้ไข'">แก้ไข</span></button>
                                 <form method="POST" action="{{ route('admin.ranks.bonuses.destroy', $bonus) }}"
                                       x-data="{ busy: false }" @pageshow.window="busy = false"
@@ -305,7 +305,7 @@
                                 <div class="flex flex-col gap-1.5 min-w-0">
                                     <span class="tr-label">ตัวเลือก</span>
                                     <input type="hidden" name="auto_apply" value="0">
-                                    <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]"><input type="checkbox" name="auto_apply" value="1" @checked((bool) $val('auto_apply', true))><span>ให้อัตโนมัติเมื่อเลื่อนยศ</span></label>
+                                    <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]"><input type="checkbox" name="auto_apply" value="1" @checked((bool) $val('auto_apply', true))><span>สร้างคำขอโบนัสเมื่อเลื่อนยศ (รอแอดมินอนุมัติ)</span></label>
                                     @unless($isNew)
                                         <input type="hidden" name="is_active" value="0">
                                         <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]"><input type="checkbox" name="is_active" value="1" @checked((bool) $val('is_active', true))><span>เปิดใช้งาน</span></label>
