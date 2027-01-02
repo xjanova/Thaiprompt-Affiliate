@@ -72,6 +72,7 @@ final class WebSessionRedirect
         '/provider',
         '/rider',
         '/meeting',
+        '/hive',
         '/pos',
         '/hotels',
         '/tarot',

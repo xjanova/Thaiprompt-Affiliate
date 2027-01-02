@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Jobs\NotifyHiveAccountDeleted;
 use App\Models\OAuthUser;
+use App\Models\User;
+use App\Support\HiveLink;
+use App\Support\WebSessionRedirect;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Crypt;
@@ -19,7 +22,7 @@ use Tests\TestCase;
 /**
  * 🐝 (2027-01-02) ล็อกอินชุมชนรังไทยพร้อมด้วยบัญชีไทยพร้อม + แจ้งลบบัญชี
  *
- * ห้ามหลุด: ชื่อ เบอร์ อีเมล ต้องไม่ติดไปกับคำตอบ · token ของแอปอื่นอ่านเส้นนี้ไม่ได้ · ลายเซ็นตรงกับที่ปลายทางตรวจ
+ * ห้ามหลุด: นามสกุลเต็ม เบอร์ อีเมล ต้องไม่ติดไปกับคำตอบ · token ของแอปอื่นอ่านเส้นนี้ไม่ได้ · ลายเซ็นตรงกับที่ปลายทางตรวจ
  *
  * sqlite :memory: แบบเดียวกับ OAuthKycStatusTest — ห้ามแตะ MySQL ในเครื่อง
  */
@@ -57,6 +60,8 @@ class HiveSignInTest extends TestCase
             $table->string('name')->nullable();
             $table->string('email')->nullable();
             $table->string('phone')->nullable();
+            $table->string('profile_picture')->nullable();
+            $table->string('line_picture_url')->nullable();
             $table->timestamp('phone_verified_at')->nullable();
             $table->string('line_user_id')->nullable();
             $table->string('kyc_status')->nullable();
@@ -91,7 +96,24 @@ class HiveSignInTest extends TestCase
             'verified' => true,
             'is_staff' => false,
             'active' => true,
+            'name' => 'สมชาย จ.',
+            'picture' => null,
         ]);
+
+        Passport::actingAs($this->user(['line_picture_url' => 'https://profile.line-scdn.net/x']), ['hive'], 'api-oauth');
+        $this->getJson('/api/oauth/hive')->assertOk()->assertJson(['picture' => 'https://profile.line-scdn.net/x']);
+    }
+
+    public function test_the_entry_link_marks_the_member_who_pressed_it(): void
+    {
+        $this->assertSame('https://hive.test/login?next=/', HiveLink::enterUrl());
+
+        $user = (new User)->forceFill(['id' => 71]);
+        $this->assertSame(
+            'https://hive.test/login?next=/&who='.substr(hash_hmac('sha256', 'who.71', str_repeat('s', 40)), 0, 32),
+            HiveLink::enterUrl($user)
+        );
+        $this->assertSame('/hive', WebSessionRedirect::sanitizePath('/hive'));
     }
 
     public function test_staff_and_suspended_accounts_are_reported(): void

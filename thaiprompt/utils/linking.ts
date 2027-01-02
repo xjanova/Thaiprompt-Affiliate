@@ -201,6 +201,7 @@ export const WEB_SESSION_PREFIXES = [
   '/provider',
   '/rider',
   '/meeting',
+  '/hive',
   '/pos',
   '/hotels',
   '/tarot',
