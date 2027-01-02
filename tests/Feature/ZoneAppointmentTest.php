@@ -164,8 +164,9 @@ class ZoneAppointmentTest extends TestCase
         $this->actingAs($this->ceo)->get(route('user.zone-appointments.letter', $a))
             ->assertOk()->assertSee('แต่งตั้งผู้จัดการเขต')->assertSee('พระนคร')->assertSee($a->verify_code)
             ->assertSee(self::COMPANY)
-            // กฎค่าตอบแทนปัจจุบัน: ระบบจ่ายเองจากร้านและงานไรเดอร์ในเขต นับเมื่ออนุมัติแล้ว ไม่รับประกันรายได้
+            // กฎค่าตอบแทนปัจจุบัน: ระบบจ่ายเองจากร้าน งานไรเดอร์ และงานบริการในเขต นับเมื่ออนุมัติแล้ว ไม่รับประกันรายได้
             ->assertSee('ระบบจ่ายค่าตอบแทนให้ผู้จัดการเขตที่ดูแลอำเภอนั้นโดยอัตโนมัติ')->assertSee('งานที่ไรเดอร์ไปรับของในเขต')
+            ->assertSee('งานบริการในเขตที่ลูกค้าจ่ายค่างานผ่านแพลตฟอร์ม')
             ->assertSee('เริ่มนับเมื่อบริษัทอนุมัติให้เป็นผู้จัดการเขตแล้ว')->assertSee('บริษัทไม่รับประกันรายได้')
             ->assertDontSee('กองทุนบริหารการตลาด')->assertDontSee('อัตราที่ CEO กำหนด');
         $this->actingAs($this->ceo)->get(route('user.zone-appointments.certificate', $a))
