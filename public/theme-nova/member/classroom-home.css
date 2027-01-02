@@ -70,46 +70,45 @@ a.nvm-cr-stat:hover img { transform: translateY(-3px) rotate(-4deg); }
 .nvm-cr .nvm-cv-bar, .nvm-cr .nvm-meter__bar { display: block; }
 .nvm-cr-stat .nvm-cv-bar { margin-top: 5px; }
 
-/* ── แผนที่การเรียน: เลือกเป้าหมาย ───────────────────── */
-.nvm-cr-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; }
-.nvm-cr-goal { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px 12px; border: 0; border-radius: 20px; font: inherit; text-align: left; color: var(--nvm-ink); background: var(--nvm-paper); box-shadow: var(--nvm-shadow), inset 0 0 0 1px var(--nvm-line); cursor: pointer; transition: transform .3s var(--nv-ease), box-shadow .3s, background .3s, color .3s; }
-.nvm-cr-goal:hover { transform: translateY(-3px); box-shadow: var(--nvm-shadow-lg), inset 0 0 0 1px var(--nvm-line-2); }
-.nvm-cr-goal img { width: 48px; height: 48px; flex: none; object-fit: contain; filter: drop-shadow(0 7px 9px rgba(20, 16, 4, .28)); transition: transform .5s var(--nv-ease); }
-.nvm-cr-goal.is-on { color: var(--nv-on-night); background: radial-gradient(90% 140% at 0% 0%, rgba(245, 210, 127, .22), transparent 60%), linear-gradient(150deg, var(--nv-navy-700), var(--nv-navy-900)); box-shadow: var(--nvm-shadow-lg), inset 0 0 0 1.5px rgba(245, 210, 127, .7); }
-.nvm-cr-goal.is-on img { transform: scale(1.1) rotate(-3deg); }
-.nvm-cr-goal b { display: block; font-family: var(--nvm-font-display); font-size: 16px; font-weight: 700; line-height: 1.35; }
-.nvm-cr-goal small { font-size: 12.5px; color: var(--nvm-ink-3); }
-.nvm-cr-goal.is-on small { color: var(--nv-gold-200); }
-.nvm-cr-goal:focus-visible, .nvm-cr-card:focus-visible, .nvm-cr-steps a:focus-visible { outline: 3px solid var(--nv-gold-500); outline-offset: 3px; }
+/* ── ชั้นเรียน: ขั้นบันไดของระดับ → กลุ่มอาชีพ → หลักสูตร ──
+   สามขั้นแรกสูงขึ้นทีละขั้นตามระดับ · เสริมความรู้เป็นห้องข้างๆ จึงไม่อยู่บนบันได */
+.nvm-cr-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; align-items: end; gap: 14px; }
+.nvm-cr-level { --step: 0px; position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: calc(132px + var(--step)); padding: 14px 18px 14px 12px; border: 0; border-radius: 24px 24px 12px 12px; font: inherit; text-align: left; color: var(--nvm-ink); background: var(--nvm-paper); box-shadow: var(--nvm-shadow), inset 0 0 0 1px var(--nvm-line), inset 0 -5px 0 var(--nvm-line-2); cursor: pointer; transition: background .25s, color .25s, box-shadow .25s; }
+.nvm-cr-level--intermediate { --step: 22px; }
+.nvm-cr-level--advanced { --step: 44px; }
+.nvm-cr-level--extra { margin-left: 14px; border-radius: 24px; }
+.nvm-cr-level img { width: 92px; height: 92px; flex: none; object-fit: contain; transition: transform .45s var(--nv-ease); }
+.nvm-cr-level > span { min-width: 0; }
+.nvm-cr-level b { display: block; font-family: var(--nvm-font-display); font-size: 21px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.nvm-cr-level small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--nvm-ink-3); }
+.nvm-cr-level em { display: block; margin-top: 6px; font-size: 13px; font-style: normal; font-weight: 700; color: var(--nvm-gold-ink); }
+.nvm-cr-level:hover { box-shadow: var(--nvm-shadow-lg), inset 0 0 0 1px var(--nv-gold-500), inset 0 -5px 0 var(--nv-gold-500); }
+.nvm-cr-level.is-on { color: var(--nv-on-night); background: linear-gradient(165deg, var(--nv-navy-700), var(--nv-navy-900)); box-shadow: var(--nvm-shadow-lg), inset 0 0 0 1.5px rgba(245, 210, 127, .7), inset 0 -5px 0 var(--nv-gold-500); }
+.nvm-cr-level.is-on small { color: var(--nv-on-night-2); }
+.nvm-cr-level.is-on em { color: var(--nv-gold-300); }
+.nvm-cr-level.is-on img { transform: scale(1.08); }
 
-.nvm-cr-road { padding: 24px 26px 18px; }
-.nvm-cr-road__top { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.nvm-cr-road__top h3 { margin: 0; font-family: var(--nvm-font-display); font-size: 20px; font-weight: 700; color: var(--nvm-ink); }
-.nvm-cr-road__top p { margin: 3px 0 0; font-size: 14px; line-height: 1.6; color: var(--nvm-ink-3); }
-.nvm-cr-road__sum { display: flex; flex: none; align-items: center; gap: 12px; }
-.nvm-cr-ring { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(closest-side, var(--nvm-paper) 77%, transparent 79%), conic-gradient(var(--nv-gold-500) calc(var(--p) * 1%), var(--nvm-track) 0); }
-.nvm-cr-ring b { font-family: var(--nvm-font-display); font-size: 15px; font-weight: 700; color: var(--nvm-ink); }
+@media (min-width: 1101px) and (max-width: 1500px) { .nvm-cr-level { gap: 10px; padding-right: 12px; } .nvm-cr-level img { width: 74px; height: 74px; } .nvm-cr-level b { font-size: 19px; } }
 
-/* ขั้นของเส้นทาง: แถวเลื่อนได้ มีเส้นทองลากผ่าน */
-.nvm-cr-steps { display: grid; grid-auto-columns: minmax(138px, 1fr); grid-auto-flow: column; gap: 14px; margin: 18px -26px 0; padding: 4px 26px 14px; overflow-x: auto; list-style: none; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--nvm-line-2) transparent; }
-.nvm-cr-steps li { position: relative; scroll-snap-align: start; scroll-margin-left: 26px; }
-.nvm-cr-steps li + li::before { content: ""; position: absolute; top: 48px; left: -14px; width: 14px; height: 3px; background: var(--nvm-line-2); }
-.nvm-cr-steps li.is-done + li::before { background: var(--nv-gold-500); }
-.nvm-cr-steps a { display: block; border-radius: 16px; color: inherit; text-decoration: none; }
-.nvm-cr-steps__img { position: relative; display: block; height: 100px; border-radius: 16px; background: var(--nv-navy-850); box-shadow: 0 0 0 1px var(--nvm-line-2); }
-.nvm-cr-steps__img img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; transition: filter .35s; }
-.nvm-cr-steps__img i { position: absolute; left: 12px; bottom: -13px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 14px; font-style: normal; font-weight: 800; color: var(--nvm-ink-2); background: var(--nvm-paper); box-shadow: 0 0 0 2px var(--nvm-line-2), 0 4px 10px -3px rgba(0, 0, 0, .4); }
-.nvm-cr-steps__img i .nvm-ico { width: 16px; height: 16px; }
-.nvm-cr-steps li.is-done i { color: var(--nvm-paper); background: var(--nvm-good); box-shadow: 0 0 0 2px var(--nvm-paper); }
-.nvm-cr-steps li.is-now i { color: #1a1405; background: var(--nv-btn-gold); box-shadow: 0 0 0 2px var(--nvm-paper), 0 0 0 4px var(--nv-gold-500); animation: nvm-cr-now 2.4s ease-out infinite; }
-.nvm-cr-steps li.is-now .nvm-cr-steps__img { box-shadow: 0 0 0 2px var(--nv-gold-500), 0 14px 26px -14px rgba(240, 201, 106, .9); }
-.nvm-cr-steps a:hover .nvm-cr-steps__img img { filter: brightness(1.12) saturate(1.08); }
-.nvm-cr-steps__txt { display: block; padding: 20px 4px 0; }
-.nvm-cr-steps__txt b { display: block; font-size: 14px; font-weight: 700; line-height: 1.5; color: var(--nvm-ink); }
-.nvm-cr-steps__txt small { font-size: 12.5px; color: var(--nvm-ink-3); }
-.nvm-cr-steps li.is-now small { font-weight: 700; color: var(--nvm-gold-ink); }
-.nvm-cr-steps li.is-done small { color: var(--nvm-good); }
-@keyframes nvm-cr-now { 60%, 100% { box-shadow: 0 0 0 2px var(--nvm-paper), 0 0 0 13px rgba(240, 201, 106, 0); } }
+.nvm-cr-groups { display: flex; flex-wrap: wrap; gap: 8px; }
+.nvm-cr-group { display: inline-flex; align-items: center; gap: 7px; min-height: 46px; padding: 5px 16px 5px 8px; border: 0; border-radius: 999px; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--nvm-ink-2); background: var(--nvm-paper); box-shadow: inset 0 0 0 1px var(--nvm-line-2); cursor: pointer; transition: background .2s, box-shadow .2s, color .2s; }
+.nvm-cr-group:first-child { padding-left: 18px; padding-right: 18px; }
+.nvm-cr-group img { width: 34px; height: 34px; object-fit: contain; }
+.nvm-cr-group small { font-size: 12.5px; opacity: .7; }
+.nvm-cr-group:hover { box-shadow: inset 0 0 0 1.5px var(--nv-gold-500); }
+.nvm-cr-group.is-on { color: #1a1405; background: var(--nv-btn-gold); box-shadow: none; }
+.nvm-cr-level:focus-visible, .nvm-cr-group:focus-visible, .nvm-cr-card:focus-visible { outline: 3px solid var(--nv-gold-500); outline-offset: 3px; }
+
+.nvm-cr-shelf { padding-top: 10px; }
+.nvm-cr-shelf header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.nvm-cr-shelf header img { width: 56px; height: 56px; flex: none; object-fit: contain; }
+.nvm-cr-shelf h3 { margin: 0; font-family: var(--nvm-font-display); font-size: 20px; font-weight: 700; line-height: 1.35; color: var(--nvm-ink); }
+.nvm-cr-shelf header p { margin: 1px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--nvm-ink-3); }
+.nvm-cr-shelf__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.nvm-cr-shelf__grid > li { min-width: 0; }
+.nvm-cr-shelf__grid > li > .nvm-cr-card { height: 100%; }
+.nvm-cr-found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.nvm-cr-found p { margin: 0; font-size: 15px; color: var(--nvm-ink-2); }
 
 /* ── การ์ดหลักสูตร ───────────────────────────────────── */
 .nvm-cr-card { display: flex !important; flex-direction: column; overflow: hidden; color: inherit; text-decoration: none; }
@@ -136,21 +135,11 @@ a.nvm-cr-stat:hover img { transform: translateY(-3px) rotate(-4deg); }
 .nvm-cr-card .nvm-cv-go .nvm-ico { transition: transform .3s var(--nv-ease); }
 .nvm-cr-card:hover .nvm-cv-go .nvm-ico { transform: translateX(4px); }
 
-/* ── ตัวกรองหลักสูตร ─────────────────────────────────── */
+/* ── ส่วนที่โหลดใหม่ตอนค้นหา ─────────────────────────── */
 .nvm-cr-catalog { scroll-margin-top: 84px; transition: opacity .2s; }
 .nvm-cr-catalog.is-loading { opacity: .55; pointer-events: none; }
-.nvm-cr-filters { display: flex; flex-direction: column; gap: 12px; }
-.nvm-cr .nvm-cv-chipbtn { height: 40px; padding: 0 16px; }
-.nvm-cr .nvm-cv-chipbtn .nvm-ico { width: 16px; height: 16px; }
-.nvm-cr-cats .nvm-cv-chipbtn { height: 36px; background: transparent; }
-.nvm-cr-cats .nvm-cv-chipbtn.is-on { color: var(--nvm-gold-ink); background: transparent; box-shadow: inset 0 0 0 1.5px var(--nv-gold-500); }
-
-/* ── อบรมรับป้าย ─────────────────────────────────────── */
-.nvm-cr-badges { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; }
-.nvm-cr-badge { display: flex !important; align-items: flex-start; gap: 16px; padding: 18px 20px; color: inherit; text-decoration: none; }
-.nvm-cr-badge__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.nvm-cr-badge h3 { margin: 0; font-family: var(--nvm-font-display); font-size: 17px; font-weight: 700; line-height: 1.4; color: var(--nvm-ink); }
-.nvm-cr-badge p { margin: 0; font-size: 13px; color: var(--nvm-ink-3); }
+.nvm-cr-head--find { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+.nvm-cr-head--find .nvm-cv-search { flex: 0 1 460px; }
 
 /* ── หน้าคอร์ส ───────────────────────────────────────── */
 .nvm-cr-course { position: relative; isolation: isolate; overflow: hidden; border-radius: 28px; color: var(--nv-on-night); background: radial-gradient(70% 130% at 90% 0%, rgba(245, 210, 127, .18), transparent 60%), linear-gradient(150deg, var(--nv-navy-700), var(--nv-navy-900) 62%); box-shadow: var(--nvm-shadow-lg), inset 0 0 0 1px rgba(245, 210, 127, .28); }
@@ -243,7 +232,7 @@ a.nvm-cr-stat:hover img { transform: translateY(-3px) rotate(-4deg); }
 @media (max-width: 1099px) {
     .nvm-cr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .nvm-cr-stat--level { grid-column: 1 / -1; }
-    .nvm-cr-goals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nvm-cr-level { flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 14px 16px; }
     .nvm-cr-article__in.has-toc { grid-template-columns: minmax(0, 1fr); gap: 0; }
     .nvm-cr-toc { display: none; }
 }
@@ -261,26 +250,26 @@ a.nvm-cr-stat:hover img { transform: translateY(-3px) rotate(-4deg); }
     .nvm-cr-stat { gap: 9px; padding: 9px; }
     .nvm-cr-stat img { width: 40px; height: 40px; }
     .nvm-cr-stat b { font-size: 18px; }
-    .nvm-cr-goals { gap: 10px; }
-    .nvm-cr-goal { flex-direction: column; gap: 6px; padding: 12px 10px; text-align: center; }
-    .nvm-cr-goal small { display: block; }
-    .nvm-cr-road { padding: 18px 16px 8px; }
-    .nvm-cr-road__top { align-items: flex-start; }
-    .nvm-cr-road__sum .nvm-help { display: none; }
-    /* เส้นทางแนวตั้ง อ่านไล่ลงได้โดยไม่ต้องปัดข้าง */
-    .nvm-cr-steps { display: flex; flex-direction: column; gap: 0; margin: 14px 0 0; padding: 0; overflow: visible; }
-    .nvm-cr-steps li { padding-bottom: 14px; }
-    .nvm-cr-steps li + li::before { display: none; }
-    .nvm-cr-steps li:not(:last-child)::after { content: ""; position: absolute; left: 14px; top: 62px; bottom: 0; width: 3px; background: var(--nvm-line-2); }
-    .nvm-cr-steps li.is-done:not(:last-child)::after { background: var(--nv-gold-500); }
-    .nvm-cr-steps a { display: grid; grid-template-columns: 126px minmax(0, 1fr); align-items: center; gap: 12px; padding-left: 0; }
-    .nvm-cr-steps__img { height: 62px; margin-left: 30px; width: 96px; border-radius: 13px; }
-    .nvm-cr-steps__img i { left: -30px; bottom: auto; top: 16px; }
-    .nvm-cr-steps__txt { padding: 0; }
+    /* 2 x 2 เท่ากับในแอป บันไดกลายเป็นแถบทองที่ฐาน */
+    .nvm-cr-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; align-items: stretch; gap: 10px; }
+    .nvm-cr-level { min-height: 0; border-radius: 20px; }
+    .nvm-cr-level--extra { margin-left: 0; }
+    .nvm-cr-level img { width: 76px; height: 76px; }
+    .nvm-cr-level b { font-size: 18px; }
+    .nvm-cr-level small { font-size: 12.5px; }
+    .nvm-cr-head--find .nvm-cv-search { flex: 1 1 100%; }
+    /* การ์ดแถวเตี้ย: เห็นหลายหลักสูตรต่อจอ ไม่ต้องเลื่อนยาว */
+    .nvm-cr-shelf__grid { gap: 10px; }
+    .nvm-cr-shelf__grid .nvm-cr-card { display: grid !important; grid-template-columns: 118px minmax(0, 1fr); }
+    .nvm-cr-shelf__grid .nvm-cr-card__img { aspect-ratio: auto; height: 100%; min-height: 118px; }
+    .nvm-cr-shelf__grid .nvm-cr-card__tags { top: 8px; left: 8px; right: 8px; }
+    .nvm-cr-shelf__grid .nvm-cr-card__tags em { padding: 2px 8px; font-size: 11px; }
+    .nvm-cr-shelf__grid .nvm-cr-card__done { right: 8px; bottom: 8px; padding: 3px 8px; font-size: 11px; }
+    .nvm-cr-shelf__grid .nvm-cr-card__body { gap: 4px; padding: 11px 14px 12px; }
+    .nvm-cr-shelf__grid .nvm-cr-card__body > b { font-size: 15.5px; }
+    .nvm-cr-shelf__grid .nvm-cr-card__desc, .nvm-cr-shelf__grid .nvm-cr-card__foot > small { display: none; }
+    .nvm-cr-shelf__grid .nvm-cr-card__foot { padding-top: 4px; }
     .nvm-cr-card__body { padding: 14px 16px 16px; }
-    .nvm-cr-filters .nvm-cv-chips { flex-wrap: nowrap; margin: 0 -14px; padding: 2px 14px; overflow-x: auto; scrollbar-width: none; }
-    .nvm-cr-filters .nvm-cv-chips::-webkit-scrollbar { display: none; }
-    .nvm-cr-filters .nvm-cv-chipbtn { white-space: nowrap; }
     .nvm-cr-course__in { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 20px; }
     .nvm-cr-course__art { order: -1; }
     .nvm-cr-course__go .nvm-btn { width: 100%; }

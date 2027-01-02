@@ -1,6 +1,6 @@
 {{--
     ช่องกรอกหมวดหลักสูตร — ใช้ทั้งฟอร์มเพิ่มและแก้ไข
-    ต้องส่ง: $prefix (คำนำหน้า id), $bag (MessageBag), $v (array: name, slug, icon, sort_order, is_active)
+    ต้องส่ง: $prefix (คำนำหน้า id), $bag (MessageBag), $v (array: name, slug, icon, sort_order, is_active, is_extra)
 --}}
 <div class="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]">
     <div>
@@ -29,4 +29,9 @@
     <input type="hidden" name="is_active" value="0">
     <input class="w-[18px] h-[18px]" type="checkbox" name="is_active" value="1" @checked($v['is_active'])>
     <span class="text-tr-ink font-semibold">แสดงหมวดนี้ในหน้าห้องเรียน</span>
+</label>
+<label class="flex flex-wrap items-center gap-2 cursor-pointer">
+    <input type="hidden" name="is_extra" value="0">
+    <input class="w-[18px] h-[18px]" type="checkbox" name="is_extra" value="1" @checked($v['is_extra'])>
+    <span class="text-tr-ink font-semibold">อยู่ชั้นเสริมความรู้ (ไม่แยกขั้นต้น กลาง สูง)</span>
 </label>

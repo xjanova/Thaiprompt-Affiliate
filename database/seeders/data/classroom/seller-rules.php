@@ -13,7 +13,7 @@ return [
     'category' => 'online-selling',
     'title' => 'กติการ้านค้าฉบับเต็ม: ออเดอร์ เงิน และการคืนเงิน',
     'description' => 'อ่านก่อนรับออเดอร์จริง รู้เวลากดรับ การยกเลิก การส่งของ วันที่เงินเข้า ภาษี การคืนเงิน และสินค้าต้องห้าม ของร้านทั้งสองแบบ',
-    'level' => 'beginner',
+    'level' => 'intermediate',
     'xp_reward' => 60,
     'exam_question_count' => 10,
     'exam_pass_score' => 7,

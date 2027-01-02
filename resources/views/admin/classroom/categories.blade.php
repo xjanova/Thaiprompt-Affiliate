@@ -33,7 +33,7 @@
                         <span class="border border-tr-border bg-tr-surface w-10 h-10 rounded-xl text-xl">@if($cat->icon){{ $cat->icon }}@else<i class="fas fa-folder" aria-hidden="true"></i>@endif</span>
                         <div class="min-w-0">
                             <div class="font-bold text-tr-ink">{{ $cat->name }}</div>
-                            <div class="text-tr-muted text-xs"><code>{{ $cat->slug }}</code> · ลำดับ {{ $cat->sort_order }} · {{ number_format($cat->courses_count) }} หลักสูตร</div>
+                            <div class="text-tr-muted text-xs"><code>{{ $cat->slug }}</code> · ลำดับ {{ $cat->sort_order }} · {{ number_format($cat->courses_count) }} หลักสูตร{{ $cat->is_extra ? ' · ชั้นเสริมความรู้' : '' }}</div>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
@@ -60,6 +60,7 @@
                             'icon' => $editing ? old('icon') : $cat->icon,
                             'sort_order' => $editing ? old('sort_order') : $cat->sort_order,
                             'is_active' => $editing ? (bool) old('is_active') : (bool) $cat->is_active,
+                            'is_extra' => $editing ? (bool) old('is_extra') : (bool) $cat->is_extra,
                         ],
                     ])
                     <div class="flex flex-wrap items-center gap-2.5 justify-end">
@@ -88,6 +89,7 @@
                 'icon' => $newErrors->any() ? old('icon') : '',
                 'sort_order' => $newErrors->any() ? old('sort_order') : ((int) $categories->max('sort_order') + 1),
                 'is_active' => $newErrors->any() ? (bool) old('is_active') : true,
+                'is_extra' => $newErrors->any() && (bool) old('is_extra'),
             ],
         ])
         <div class="flex justify-end">

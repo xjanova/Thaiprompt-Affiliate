@@ -18,7 +18,9 @@ import {
   normalizeLmsQuizResult,
   normalizeLmsQuizStart,
   normalizeMy,
+  normalizeShelves,
   waitSecondsFromFailure,
+  withoutNetworkShelves,
 } from '../lmsApi';
 
 describe('indexList', () => {
@@ -289,5 +291,46 @@ describe('error helpers', () => {
     expect(waitSecondsFromFailure({ data: { wait_seconds: 12.2 } })).toBe(13);
     expect(waitSecondsFromFailure({ data: {} })).toBeNull();
     expect(waitSecondsFromFailure(null)).toBeNull();
+  });
+});
+
+describe('normalizeShelves', () => {
+  const raw = {
+    courses: [
+      { id: 1, title: 'พื้นฐาน', audience: 'all', shelf_label: 'ขั้นต้น', course_completed: true },
+      { id: 2, title: 'เปิดร้าน', audience: 'seller', role: 'seller', shelf_label: 'ขั้นต้น', required: true },
+      { id: 3, title: 'ดูแลทีม', audience: 'partner', shelf_label: 'ขั้นสูง' },
+    ],
+    levels: [
+      {
+        key: 'beginner',
+        label: 'ขั้นต้น',
+        groups: [
+          { key: 'all', label: 'ทุกคน', course_ids: [1], home_ids: [1] },
+          { key: 'seller', label: 'คนขาย', course_ids: [2, 99], home_ids: [2] },
+          { key: 'zone', label: 'ผู้จัดการเขต', course_ids: [1], home_ids: [] },
+        ],
+      },
+      { key: 'advanced', label: 'ขั้นสูง', groups: [{ key: 'partner', label: 'นักธุรกิจ', course_ids: [3], home_ids: [3] }] },
+      { key: 'extra', label: 'เสริมความรู้', groups: [] },
+    ],
+    results: null,
+  };
+
+  it('นับจากหลักสูตรที่มีจริง ตัดเลขที่ไม่รู้จักและระดับว่าง', () => {
+    const s = normalizeShelves(raw);
+    expect(s.levels.map((l) => [l.key, l.course_count, l.completed_count])).toEqual([['beginner', 2, 1], ['advanced', 1, 0]]);
+    expect(s.levels[0].groups[1].course_ids).toEqual([2]);
+    expect(s.courses[1].required).toBe(true);
+    expect(s.results).toBeNull();
+    expect(normalizeShelves(null)).toEqual({ levels: [], courses: [], results: null });
+  });
+
+  it('build Play: ไม่มีกลุ่มนักธุรกิจ ผู้จัดการเขต และไม่โผล่ในผลค้นหา', () => {
+    const s = withoutNetworkShelves(normalizeShelves({ ...raw, results: [1, 3] }));
+    expect(s.levels.map((l) => l.key)).toEqual(['beginner']);
+    expect(s.levels[0].groups.map((g) => g.key)).toEqual(['all', 'seller']);
+    expect(s.courses.map((c) => c.id)).toEqual([1, 2]);
+    expect(s.results).toEqual([1]);
   });
 });

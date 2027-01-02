@@ -111,7 +111,7 @@
                             <tr class="{{ $gc->is_active ? '' : 'opacity-60' }}">
                                 <td data-label="หลักสูตร">
                                     <div class="font-bold leading-snug">{{ $gc->title }} @if($gc->is_featured) <span class="tr-pill is-info">แนะนำ</span> @endif</div>
-                                    <div class="text-tr-muted text-xs">ระดับ{{ $gc->levelLabel() }} · {{ number_format((int) $gc->xp_reward) }} XP · {{ $gc->certificate_enabled ? 'มีใบประกาศ' : 'ไม่มีใบประกาศ' }}</div>
+                                    <div class="text-tr-muted text-xs">{{ $gc->levelLabel() }} · {{ number_format((int) $gc->xp_reward) }} XP · {{ $gc->certificate_enabled ? 'มีใบประกาศ' : 'ไม่มีใบประกาศ' }}</div>
                                 </td>
                                 <td data-label="สำหรับ">{{ $gc->audienceLabel() }}</td>
                                 <td data-label="หมวด">{{ $gc->category ? trim(($gc->category->icon ?? '').' '.$gc->category->name) : '—' }}</td>

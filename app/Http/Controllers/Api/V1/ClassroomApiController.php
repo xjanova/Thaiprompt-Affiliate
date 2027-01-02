@@ -19,6 +19,7 @@ use App\Services\Classroom\ClassroomPresenter;
 use App\Services\Classroom\ClassroomProgressService;
 use App\Services\Classroom\ClassroomQuizService;
 use App\Services\Classroom\ClassroomRewardService;
+use App\Services\Classroom\ClassroomShelves;
 use App\Services\Classroom\ExamIntegrity;
 use App\Support\SafeLog;
 use Illuminate\Http\JsonResponse;
@@ -41,6 +42,7 @@ use Illuminate\Support\Facades\Log;
  *
  * หลักสูตรครบชุด (2026-12-20):
  * - GET  /classroom/catalog?audience=&category=&q=&mine= → หลักสูตรทั่วไป + กลุ่มผู้เรียน + หมวด
+ * - GET  /classroom/shelves?q=                → ชั้นเรียน (ขั้นต้น/กลาง/สูง/เสริมความรู้) แยกกลุ่มอาชีพ — ชุดเดียวกับหน้าเว็บ
  * - GET  /classroom/my                         → คอร์สที่ลงทะเบียน + สรุป XP/เลเวล/ตรา/ใบประกาศ
  * - POST /classroom/courses/{id}/enroll        → ลงทะเบียนเรียน (ฟรี)
  * - GET  /classroom/lessons/{id}               → บทเรียนเต็ม (บทความ content_html / แบบฝึกหัดไม่มีเฉลย) + บทก่อน/ถัดไป
@@ -114,6 +116,17 @@ class ClassroomApiController extends Controller
             'q' => is_string($request->query('q')) ? $request->query('q') : null,
             'mine' => $request->boolean('mine'),
         ])));
+    }
+
+    /**
+     * GET /classroom/shelves
+     */
+    public function shelves(Request $request, ClassroomShelves $shelves): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(fn () => $this->ok($shelves->build($user, ['q' => is_string($request->query('q')) ? $request->query('q') : null])));
     }
 
     /**

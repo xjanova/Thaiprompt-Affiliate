@@ -2,7 +2,6 @@
  * ชิ้นส่วน UI ของหลักสูตรครบชุด (2026-12-20) — ธีมรอยัล น้ำเงินกรมท่า-ทอง
  *
  * - LevelSummaryCard : การ์ดน้ำเงิน เลเวล + แถบ XP + ตรา/ใบประกาศ/วันต่อเนื่อง (XP ไม่ใช่เงิน — ไม่มีเหรียญ)
- * - LmsCourseCard    : การ์ดหลักสูตรทั่วไปในแคตตาล็อก
  * - MyCourseTile     : การ์ดเล็กแนวนอน "คอร์สของฉัน"
  * - ChoiceList       : ตัวเลือกของคำถาม (วงกลม = ข้อเดียว/ถูกผิด · สี่เหลี่ยม = หลายคำตอบ)
  * - ResultReviewCard : เฉลยรายข้อ (ถูก/ผิด + คำตอบของคุณ + คำตอบที่ถูก + คำอธิบาย)
@@ -15,7 +14,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image } from 'expo-image';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Icon, Pill, selectionHaptic } from '@/components/ui';
 import { useTheme, radii, spacing, typography } from '@/theme';
@@ -25,7 +23,6 @@ import {
   categoryIconName,
   choicesText,
   courseProgressPct,
-  formatThaiDuration,
   formatXp,
   isChoiceSelected,
   levelProgress,
@@ -152,86 +149,6 @@ export const LevelSummaryCard: React.FC<LevelSummaryCardProps> = ({ summary, onP
         </Pressable>
       )}
     </LinearGradient>
-  );
-};
-
-// =====================================================
-// การ์ดหลักสูตรทั่วไป (แคตตาล็อก)
-// =====================================================
-
-export interface LmsCourseCardProps {
-  course: LmsCourseSummary;
-  onPress: () => void;
-}
-
-export const LmsCourseCard: React.FC<LmsCourseCardProps> = ({ course, onPress }) => {
-  const { colors } = useTheme();
-  const pct = courseProgressPct(course);
-  const status = course.course_completed
-    ? { label: 'เรียนจบแล้ว', tone: 'success' as const }
-    : course.enrolled
-      ? { label: pct > 0 ? `กำลังเรียน ${pct}%` : 'ลงทะเบียนแล้ว', tone: 'info' as const }
-      : null;
-  const duration = course.estimated_seconds || course.total_seconds;
-
-  return (
-    <Card3D
-      onPress={onPress}
-      padding={0}
-      style={styles.courseCard}
-      accessibilityLabel={`${course.title}${status ? ` ${status.label}` : ''}`}
-      accessibilityHint="เปิดรายละเอียดหลักสูตร"
-    >
-      {!!course.cover_url && (
-        <Image source={{ uri: course.cover_url }} style={styles.cover} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />
-      )}
-      <View style={styles.courseBody}>
-        <View style={styles.courseTop}>
-          {!course.cover_url && (
-            <View style={[styles.iconTile, { backgroundColor: colors.navySoft }]}>
-              <Icon name={categoryIconName(course.category?.slug)} size={24} color={colors.navy} />
-            </View>
-          )}
-          <View style={styles.flex}>
-            <View style={styles.pillRow}>
-              {course.is_featured && <Pill label="แนะนำ" tone="gold" icon="star" />}
-              {!!status && <Pill label={status.label} tone={status.tone} />}
-              {!!course.level_label && <Pill label={course.level_label} tone="neutral" />}
-            </View>
-            <Text numberOfLines={2} style={[typography.h3, styles.gapXs, { color: colors.textStrong }]}>
-              {course.title}
-            </Text>
-          </View>
-        </View>
-        {!!course.description && (
-          <Text numberOfLines={2} style={[typography.bodySm, styles.gapSm, { color: colors.textMuted }]}>
-            {course.description}
-          </Text>
-        )}
-        <View style={[styles.metaRow, styles.gapSm]}>
-          <View style={styles.inline}>
-            <Icon name="book-open" size={14} color={colors.textMuted} />
-            <Text style={[typography.caption, { color: colors.textMuted }]}>
-              {course.lesson_count} บท{duration > 0 ? ` · ${formatThaiDuration(duration)}` : ''}
-            </Text>
-          </View>
-          {course.xp_reward > 0 && (
-            <View style={styles.inline}>
-              <Icon name="lightning" size={14} color={colors.goldDeep} weight="fill" />
-              <Text style={[typography.caption, { color: colors.goldDeep }]}>{xpGainLabel(course.xp_reward)}</Text>
-            </View>
-          )}
-          {!!course.category && (
-            <Text numberOfLines={1} style={[typography.caption, { color: colors.textFaint }]}>
-              {course.category.name}
-            </Text>
-          )}
-        </View>
-        {course.enrolled && !course.course_completed && (
-          <ProgressBar pct={pct} height={6} style={styles.gapSm} accessibilityLabel={`ความคืบหน้า ${pct} เปอร์เซ็นต์`} />
-        )}
-      </View>
-    </Card3D>
   );
 };
 
@@ -553,24 +470,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1,
   },
-  courseCard: {
-    marginBottom: spacing.md,
-    overflow: 'hidden',
-  },
-  cover: {
-    width: '100%',
-    height: 132,
-    borderTopLeftRadius: radii.xl,
-    borderTopRightRadius: radii.xl,
-  },
-  courseBody: {
-    padding: spacing.lg,
-  },
-  courseTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
   iconTile: {
     width: 48,
     height: 48,
@@ -584,18 +483,6 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: spacing.md,
-    rowGap: spacing.xs,
   },
   myRow: {
     gap: spacing.md,

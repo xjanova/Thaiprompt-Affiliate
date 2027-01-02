@@ -75,21 +75,63 @@
       "x": 2.82,
       "y": 10.31,
       "w": 94.36,
-      "h": 33.06
+      "h": 39.22
      },
      {
       "id": "learn.classroom-app#mine",
       "x": 2.82,
-      "y": 51.18,
+      "y": 48.34,
       "w": 94.36,
-      "h": 28.79
+      "h": 31.64
+     },
+     {
+      "id": "learn.classroom-app#search",
+      "x": 2.82,
+      "y": 88.51,
+      "w": 94.36,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-learn/app-classroom-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.classroom-app#levels",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 39.34
+     },
+     {
+      "id": "learn.classroom-app#groups",
+      "x": 2.82,
+      "y": 49.17,
+      "w": 94.36,
+      "h": 18.72
      },
      {
       "id": "learn.classroom-app#training",
       "x": 2.82,
-      "y": 83.06,
+      "y": 75.24,
       "w": 94.36,
-      "h": 16.47
+      "h": 15.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-learn/app-classroom-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.classroom-app#guides",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 10.9
      }
     ]
    }

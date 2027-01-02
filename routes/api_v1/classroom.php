@@ -50,6 +50,11 @@ Route::prefix('classroom')->name('api.v1.classroom.')->controller(ClassroomApiCo
         ->middleware('throttle:60,1,api-classroom-read')
         ->name('guides.show');
 
+    // ชั้นเรียน: ระดับ → กลุ่มอาชีพ → หลักสูตร (หน้าเว็บกับแอปใช้ข้อมูลชุดเดียวกัน)
+    Route::get('/shelves', 'shelves')
+        ->middleware('throttle:60,1,api-classroom-read')
+        ->name('shelves');
+
     // 📚 (2026-12-20) หลักสูตรครบชุด: แคตตาล็อก / ลงทะเบียน / บทความ / แบบฝึกหัด / ตรา / ใบประกาศ
     Route::get('/catalog', 'catalog')
         ->middleware('throttle:60,1,api-classroom-read')

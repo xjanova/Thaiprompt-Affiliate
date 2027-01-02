@@ -193,23 +193,23 @@
      {
       "id": "learn.classroom#name",
       "x": 7.44,
-      "y": 9.85,
+      "y": 9.87,
       "w": 85.13,
       "h": 9.45
      },
      {
       "id": "learn.classroom#stats",
       "x": 2.31,
-      "y": 22.85,
+      "y": 22.88,
       "w": 95.38,
       "h": 25.73
      },
      {
-      "id": "learn.classroom#goals",
+      "id": "learn.classroom#mine",
       "x": 2.31,
-      "y": 61.75,
-      "w": 95.38,
-      "h": 29
+      "y": 50.83,
+      "w": 44.8,
+      "h": 4.38
      }
     ]
    },
@@ -219,18 +219,25 @@
     "height": 1055,
     "marks": [
      {
-      "id": "learn.classroom#mine",
+      "id": "learn.classroom#search",
       "x": 2.31,
-      "y": 8.07,
-      "w": 44.8,
-      "h": 4.38
+      "y": 9.87,
+      "w": 95.38,
+      "h": 6.87
      },
      {
-      "id": "learn.classroom#card",
+      "id": "learn.classroom#levels",
       "x": 2.31,
-      "y": 13.16,
+      "y": 17.46,
       "w": 95.38,
-      "h": 54.4
+      "h": 47.16
+     },
+     {
+      "id": "learn.classroom#goals",
+      "x": 2.31,
+      "y": 65.33,
+      "w": 95.38,
+      "h": 19.43
      }
     ]
    },
@@ -240,11 +247,18 @@
     "height": 1055,
     "marks": [
      {
-      "id": "learn.classroom#search",
+      "id": "learn.classroom#card",
       "x": 2.31,
-      "y": 9.87,
+      "y": 9.88,
       "w": 95.38,
-      "h": 6.87
+      "h": 20.85
+     },
+     {
+      "id": "learn.classroom#role",
+      "x": 2.31,
+      "y": 58.74,
+      "w": 95.38,
+      "h": 18.06
      }
     ]
    },
@@ -254,23 +268,9 @@
     "height": 1055,
     "marks": [
      {
-      "id": "learn.classroom#role",
-      "x": 2.31,
-      "y": 8.06,
-      "w": 95.38,
-      "h": 4.38
-     }
-    ]
-   },
-   {
-    "image": "images/classroom/guides/classroom-rewards/classroom-index-5.webp",
-    "width": 488,
-    "height": 1055,
-    "marks": [
-     {
       "id": "learn.classroom#guides",
       "x": 2.31,
-      "y": 8,
+      "y": 8.07,
       "w": 95.38,
       "h": 4.38
      }
@@ -355,14 +355,14 @@
      {
       "id": "learn.my-courses#finished",
       "x": 2.31,
-      "y": 9.81,
+      "y": 9.78,
       "w": 95.38,
       "h": 4.45
      },
      {
       "id": "learn.my-courses#certificates",
       "x": 6.41,
-      "y": 72.21,
+      "y": 72.18,
       "w": 87.18,
       "h": 6.49
      }

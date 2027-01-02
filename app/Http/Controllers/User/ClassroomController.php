@@ -20,6 +20,7 @@ use App\Services\Classroom\ClassroomPresenter;
 use App\Services\Classroom\ClassroomProgressService;
 use App\Services\Classroom\ClassroomQuizService;
 use App\Services\Classroom\ClassroomRewardService;
+use App\Services\Classroom\ClassroomShelves;
 use App\Support\SafeLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -31,7 +32,7 @@ use Illuminate\View\View;
 /**
  * 🎓 ห้องเรียนบนเว็บ (/user/classroom) — ใช้ service ชุดเดียวกับแอป (ผลเหมือนกันทุกช่องทาง)
  *
- * - index        สรุปผู้เรียน (XP/เลเวล/ตรา/ใบประกาศ) + คอร์สของฉัน + คอร์ส 3 บทบาท + แคตตาล็อกหลักสูตรทั่วไป
+ * - index        สรุปผู้เรียน (XP/เลเวล/ตรา/ใบประกาศ) + คอร์สของฉัน + ชั้นเรียนตามระดับและอาชีพ (ClassroomShelves)
  * - course       บทเรียน (จัดตามโมดูล) + ลงทะเบียน/เรียนต่อ + สถานะสอบ + ใบประกาศ
  * - lesson       วิดีโอ (heartbeat ทุก 10 วิ) · บทความ (นับเวลาอ่าน + ปุ่มอ่านจบ) · แบบฝึกหัด (ตรวจทันที)
  * - startQuiz    เริ่มสอบ → พาไปหน้าข้อสอบ · quiz/submit/result (รองรับข้อเลือกได้หลายคำตอบ / ถูก-ผิด)
@@ -53,6 +54,7 @@ class ClassroomController extends Controller
         private readonly ClassroomRewardService $rewards,
         private readonly ClassroomPaths $paths,
         private readonly ClassroomFirstVisit $firstVisit,
+        private readonly ClassroomShelves $shelves,
     ) {}
 
     public function index(Request $request): View
@@ -64,11 +66,13 @@ class ClassroomController extends Controller
         $isFirst = $this->firstVisit->enter($user);
         $request->attributes->set('classroom.first', $isFirst);
 
+        $query = fn (string $key, int $max) => is_string($request->query($key)) ? mb_substr(trim($request->query($key)), 0, $max) : '';
         $filters = [
-            'category' => is_string($request->query('category')) ? mb_substr(trim($request->query('category')), 0, 120) : '',
-            // (2026-12-20) แยกหลักสูตรตามกลุ่ม: market|seller|rider|buyer|partner
-            'audience' => is_string($request->query('audience')) && isset(ClassroomPaths::PATHS[$request->query('audience')]) ? $request->query('audience') : '',
-            'q' => is_string($request->query('q')) ? mb_substr(trim($request->query('q')), 0, 100) : '',
+            'q' => $query('q', 100),
+            'category' => $query('category', 120),
+            'level' => $query('level', 20),
+            // ลิงก์จากหน้าอื่นส่ง audience มา (market/seller/...) → เปิดกลุ่มนั้นให้เลย
+            'group' => $query('group', 120) ?: ClassroomShelves::groupFor($query('audience', 20)),
         ];
 
         // คอร์สที่กำลังเรียน (ยังไม่จบ) ขึ้นก่อน — โชว์บนหน้าแรกไม่เกิน 4 คอร์ส
@@ -76,23 +80,18 @@ class ClassroomController extends Controller
             ->sortBy(fn (array $c) => $c['course_completed'] ? 1 : 0)
             ->values();
 
-        $catalog = $this->presenter->catalog($user, $filters);
-        $filtered = array_filter($filters) !== [];
-        // แผนที่การเรียนใช้หลักสูตรทั้งหมดเสมอ ไม่ขึ้นกับตัวกรองของแคตตาล็อก
-        $paths = $this->paths->build($filtered ? $this->presenter->catalog($user)['courses'] : $catalog['courses']);
-        $suggested = $filters['audience'] !== '' ? $filters['audience'] : $this->paths->suggest($user);
+        $shelves = $this->shelves->build($user, $filters);
+        $general = array_values(array_filter($shelves['courses'], fn (array $c) => $c['kind'] === 'general'));
+        $path = $this->paths->build($general)[$this->paths->suggest($user)] ?? null;
 
         return view('user.classroom.index', [
-            'courses' => $this->presenter->courseList($user),
-            'paths' => $paths,
-            'activePath' => isset($paths[$suggested]) ? $suggested : (string) array_key_first($paths),
+            'shelves' => $shelves,
+            'heroNext' => $path['next'] ?? null,
             'guides' => $this->guides->all(),
             'summary' => $this->rewards->summary($user),
             'myCourses' => $myCourses->take(4)->all(),
             'myCourseTotal' => $myCourses->count(),
-            'catalog' => $catalog,
             'filters' => $filters,
-            'hasGeneral' => ClassroomCourse::query()->active()->general()->exists(),
             // 🎓 คอร์สที่บังคับสอบก่อนเปิดร้าน/รับงาน ขึ้นบนสุด แยกจากคอร์สที่เลือกเรียนเอง
             'requiredRoles' => app(\App\Services\Classroom\TrainingGate::class)->pendingRoles($user),
             'firstPlan' => $isFirst ? $this->firstVisit->plan($user) : null,
