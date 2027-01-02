@@ -19,6 +19,7 @@
 @section('content')
     <x-royal.page-header title="ยศสมาชิก" icon="fa-medal" sub="ยศ (Bronze, Silver, Gold …) กำหนดอัตราคอมและเงื่อนไขการเลื่อนยศ — คนละเรื่องกับระดับสมาชิก ผู้บริโภค/นักธุรกิจ ที่ตั้งในหน้าสมาชิก">
         <a href="{{ route('admin.ranks.promotions.index') }}" class="tr-btn"><i class="fas fa-arrow-up" aria-hidden="true"></i> การเลื่อนยศ</a>
+        <a href="{{ route('admin.ranks.bonus-payouts.index') }}" class="tr-btn"><i class="fas fa-gift" aria-hidden="true"></i> โบนัสยศรออนุมัติ</a>
         <a href="{{ route('admin.ranks.avatar-frames') }}" class="tr-btn"><i class="fas fa-image-portrait" aria-hidden="true"></i> กรอบอวาต้าร์</a>
         <a href="{{ route('admin.ranks.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> สร้างยศใหม่</a>
     </x-royal.page-header>

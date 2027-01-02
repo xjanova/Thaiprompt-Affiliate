@@ -199,16 +199,7 @@ class RankSeeder extends Seeder
                         'operator' => '>=',
                     ],
                 ],
-                'bonuses' => [
-                    [
-                        'type' => 'one_time',
-                        'name' => 'Welcome Bonus',
-                        'name_th' => 'โบนัสต้อนรับ',
-                        'description_th' => 'โบนัสต้อนรับสมาชิกใหม่',
-                        'amount' => 100,
-                        'auto_apply' => true,
-                    ],
-                ],
+                'bonuses' => [], // เจ้าของสั่งเอาโบนัสต้อนรับ 100 บาทออก (2027-01-02)
             ],
 
             // ========================================
@@ -479,8 +470,8 @@ class RankSeeder extends Seeder
             [
                 'name' => 'Legend',
                 'name_th' => 'ตำนาน',
-                'description' => 'The ultimate achievement! You are a LEGEND. One-time 1,000,000 THB auto-bonus!',
-                'description_th' => 'ความสำเร็จสูงสุด! คุณคือตำนาน รับโบนัสอัตโนมัติ 1,000,000 บาท ครั้งเดียว!',
+                'description' => 'The ultimate achievement! You are a LEGEND.',
+                'description_th' => 'ความสำเร็จสูงสุด! คุณคือตำนาน',
                 'level' => 8,
                 'icon' => '/images/ranks/legend.webp',
                 'color' => '#EC4899',
@@ -526,8 +517,8 @@ class RankSeeder extends Seeder
                         'type' => 'one_time',
                         'name' => 'LEGEND MEGA BONUS',
                         'name_th' => 'โบนัสตำนาน 1 ล้านบาท',
-                        'description' => 'One-time automatic bonus of 1,000,000 THB upon reaching Legend rank',
-                        'description_th' => 'โบนัสอัตโนมัติ 1,000,000 บาท เมื่อเลื่อนสู่ระดับตำนาน (ได้รับครั้งเดียวเท่านั้น)',
+                        'description' => 'One-time bonus upon reaching Legend rank, paid after admin approval',
+                        'description_th' => 'โบนัสเมื่อเลื่อนสู่ระดับตำนาน จ่ายครั้งเดียวหลังแอดมินอนุมัติ',
                         'amount' => 1000000,
                         'auto_apply' => true,
                         'priority' => 100,

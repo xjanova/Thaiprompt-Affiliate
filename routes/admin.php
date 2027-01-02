@@ -113,6 +113,7 @@ use App\Http\Controllers\Admin\PaymentBankAccountController;
 use App\Http\Controllers\Admin\PaymentGatewayController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\PlatformRevenueController;
+use App\Http\Controllers\Admin\RankBonusPayoutController;
 use App\Http\Controllers\Admin\RankController;
 use App\Http\Controllers\Admin\RecruitTemplateController;
 use App\Http\Controllers\Admin\RiderController;
@@ -683,6 +684,12 @@ Route::prefix('ranks')->name('ranks.')->group(function () {
     Route::get('/promotions', [RankController::class, 'promotions'])->name('promotions.index');
     Route::post('/promotions/{promotion}/approve', [RankController::class, 'approvePromotion'])->name('promotions.approve');
     Route::post('/promotions/{promotion}/reject', [RankController::class, 'rejectPromotion'])->name('promotions.reject');
+
+    // โบนัสยศรออนุมัติ + กองโบนัสยศ
+    Route::get('/bonus-payouts', [RankBonusPayoutController::class, 'index'])->name('bonus-payouts.index');
+    Route::post('/bonus-payouts/fund', [RankBonusPayoutController::class, 'moveFund'])->name('bonus-payouts.fund');
+    Route::post('/bonus-payouts/{payout}/approve', [RankBonusPayoutController::class, 'approve'])->name('bonus-payouts.approve');
+    Route::post('/bonus-payouts/{payout}/reject', [RankBonusPayoutController::class, 'reject'])->name('bonus-payouts.reject');
 
     // Avatar Frames Management
     Route::get('/avatar-frames', [RankController::class, 'avatarFrames'])->name('avatar-frames');

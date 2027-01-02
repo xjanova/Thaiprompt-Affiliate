@@ -408,6 +408,7 @@ return [
                 ['label' => 'เครื่องคิดเลขคอม PV', 'route' => 'admin.mlm.calculator', 'icon' => 'fas fa-calculator'],
                 ['label' => 'ยศสมาชิก', 'route' => 'admin.ranks.index', 'icon' => 'fas fa-medal'],
                 ['label' => 'การเลื่อนยศ', 'route' => 'admin.ranks.promotions.index', 'icon' => 'fas fa-arrow-up', 'description' => 'คำขอเลื่อนยศ (ไม่ใช่ระดับผู้บริโภค/นักธุรกิจ)'],
+                ['label' => 'โบนัสยศรออนุมัติ', 'route' => 'admin.ranks.bonus-payouts.index', 'icon' => 'fas fa-gift', 'description' => 'อนุมัติโบนัสยศ · เติมกองโบนัสยศ'],
                 ['label' => '---', 'route' => null],
                 ['label' => 'แผนสายงาน', 'route' => 'admin.mlm.plans.index', 'icon' => 'fas fa-diagram-project'],
                 ['label' => 'ตั้งค่าสายงาน', 'route' => 'admin.mlm.settings.index', 'icon' => 'fas fa-cogs'],
