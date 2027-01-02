@@ -35,7 +35,8 @@
     $defaultAddress = collect($savedAddresses ?? [])->first(fn ($a) => $a['latitude'] !== null) ?? null;
 
     $oldDelivery = old('delivery_type');
-    $defaultDelivery = in_array($oldDelivery, ['pickup', 'rider'], true) ? $oldDelivery : 'pickup';
+    // 🧭 (2027-01-02) ไม่เลือก "รับเอง" ไว้ให้ก่อน — ผู้ซื้อกดผ่านโดยไม่เห็น แล้วออเดอร์ไม่เรียกไรเดอร์ · ต้องเลือกเองก่อนยืนยัน
+    $defaultDelivery = in_array($oldDelivery, ['pickup', 'rider'], true) ? $oldDelivery : '';
     if (! $riderEnabled) {
         $defaultDelivery = 'pickup';
     }
@@ -106,7 +107,9 @@
                 <div class="sf-stack">
                     {{-- ════════ วิธีรับสินค้า ════════ --}}
                     <section class="tp-card ts-stack" aria-labelledby="co-del-h">
-                        <h2 id="co-del-h" class="ts-h2"><span class="tp-tile" style="width:32px; height:32px; border-radius:10px; font-size:14px;">1</span> วิธีรับสินค้า</h2>
+                        <h2 id="co-del-h" class="ts-h2"><span class="tp-tile" style="width:32px; height:32px; border-radius:10px; font-size:14px;">1</span> วิธีรับสินค้า <span class="req">*</span></h2>
+                        <p class="ts-help" style="margin:0;" x-show="!delivery" @if($defaultDelivery !== '') x-cloak @endif>เลือกก่อนว่าจะไปรับเองหรือให้ไรเดอร์ส่ง</p>
+                        @error('delivery_type')<p class="ts-err">{{ $message }}</p>@enderror
                         <div data-tour="market.checkout.method" class="ts-grid" style="--ts-min:220px; gap:10px;">
                             <button type="button" class="ts-choice" :class="delivery === 'pickup' ? 'is-on' : ''" x-on:click="setDelivery('pickup')" :aria-pressed="delivery === 'pickup' ? 'true' : 'false'">
                                 <span class="ind"><i class="fas fa-check" aria-hidden="true"></i></span>
@@ -278,7 +281,7 @@
                         <div>
                             <div class="ts-kv"><span>ยอดสินค้า</span><b>฿<span x-text="money(itemsTotal)">{{ $ui::money($defaultDelivery === 'pickup' ? $pickupSubtotal : $subtotal) }}</span></b></div>
                             <p class="ts-help" style="margin:0;" x-show="delivery === 'pickup' && itemsTotal < cfgSubtotal" x-cloak>รับเองที่ร้านจ่ายราคาหน้าร้าน ถูกกว่าสั่งส่ง</p>
-                            <div class="ts-kv"><span>ค่าส่ง</span><b x-text="delivery === 'pickup' ? 'ฟรี (รับเอง)' : (quote && quote.available ? '฿' + money(quote.fee ?? quote.total_fee) : 'รอปักหมุด')">ฟรี (รับเอง)</b></div>
+                            <div class="ts-kv"><span>ค่าส่ง</span><b x-text="!delivery ? 'รอเลือกวิธีรับ' : (delivery === 'pickup' ? 'ฟรี (รับเอง)' : (quote && quote.available ? '฿' + money(quote.fee ?? quote.total_fee) : 'รอปักหมุด'))">{{ $defaultDelivery === 'pickup' ? 'ฟรี (รับเอง)' : ($defaultDelivery === 'rider' ? 'รอปักหมุด' : 'รอเลือกวิธีรับ') }}</b></div>
                         </div>
                         <div data-tour="market.checkout.total" class="sf-total"><span class="ts-muted">ยอดที่ต้องจ่าย</span><span class="tp-num">฿<span x-text="money(grandTotal)">{{ $ui::money($subtotal) }}</span></span></div>
                         <button data-tour="market.checkout.submit" type="submit" class="ts-btn3d ts-tone-gold lg block" :disabled="!canSubmit || submitting">
@@ -295,7 +298,7 @@
             {{-- แถบยืนยันติดล่างจอ (มือถือ) --}}
             <div class="ts-bottom-bar">
                 <div style="flex:1; min-width:0;">
-                    <div class="ts-muted ts-small">ยอดที่ต้องจ่าย</div>
+                    <div class="ts-muted ts-small" x-text="delivery ? 'ยอดที่ต้องจ่าย' : 'เลือกวิธีรับสินค้าก่อน'">ยอดที่ต้องจ่าย</div>
                     <div class="ts-money" style="font-size:21px;">฿<span x-text="money(grandTotal)">{{ $ui::money($subtotal) }}</span></div>
                 </div>
                 <button type="submit" class="ts-btn3d ts-tone-gold" :disabled="!canSubmit || submitting">
@@ -339,17 +342,19 @@
             cfgSubtotal: cfg.subtotal,
             get itemsTotal() { return this.delivery === 'pickup' ? (cfg.pickupSubtotal ?? cfg.subtotal) : cfg.subtotal; },
             get grandTotal() { return Math.round((this.itemsTotal + this.deliveryFee) * 100) / 100; },
-            get walletShort() { return this.payment === 'wallet' && this.walletBalance < this.grandTotal; },
+            // ยังไม่เลือกวิธีรับ = ยังไม่รู้ยอดจริง (รับเองถูกกว่า) → ยังไม่เตือนเรื่องเงินไม่พอ
+            get walletShort() { return this.delivery !== '' && this.payment === 'wallet' && this.walletBalance < this.grandTotal; },
             // 🪙 ยอดเหรียญโดยประมาณ (ยอดจริงออกโดยเซิร์ฟเวอร์ตอนกดยืนยัน)
             get tpixEstimateText() {
                 if (!cfg.tpixOn || !cfg.tpixRate || this.grandTotal <= 0) { return 'โอนเหรียญบนเชน TPIX ระบบยืนยันให้อัตโนมัติ'; }
                 const est = this.grandTotal / cfg.tpixRate;
                 return '≈ ' + est.toLocaleString('en-US', { minimumFractionDigits: est >= 100 ? 2 : 4, maximumFractionDigits: est >= 100 ? 2 : 4 }) + ' TPIX · 1 TPIX = ' + cfg.tpixRateText;
             },
-            get tpixOverCap() { return this.payment === 'tpix' && this.tpixMax > 0 && this.grandTotal > this.tpixMax; },
+            get tpixOverCap() { return this.delivery !== '' && this.payment === 'tpix' && this.tpixMax > 0 && this.grandTotal > this.tpixMax; },
             get blockText() {
                 if (!cfg.canCheckout) { return 'ยังสั่งซื้อจากร้านนี้ไม่ได้ตอนนี้'; }
                 if (!cfg.walletOn) { return 'ยังไม่เปิดรับชำระเงิน'; }
+                if (!this.delivery) { return 'กรุณาเลือกวิธีรับสินค้า'; }
                 if (!this.payment) { return 'กรุณาเลือกวิธีชำระเงิน'; }
                 if (this.delivery === 'rider') {
                     if (this.lat === null) { return 'กรุณาปักหมุดจุดส่ง'; }

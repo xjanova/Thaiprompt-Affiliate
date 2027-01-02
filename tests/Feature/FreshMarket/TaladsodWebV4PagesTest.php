@@ -306,6 +306,11 @@ class TaladsodWebV4PagesTest extends TestCase
         $this->assertV4Page($this->get(route('taladsod.cart')), ['ตะกร้าตลาดไทยพร้อม', 'ครัวป้าแดง', 'รถเข็นลุงหนวด', 'ผัดกะเพราราดข้าว', 'กุ้ง, ไข่ดาว', 'เผ็ดน้อย', 'สั่งซื้อจากร้านนี้']);
         $this->assertV4Page($this->get(route('taladsod.checkout', ['seller' => $this->shop->id])), ['ยืนยันสั่งซื้อ', 'รับเองที่ร้าน', 'ไรเดอร์ส่งถึงบ้าน', 'กระเป๋าเงิน', 'กุ้ง, ไข่ดาว']);
 
+        // ไม่เลือกวิธีรับไว้ให้ก่อน และเซิร์ฟเวอร์ไม่รับออเดอร์ที่ยังไม่เลือก
+        $this->get(route('taladsod.checkout', ['seller' => $this->shop->id]))->assertSee('name="delivery_type" :value="delivery" value=""', false);
+        $this->post(route('taladsod.checkout.store'), ['seller_id' => $this->shop->id, 'delivery_type' => '', 'payment_method' => 'wallet'])
+            ->assertSessionHasErrors('delivery_type');
+
         // สั่งแบบรับเอง + จ่ายด้วยกระเป๋าเงิน (🚫 ไม่มีเก็บเงินปลายทางแล้ว 2026-12-17)
         $this->post(route('taladsod.checkout.store'), [
             'seller_id' => $this->shop->id,
