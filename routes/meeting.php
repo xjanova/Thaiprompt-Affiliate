@@ -28,6 +28,7 @@ Route::middleware('auth')->prefix('meeting')->name('meeting.')->controller(Meeti
         Route::post('/connected', 'connected')->middleware('throttle:60,1,meeting-connected')->name('connected');
         Route::post('/hand', 'hand')->middleware('throttle:30,1,meeting-hand')->name('hand');
         Route::get('/slides', 'slides')->name('slides');
+        Route::get('/attendance', 'attendance')->middleware('throttle:30,1,meeting-attendance')->name('attendance');
         Route::get('/team', [MeetingCalendarController::class, 'teamList'])->middleware('throttle:60,1,meeting-team')->name('team');
         Route::post('/invite', [MeetingCalendarController::class, 'invite'])->middleware('throttle:5,1,meeting-invite')->name('invite');
 

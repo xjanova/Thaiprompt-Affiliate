@@ -68,6 +68,7 @@ html.dark .mtg-act--line { color: #6fe09a; }
 .mtg-jump { display: none; }
 .mtg-past li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; font-size: 14px; border-top: 1px solid var(--nvm-line); }
 .mtg-past li:first-child { border-top: 0; }
+.mtg-names { display: inline-block; margin-left: 8px; padding: 4px 0; text-decoration: underline; }
 .mtg-past span:last-child { white-space: nowrap; color: var(--nvm-ink-2); }
 .mtg-empty { padding: 34px 22px; text-align: center; color: var(--nvm-ink-2); }
 

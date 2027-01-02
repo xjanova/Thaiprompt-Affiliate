@@ -84,19 +84,28 @@ class MeetingService
      */
     public function pass(MeetingRoom $room, MeetingParticipant $participant, User $user, ?string $device = null): array
     {
-        [$room, $until] = DB::transaction(function () use ($room, $participant, $device) {
-            $current = MeetingRoom::lockForUpdate()->findOrFail($room->id);
-            $participant->refresh();
+        $limit = MeetingLimit::current();
+        $check = function (MeetingRoom $current) use ($limit, $participant): void {
             abort_if($current->isEnded() || $current->isClosing() || $participant->state !== MeetingParticipant::ADMITTED, 409, 'เข้าห้องนี้ไม่ได้แล้ว');
             abort_if($current->starts_at?->isFuture(), 409, 'ยังไม่ถึงเวลานัด');
             abort_if($current->bookingExpired(), 409, 'เลยวันจองแล้ว กรุณาจองห้องใหม่');
-            $limit = MeetingLimit::current();
             abort_if($limit->paused, 409, 'ผู้ดูแลพักการเข้าห้องชั่วคราว');
-            // ห้ามสร้างห้องเมื่อเลยวันจอง แม้ฐานข้อมูลจะค้างสถานะ live
-            if (! $current->pastBookingDay()) {
-                $this->ensureRelayRoom($current, $limit->people());
-            }
-            $online = $this->online($current, true);
+        };
+        $check($room->refresh());
+
+        // ถามรีเลย์ก่อนล็อกแถว: คนเข้าพร้อมกันหลายสิบคนจึงไม่ต้องต่อคิวรอเครือข่ายทีละคน
+        // คนที่เข้ามาหลังรายชื่อนี้ยังถูกนับ เพราะ seat_until กันที่ไว้ให้แล้ว
+        $online = $this->online($room, true);
+        // ห้ามสร้างห้องเมื่อเลยวันจอง แม้ฐานข้อมูลจะค้างสถานะ live
+        if ($online === [] && ! $room->pastBookingDay()) {
+            $this->ensureRelayRoom($room, $limit->people());
+        }
+
+        [$room, $until, $kick] = DB::transaction(function () use ($room, $participant, $device, $limit, $check, $online) {
+            $current = MeetingRoom::lockForUpdate()->findOrFail($room->id);
+            $participant->refresh();
+            $check($current);
+            $kick = [];
             $active = $this->activeIds($online);
             abort_if($current->bookingExpired($active !== []), 409, 'เลยวันจองและไม่มีผู้ประชุมอยู่แล้ว กรุณาจองห้องใหม่');
             if ($active && ! $current->started_at) {
@@ -112,7 +121,7 @@ class MeetingService
             } else {
                 $others = $devices->get($participant->id)->diff([$participant->identity($device)])->values()->all();
                 if (! $current->multi_device) {
-                    $this->kick($current, $others);
+                    $kick = $others;
                 } else {
                     abort_if(count($others) >= self::MAX_DEVICES, 409, 'ไอดีนี้เข้าห้องครบ '.self::MAX_DEVICES.' เครื่องแล้ว ออกจากเครื่องอื่นก่อน');
                 }
@@ -124,8 +133,11 @@ class MeetingService
             }
             $participant->forceFill(['seat_until' => $until])->save();
 
-            return [$current, $until];
+            return [$current, $until, $kick];
         });
+        if ($kick !== []) {
+            $this->kick($room, $kick);
+        }
 
         $ttl = $until->timestamp - now()->timestamp;
         abort_if($ttl <= 0, 409, 'หมดเวลาเข้าห้องแล้ว');

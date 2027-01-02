@@ -71,6 +71,8 @@ function chooseShare(participants) {
 
 const selectedAudio = (pub, sharer) => pub.source !== Track.Source.ScreenShareAudio || pub.trackSid === sharer?.audioSid;
 let micTrack = null;
+// รอบที่กำลังต่อสายใหม่ (กดออกหรือเข้าใหม่เอง = รอบเก่าเลิกทำงาน)
+let dropTurn = 0;
 let micSince = 0;
 let micHeard = false;
 // ตัวบันทึกของเครื่องนี้ (null = เครื่องนี้ไม่ได้บันทึก)
@@ -79,6 +81,12 @@ let recorder = null;
 let folder = null;
 // คิวเซฟไฟล์: เก็บทีละไฟล์ ไฟล์ที่จบตามมาติด ๆ รอคิว ไม่ถูกข้าม
 let saves = Promise.resolve();
+const WEAK = ['poor', 'lost'];
+// ค่าที่คนนี้เลือกไว้ในเบราว์เซอร์เครื่องนี้
+const pref = {
+    get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
+    set(key, value) { try { localStorage.setItem(key, value); } catch { /* โหมดส่วนตัวเก็บไม่ได้ ไม่เป็นไร */ } },
+};
 // ใครเริ่มพูดเมื่อไร ใช้ตัดสินว่าสปอตไลต์ควรย้ายไปหาใคร
 const speakingSince = new Map();
 const stopStream = (stream) => stream?.getTracks().forEach((t) => t.stop());
@@ -203,6 +211,14 @@ document.addEventListener('alpine:init', () => {
         saving: 0,
         clock: '',
         menuFor: null,
+        // เหลืออีกกี่วินาทีถึงเวลานัด (0 = เข้าได้แล้ว)
+        opensIn: boot.opensIn || 0,
+        // เสียงเตือนหัวห้องเมื่อมีคนยกมือหรือรอเข้าห้อง
+        alerts: pref.get('mt-alerts', '1') === '1',
+        // ประหยัดเน็ต: ไม่รับภาพกล้องของคนอื่น จอที่แชร์และสไลด์ยังเห็นตามปกติ
+        lite: pref.get('mt-lite', '0') === '1',
+        backCam: false,
+        flipping: false,
 
         init() {
             frame = this.$el;
@@ -226,6 +242,23 @@ document.addEventListener('alpine:init', () => {
             // เบราว์เซอร์กันเสียงไว้จนกว่าจะแตะจอ → แตะตรงไหนก็เปิดเสียงให้
             document.addEventListener('pointerdown', () => { if (this.needTap) this.tapAudio(); });
             this.startIntro();
+            if (this.opensIn) this.countDown();
+        },
+
+        // ── ยังไม่ถึงเวลานัด: นับถอยหลังแล้วเปิดปุ่มให้เอง ──
+        countDown() {
+            // นับจากนาฬิกาที่เดินตลอด แท็บที่ถูกพักไว้กลับมาแล้วจึงยังตรง
+            const at = performance.now() + this.opensIn * 1000;
+            const timer = setInterval(() => {
+                this.opensIn = Math.max(0, Math.ceil((at - performance.now()) / 1000));
+                if (!this.opensIn) { clearInterval(timer); this.lobbyError = ''; }
+            }, 1000);
+        },
+        get opensText() {
+            const s = this.opensIn;
+            const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+            if (d) return `เข้าได้ในอีก ${d} วัน` + (h ? ` ${h} ชม.` : '');
+            return 'เข้าได้ในอีก ' + (h ? `${h} ชม. ${m} นาที` : `${m}:${String(s % 60).padStart(2, '0')} นาที`);
         },
 
         // ── คลิปโลโก้หน้าห้อง: เล่นครั้งเดียวต่อหนึ่งแท็บ ข้ามได้ และไม่ถ่วงคนที่เน็ตช้า ──
@@ -356,7 +389,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         async ask() {
-            if (this.busy) return;
+            if (this.busy || this.opensIn) return;
+            this._drop = null;
             this.busy = true;
             this.lobbyError = '';
             try { await this.handleJoin(await api('/join', { device: deviceId })); } catch (e) { this.lobbyError = e.message; this.phase = 'lobby'; }
@@ -414,6 +448,9 @@ document.addEventListener('alpine:init', () => {
             if (!this._retries) this.quiet = second;
             this.phase = 'room';
             this._retries = 0;
+            this._hands = null;
+            this.backCam = false;
+            this.applyLite();
             this.confirmConnection(next);
             this.applyState(parse(next.metadata));
             this.readPermissions();
@@ -450,6 +487,11 @@ document.addEventListener('alpine:init', () => {
                 RoomEvent.ParticipantAttributesChanged, RoomEvent.ParticipantMetadataChanged, RoomEvent.ParticipantNameChanged,
                 RoomEvent.TrackStreamStateChanged].forEach((ev) => r.on(ev, again));
             r.on(RoomEvent.TrackPublished, noteShare);
+            r.on(RoomEvent.TrackPublished, () => this.applyLite());
+            r.on(RoomEvent.ConnectionQualityChanged, (quality, p) => {
+                again();
+                if (p === r.localParticipant) this.watchQuality(quality);
+            });
             r.on(RoomEvent.LocalTrackPublished, noteShare);
             r.on(RoomEvent.TrackSubscribed, (track) => {
                 if (track.kind === Track.Kind.Audio) {
@@ -508,21 +550,31 @@ document.addEventListener('alpine:init', () => {
                 if (still) return this.leaveTo({ title: 'ไอดีนี้ใช้ห้องอยู่ที่อีกเครื่องแล้ว', text: 'หัวห้องตั้งให้หนึ่งไอดีเข้าได้ทีละเครื่อง', retry: true });
             }
             if (ends[reason]) return this.leaveTo(ends[reason]);
-            // สายหลุดเอง → ต่อใหม่ให้อัตโนมัติ 3 ครั้ง
+            // สายหลุดเอง → ต่อใหม่ให้อัตโนมัติ 6 ครั้ง ห่างขึ้นเรื่อย ๆ (รวมราว 30 วินาที พอให้รีเลย์เริ่มใหม่ทัน)
             this.link = 'wait';
+            // ใช้เลข ไม่ใช้ object: Alpine ห่อ object ด้วย proxy แล้วเทียบกันไม่เท่า
+            const turn = this._drop = ++dropTurn;
             this._retries = (this._retries || 0) + 1;
-            if (this._retries > 3) return this.leaveTo({ title: 'สายหลุดจากห้องประชุม', text: 'เช็กอินเทอร์เน็ต แล้วกดกลับเข้าห้อง', retry: true });
+            if (this._retries > 6) return this.leaveTo({ title: 'สายหลุดจากห้องประชุม', text: 'เช็กอินเทอร์เน็ต แล้วกดกลับเข้าห้อง', retry: true });
             this.wantMic = this.mic;
             this.wantCam = this.cam;
-            await new Promise((ok) => setTimeout(ok, 1500 * this._retries));
+            await new Promise((ok) => setTimeout(ok, Math.min(8000, 1500 * this._retries)));
+            // กดออกระหว่างรอต่อใหม่ = ไม่พากลับเข้าห้อง
+            if (this._drop !== turn) return;
             try {
-                await this.handleJoin(await api('/join', { device: deviceId }));
-                if (this.phase === 'room') this.link = 'ok';
-                if (this.phase === 'lobby') this.onDrop(-1);
-            } catch { this.onDrop(-1); }
+                const res = await api('/join', { device: deviceId });
+                if (this._drop !== turn) return;
+                await this.handleJoin(res);
+                // ต่อไม่ติดแล้วกลับไปหน้าเตรียมตัว → อยู่หน้าห้องต่อ ลองรอบถัดไป
+                if (this.phase === 'lobby') { this.phase = 'room'; this.onDrop(-1); } else if (this.phase === 'room') this.link = 'ok';
+            } catch { if (this._drop === turn) this.onDrop(-1); }
         },
         leaveTo(gone) {
             this.cancelShare(true);
+            this._drop = null;
+            clearInterval(this._clock);
+            this._began = null;
+            this._hands = null;
             this.finishRec();
             this.toastText = '';
             clearTimeout(this._poll);
@@ -555,6 +607,8 @@ document.addEventListener('alpine:init', () => {
         async leave() {
             this.modal = '';
             const here = room;
+            // สายหลุดและกำลังต่อใหม่อยู่: ไม่มีสายให้ตัด ออกได้ทันที
+            if (!here) return this.leaveTo({ title: 'คุณออกจากห้องแล้ว', text: 'กลับเข้าห้องได้ตลอดที่ยังประชุมอยู่', retry: true });
             await Promise.all([this.finishRec(), this.confirmConnection(here, 0)]);
             if (room === here) await here?.disconnect();
         },
@@ -565,7 +619,8 @@ document.addEventListener('alpine:init', () => {
         },
         async keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* เครื่องไม่รองรับ */ } },
         tick() {
-            const started = Date.now();
+            // สายหลุดแล้วต่อใหม่ เวลาต้องเดินต่อ ไม่เริ่มนับศูนย์
+            const started = this._began ??= Date.now();
             clearInterval(this._clock);
             this._clock = setInterval(() => {
                 this.clock = this.span(Date.now() - started);
@@ -638,6 +693,7 @@ document.addEventListener('alpine:init', () => {
                     id: tileOf(p.identity), src: p.identity, pid: personOf(p.identity), name: p.name || 'สมาชิก', avatar: meta.avatar || '', role: meta.role || 'member', me,
                     mic: p.isMicrophoneEnabled, cam: !!camPub?.track && !camPub.isMuted, speaking: speaking.has(p.identity) && p.isMicrophoneEnabled,
                     hand: Number(p.attributes?.hand || 0), share: !!sharePub, camSid: camPub?.trackSid || '', devices: 1,
+                    weak: WEAK.includes(p.connectionQuality),
                 };
             });
             // รวมทุกเครื่องของไอดีเดียวกันเป็นคนเดียว · กล้องตัวที่สองเป็นต้นไปได้ช่องของตัวเอง (เช่น มือถือส่องของให้ดู)
@@ -653,6 +709,7 @@ document.addEventListener('alpine:init', () => {
                 p.hand = Math.max(p.hand, d.hand);
             });
             this.people = [...people.values()];
+            this.noticeHands();
             this.extras = extras;
             this.sharer = sharer;
             this.readRec(all);
@@ -694,6 +751,37 @@ document.addEventListener('alpine:init', () => {
                 // ปล่อยวิดีโอของช่องที่หายไปแล้ว ไม่ให้รีเลย์ส่งภาพทิ้งเปล่า
                 all.forEach((p) => p.videoTrackPublications.forEach((pub) => pub.track?.attachedElements.slice().forEach((el) => { if (!el.isConnected) pub.track.detach(el); })));
             });
+        },
+        /** หัวห้องรู้ทันทีเมื่อมีคนยกมือ (คนที่ยกอยู่ก่อนเราเข้าห้องไม่เตือนซ้ำ) */
+        noticeHands() {
+            const now = new Map(this.people.filter((p) => p.hand && !p.me).map((p) => [p.id, p]));
+            const before = this._hands;
+            this._hands = new Set(now.keys());
+            if (!before || !this.moderator) return;
+            const fresh = [...now.values()].filter((p) => !before.has(p.id));
+            if (!fresh.length) return;
+            this.toast(fresh.length > 1 ? `มีคนยกมือขอพูด ${fresh.length} คน` : `${fresh[0].name} ยกมือขอพูด`);
+            this.ring('hand');
+        },
+        ring(kind) { if (this.alerts && !this.quiet) meter.chime(kind); },
+        toggleAlerts() { this.alerts = !this.alerts; pref.set('mt-alerts', this.alerts ? '1' : '0'); this.ring('hand'); },
+
+        // ── เน็ตช้า ──
+        toggleLite() { this.lite = !this.lite; pref.set('mt-lite', this.lite ? '1' : '0'); this.applyLite(); this.refresh(); },
+        applyLite() {
+            room?.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => {
+                if (pub.source === Track.Source.Camera && pub.isDesired === this.lite) pub.setSubscribed(!this.lite);
+            }));
+        },
+        /** เน็ตเครื่องนี้แย่ต่อเนื่อง 8 วินาที = แนะนำให้ประหยัดเน็ต ครั้งเดียวต่อการเข้าห้อง */
+        watchQuality(quality) {
+            clearTimeout(this._weak);
+            if (!WEAK.includes(quality) || this.lite || this._advised) return;
+            this._weak = setTimeout(() => {
+                if (!room || this.lite) return;
+                this._advised = true;
+                this.toast('เน็ตของคุณไม่ค่อยดี กดตั้งค่าแล้วเปิด ประหยัดเน็ต เสียงจะสะดุดน้อยลง', 9000);
+            }, 8000);
         },
         /** ย้ายสปอตไลต์ไปหาคนที่กำลังพูด — คนเดิมต้องเงียบสักครู่ก่อน จอใหญ่จึงไม่กระโดดไปมาเมื่อพูดแทรกหรือไอ */
         moveSpot() {
@@ -759,6 +847,24 @@ document.addEventListener('alpine:init', () => {
             if (!room) return;
             if (on && !this.can.cam) { this.toast('หัวห้องปิดการใช้กล้องของสมาชิกอยู่'); return; }
             try { await room.localParticipant.setCameraEnabled(on); } catch (e) { this.toast(mediaError(e, 'กล้อง')); }
+            this.refresh();
+        },
+        get myId() { return this.people.length && room ? room.localParticipant.identity : ''; },
+        get canFlip() { return this.cam && this.devices.videoinput.length > 1 && window.matchMedia('(pointer: coarse)').matches; },
+        /** สลับกล้องหน้า/หลังของมือถือ เช่น ส่องสินค้าหรือหน้าร้านให้ดู */
+        async flipCam() {
+            const track = room?.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+            if (!track || this.flipping) return;
+            this.flipping = true;
+            const use = (back) => track.restartTrack({ resolution: VideoPresets.h360.resolution, facingMode: back ? 'environment' : 'user' });
+            try {
+                await use(!this.backCam);
+                this.backCam = !this.backCam;
+            } catch (e) {
+                this.toast(mediaError(e, 'กล้อง'));
+                await use(this.backCam).catch(() => this.setCam(false));
+            }
+            this.flipping = false;
             this.refresh();
         },
         async toggleHand() {
@@ -1182,6 +1288,11 @@ document.addEventListener('alpine:init', () => {
         },
         keys(e) {
             if (this.phase !== 'room' || this.modal || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+            // ปุ่มลัด ดูตำแหน่งปุ่ม ไม่ดูตัวอักษร จึงใช้ได้ทั้งตอนแป้นเป็นไทยและอังกฤษ
+            if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+                const run = { KeyM: () => this.setMic(!this.mic), KeyV: () => this.setCam(!this.cam), KeyH: () => !this.moderator && this.toggleHand() }[e.code];
+                if (run) { e.preventDefault(); run(); return; }
+            }
             const file = this.presenting?.pages && this.sharer?.me;
             if (!file && (!this.moderator || this.focus !== 'slides')) return;
             const delta = ['ArrowRight', 'PageDown'].includes(e.key) ? 1 : ['ArrowLeft', 'PageUp'].includes(e.key) ? -1 : 0;
@@ -1233,7 +1344,7 @@ document.addEventListener('alpine:init', () => {
             }
             try {
                 const list = (await api('/waiting', null, 'GET')).waiting || [];
-                if (list.length > this.waiting.length) this.toast(`มีคนรอเข้าห้อง ${list.length} คน`);
+                if (list.length > this.waiting.length) { this.toast(`มีคนรอเข้าห้อง ${list.length} คน`); this.ring('door'); }
                 this.waiting = list;
             } catch { /* รอบหน้าลองใหม่ */ }
             this._poll = setTimeout(() => this.pollWaiting(), 4000);
