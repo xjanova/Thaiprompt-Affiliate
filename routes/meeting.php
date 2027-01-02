@@ -7,6 +7,7 @@
  */
 
 use App\Http\Controllers\Meeting\MeetingCalendarController;
+use App\Http\Controllers\Meeting\MeetingClipController;
 use App\Http\Controllers\Meeting\MeetingControlController;
 use App\Http\Controllers\Meeting\MeetingController;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +42,8 @@ Route::middleware('auth')->prefix('meeting')->name('meeting.')->controller(Meeti
             Route::post('/mute-all', 'muteAll')->name('mute-all');
             Route::post('/person/{participant}', 'person')->whereNumber('participant')->name('person');
             Route::post('/slides', 'uploadSlides')->name('slides.upload');
+            Route::get('/clips', [MeetingClipController::class, 'index'])->name('clips');
+            Route::post('/clip', [MeetingClipController::class, 'command'])->name('clip');
             Route::post('/end', 'end')->name('end');
         });
     });
