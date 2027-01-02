@@ -107,8 +107,8 @@
                 @endif
                 <li>สอบผ่านครบแล้วได้สิทธิ์จองเขต</li>
                 @if ($minBills > 0)
-                    <li>จองเขตแรกแล้วเริ่มจับเวลา ทำบิลในเขตให้ครบ {{ number_format($minBills) }} บิล {{ $periodText }}</li>
-                    <li>ไม่ครบตามเวลา ระบบปล่อยเขตคืนให้คนอื่นจองได้ทันที ส่วนคุณจองอำเภอเดิมซ้ำไม่ได้ {{ \App\Services\ZoneMapService::REBOOK_HOURS }} ชั่วโมง</li>
+                    <li>ทำบิลในเขตให้ครบ {{ number_format($minBills) }} บิล {{ $periodText }} บิลเริ่มนับทันทีตั้งแต่จองอำเภอนั้น</li>
+                    <li>ยกเลิกเขตเอง หรือไม่ครบตามเวลาแล้วระบบปล่อยเขตคืน คนอื่นจองได้ทันที ส่วนคุณจองอำเภอเดิมซ้ำไม่ได้ {{ \App\Services\ZoneMapService::REBOOK_HOURS }} ชั่วโมง</li>
                 @endif
                 <li>ครบทุกข้อแล้วทีมงานพิจารณาอนุมัติ</li>
             </ol>
@@ -175,10 +175,10 @@
                     <li>สั่งหลังจากคุณจองอำเภอนั้น และลูกค้าจ่ายสำเร็จก่อนหมดเวลา นับทันทีที่จ่าย</li>
                     <li>บิลเก็บเงินปลายทางนับเมื่อเก็บเงินแล้ว งานบริการและงานไรเดอร์ที่ไม่มีออเดอร์นับเมื่องานเสร็จ</li>
                     <li>บิลที่ยกเลิกหรือคืนเงินไม่นับ</li>
-                    <li>ถ้าปล่อยอำเภอ บิลของอำเภอนั้นจะไม่นับ</li>
+                    <li>ถ้ายกเลิกหรือถูกปล่อยอำเภอ บิลของอำเภอนั้นจะไม่นับ และคุณจองอำเภอเดิมซ้ำไม่ได้ {{ \App\Services\ZoneMapService::REBOOK_HOURS }} ชั่วโมง</li>
                 </ul>
                 @if ($claimCount > 0 && $status === 'studying')
-                    <p class="mt-3 rounded-2xl bg-amber-50 p-4 font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">คุณมีเขตที่จองไว้แล้ว {{ number_format($claimCount) }} อำเภอ ระบบจะเริ่มจับเวลาทันทีที่เรียนและสอบผ่านครบ</p>
+                    <p class="mt-3 rounded-2xl bg-amber-50 p-4 font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">คุณมีเขตที่จองไว้แล้ว {{ number_format($claimCount) }} อำเภอ บิลในเขตเริ่มนับแล้ว ไม่ต้องรอสอบผ่าน</p>
                 @endif
                 @if ($canOpenMap)
                     <a href="{{ route('user.zone-map.index', ['view' => 'book']) }}" class="{{ $soft }} mt-4 w-full sm:w-auto"><i class="fa-solid fa-map text-amber-600 dark:text-amber-300" aria-hidden="true"></i> เปิดแผนที่เขต</a>

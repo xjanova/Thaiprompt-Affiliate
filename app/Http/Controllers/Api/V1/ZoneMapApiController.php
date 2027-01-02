@@ -293,7 +293,7 @@ class ZoneMapApiController extends Controller
             return $this->fail('NOTHING_RELEASED', 'ไม่มีพื้นที่ของคุณในรายการที่เลือก', 422);
         }
 
-        return $this->ok(['released' => $released], 'ยกเลิกการจอง '.count($released).' อำเภอแล้ว');
+        return $this->ok(['released' => $released], 'ยกเลิกการจอง '.count($released).' อำเภอแล้ว '.$this->zones->rebookNote());
     }
 
     /**

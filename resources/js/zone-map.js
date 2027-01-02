@@ -78,6 +78,7 @@ function zoneMap(cfg) {
         claims: {},
         total: 928,
         maxClaims: 150,
+        rebookHours: 24,
         palette: [],
         level: 'country', // country | region | province
         region: null,
@@ -434,6 +435,7 @@ function zoneMap(cfg) {
             this.claims = d.claims || {};
             this.total = d.total;
             this.maxClaims = d.max_claims;
+            this.rebookHours = d.rebook_hours;
             this.palette = d.palette;
             if (this.myManager && !this.profileForm.display_name) {
                 this.profileForm.display_name = this.myManager.name;
@@ -1005,7 +1007,7 @@ function zoneMap(cfg) {
 
         async releaseCodes(codes, label) {
             if (this.busy || !codes.length) return;
-            if (!window.confirm('ยืนยันยกเลิกการจอง ' + label + ' ?\nพื้นที่จะกลับเป็น "ว่าง" และคนอื่นจองได้ทันที')) return;
+            if (!window.confirm('ยืนยันยกเลิกการจอง ' + label + ' ?\nพื้นที่จะกลับเป็น "ว่าง" และคนอื่นจองได้ทันที\nคุณจองอำเภอเดิมซ้ำไม่ได้ ' + this.rebookHours + ' ชั่วโมง')) return;
             this.busy = true;
             try {
                 const r = await api(this.cfg.urls.claim, { method: 'DELETE', body: { codes } });
@@ -1115,7 +1117,7 @@ function zoneMap(cfg) {
         // items = { รหัสอำเภอ: ไอดีผู้จองที่เห็นอยู่ } — เปลี่ยนมือไปแล้ว server จะไม่ยกเลิกให้
         async adminRelease(items, label) {
             if (this.busy || !this.cfg.superAdmin || !Object.keys(items).length) return;
-            if (!window.confirm('ยืนยันยกเลิกการจอง ' + label + ' ?\nพื้นที่จะกลับเป็น "ว่าง" และคนอื่นจองได้ทันที')) return;
+            if (!window.confirm('ยืนยันยกเลิกการจอง ' + label + ' ?\nพื้นที่จะกลับเป็น "ว่าง" และคนอื่นจองได้ทันที\nคนเดิมจองอำเภอเดิมซ้ำเองไม่ได้ ' + this.rebookHours + ' ชั่วโมง')) return;
             this.busy = true;
             try {
                 const r = await api(this.cfg.urls.adminClaims, { method: 'DELETE', body: { items } });

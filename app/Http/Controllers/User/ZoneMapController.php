@@ -313,7 +313,7 @@ class ZoneMapController extends Controller
         return response()->json([
             'success' => $released !== [],
             'released' => $released,
-            'message' => $released !== [] ? 'ยกเลิกการจอง '.count($released).' อำเภอแล้ว' : 'ไม่มีพื้นที่ของคุณในรายการที่เลือก',
+            'message' => $released !== [] ? 'ยกเลิกการจอง '.count($released).' อำเภอแล้ว '.$this->zones->rebookNote() : 'ไม่มีพื้นที่ของคุณในรายการที่เลือก',
         ]);
     }
 
