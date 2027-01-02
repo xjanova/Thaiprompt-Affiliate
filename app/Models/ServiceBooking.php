@@ -669,6 +669,18 @@ class ServiceBooking extends Model
     }
 
     /**
+     * ช่างใช้เวลาตอบกี่นาทีนับจากที่ระบบแจ้งงาน
+     *
+     * 🐛 (2027-01-02) เดิมเขียน now()->diffInMinutes(เวลาแจ้ง) ซึ่ง Carbon 3 คืนค่าติดลบ → เวลาตอบเฉลี่ยของช่างเพี้ยน
+     */
+    private function minutesSinceProviderNotified(): int
+    {
+        return $this->provider_notified_at
+            ? max(0, (int) round($this->provider_notified_at->diffInMinutes(now())))
+            : 0;
+    }
+
+    /**
      * Provider รับงาน
      */
     public function acceptByProvider(?string $notes = null): void
@@ -678,9 +690,7 @@ class ServiceBooking extends Model
             throw new \Exception('งานนี้ไม่อยู่ในสถานะที่รับได้แล้ว ('.$this->status_text.')');
         }
 
-        $responseMinutes = $this->provider_notified_at
-            ? now()->diffInMinutes($this->provider_notified_at)
-            : 0;
+        $responseMinutes = $this->minutesSinceProviderNotified();
 
         $this->update([
             'provider_accepted_at' => now(),
@@ -712,9 +722,7 @@ class ServiceBooking extends Model
             throw new \Exception('งานนี้ไม่อยู่ในสถานะที่ปฏิเสธได้แล้ว ('.$this->status_text.')');
         }
 
-        $responseMinutes = $this->provider_notified_at
-            ? now()->diffInMinutes($this->provider_notified_at)
-            : 0;
+        $responseMinutes = $this->minutesSinceProviderNotified();
 
         $this->update([
             'provider_rejected_at' => now(),

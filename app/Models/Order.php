@@ -706,11 +706,16 @@ class Order extends Model implements RiderDeliverable
      * ปิดออเดอร์ตามที่ผู้ซื้อยืนยันรับของ (ผู้เรียกล็อกแถว + ตรวจ canConfirmReceived แล้ว)
      *
      * ยังไม่เคยบันทึกเวลาส่งถึง → ใช้เวลาที่ผู้ซื้อยืนยัน (วันพักเงินร้านนับจากตรงนี้)
+     *
+     * 🐛 (2027-01-02) เดิมไม่แจ้งร้าน — ร้านที่ส่งของเองไม่รู้เลยว่าลูกค้าได้ของและออเดอร์สำเร็จแล้ว
      */
     public function confirmReceivedByBuyer(): void
     {
         $this->delivered_at ??= now();
         $this->markAsCompleted();
+
+        // ส่งหลัง commit และครั้งเดียวต่อออเดอร์ (notifySellers จัดการให้)
+        app(ShopOrderNotifier::class)->notifySellers($this, 'buyer_received');
     }
 
     /**
