@@ -32,6 +32,25 @@ export class SoundMeter {
         return Math.min(1, peak);
     }
 
+    /** เสียงเตือนสั้น ๆ เบา ๆ: hand = ยกมือ (ขึ้นสูง) · door = มีคนรอหน้าห้อง (ลงต่ำ) */
+    chime(kind) {
+        this.#ctx ??= new AudioContext();
+        const ctx = this.#ctx;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        (kind === 'door' ? [784, 587] : [659, 880]).forEach((hz, i) => {
+            const at = ctx.currentTime + i * .16;
+            const tone = ctx.createOscillator();
+            const gain = ctx.createGain();
+            tone.frequency.value = hz;
+            gain.gain.setValueAtTime(0, at);
+            gain.gain.linearRampToValueAtTime(.09, at + .015);
+            gain.gain.exponentialRampToValueAtTime(.0001, at + .45);
+            tone.connect(gain).connect(ctx.destination);
+            tone.start(at);
+            tone.stop(at + .5);
+        });
+    }
+
     close() {
         this.#inputs.forEach((input) => input.node.disconnect());
         this.#inputs.clear();

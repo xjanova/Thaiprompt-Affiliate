@@ -89,7 +89,7 @@
                     <h2>ประชุมที่จบแล้ว</h2>
                     <ul class="mtg-past">
                         @foreach ($ended as $room)
-                            <li><span>{{ $room->title }}</span><span>{{ $room->ended_at ? $day($room->ended_at, 'j M H:i') : '' }} เข้า {{ $room->joined_count }} คน</span></li>
+                            <li><span>{{ $room->title }}</span><span>{{ $room->ended_at ? $day($room->ended_at, 'j M H:i') : '' }} เข้า {{ $room->joined_count }} คน @if ($room->joined_count)<a class="mtg-names" href="{{ route('meeting.attendance', $room) }}">โหลดรายชื่อ</a>@endif</span></li>
                         @endforeach
                     </ul>
                 </section>

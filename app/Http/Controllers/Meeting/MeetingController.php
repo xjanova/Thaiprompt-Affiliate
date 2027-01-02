@@ -126,6 +126,8 @@ class MeetingController extends Controller
                 ],
                 'host' => $room->host ? $this->meetings->displayName($room->host) : '',
                 'startsAt' => $room->starts_at?->locale('th')->translatedFormat('j M').($room->starts_at ? ' '.$room->starts_at->format('H:i').' น.' : ''),
+                // เหลืออีกกี่วินาทีถึงเวลานัด (นับจากเวลาเซิร์ฟเวอร์ นาฬิกาเครื่องผู้ใช้เพี้ยนก็ไม่ผิด)
+                'opensIn' => $room->starts_at ? max(0, $room->starts_at->timestamp - now()->timestamp) : 0,
                 'slidesMaxMb' => (int) round(config('meeting.slides_max_kb') / 1024),
             ],
         ]);
@@ -371,6 +373,26 @@ class MeetingController extends Controller
         }
 
         return $request->expectsJson() ? response()->json(['ok' => true]) : redirect()->route('meeting.index');
+    }
+
+    /** รายชื่อผู้เข้าประชุมเป็นไฟล์ CSV (เปิดใน Excel หรือ Google Sheets ได้) เฉพาะหัวห้อง */
+    public function attendance(Request $request, MeetingRoom $room): Response
+    {
+        abort_unless((int) $room->host_id === (int) $request->user()->id, 403, 'เฉพาะหัวห้องเท่านั้น');
+        $roles = ['host' => 'หัวห้อง', 'cohost' => 'ผู้ช่วยหัวห้อง'];
+        // ชื่อที่ขึ้นต้นด้วยเครื่องหมายสูตร Excel จะรันเป็นสูตร จึงนำหน้าด้วย '
+        $cell = fn (string $text) => '"'.str_replace('"', '""', preg_match('/^[=+\-@\t\r]/', $text) ? "'".$text : $text).'"';
+        $rows = $room->participants()->with('user')->whereNotNull('joined_at')->orderBy('joined_at')->get()
+            ->map(fn (MeetingParticipant $p, int $i) => implode(',', [
+                $i + 1, $cell($p->user ? $this->meetings->displayName($p->user) : 'สมาชิก'),
+                $cell($roles[$p->role] ?? 'สมาชิก'), $cell($p->joined_at->format('d/m/Y H:i')),
+            ]));
+
+        return response("\u{FEFF}".$rows->prepend('ลำดับ,ชื่อ,หน้าที่,เข้าครั้งแรก')->implode("\r\n")."\r\n", 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="meeting-'.$room->code.'.csv"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /** รหัสของเครื่องที่เรียกมา (หน้าเว็บสุ่มเก็บไว้ในเครื่อง) — รูปแบบผิด = ถือว่าไม่ได้ส่ง */
