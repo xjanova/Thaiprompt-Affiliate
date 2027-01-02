@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\BrandErrand;
 use App\Models\ClassroomAttempt;
 use App\Models\ClassroomCourse;
 use App\Models\ClassroomEnrollment;
 use App\Models\ClassroomLesson;
 use App\Models\ClassroomLessonProgress;
 use App\Models\FreshMarketOrder;
+use App\Models\Order;
 use App\Models\Setting;
 use App\Models\ZoneClaim;
 use App\Models\ZoneManagerAppointment;
@@ -23,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  * 0. กดเข้ารับการสอบเป็นผู้จัดการเขต (ZoneManagerCandidate) — ไม่กดไม่บันทึกผล
  * 1. เรียนจบทุกบทของหลักสูตรที่ต้องรู้
  * 2. สอบผ่านทุกหลักสูตรที่ต้องรู้ → ได้สิทธิ์จองเขต
- * 3. บิลในอำเภอที่จองไว้ ลูกค้าจ่ายสำเร็จแล้ว ต้องครบจำนวน — นับทันทีตั้งแต่จองอำเภอนั้น ไม่รอสมัครหรือสอบผ่าน (เจ้าของสั่ง 2027-01-02)
+ * 3. บิลในอำเภอที่จองไว้ ที่ไรเดอร์ส่งเสร็จแล้ว ต้องครบจำนวน — นับทันทีตั้งแต่จองอำเภอนั้น ไม่รอสมัครหรือสอบผ่าน (เจ้าของสั่ง 2027-01-02)
  * 4. ต้องครบก่อนวันกำหนด (deadline) ไม่ทัน = ระบบปล่อยเขตคืนเอง (ZoneMapService::releaseOverdue)
  *
  * บังคับตอนเพิ่มผู้จัดการเขตคนใหม่ (หน้าแบ่ง GP) และตอนออกหนังสือแต่งตั้ง
@@ -406,7 +408,7 @@ class ZoneManagerQualification
                 $missing[] = 'ยังสอบไม่ผ่าน '.count($unexamined).' หลักสูตร ('.implode(', ', $unexamined).')';
             }
             if ($count < $minBills) {
-                $missing[] = 'บิลที่ลูกค้าจ่ายแล้วในเขต '.number_format($count).' จาก '.number_format($minBills).' บิล'.($status === self::EXPIRED ? ' (หมดเวลาแล้ว)' : '');
+                $missing[] = 'บิลที่ไรเดอร์ส่งเสร็จในเขต '.number_format($count).' จาก '.number_format($minBills).' บิล'.($status === self::EXPIRED ? ' (หมดเวลาแล้ว)' : '');
             }
 
             $out[$userId] = [
@@ -476,84 +478,57 @@ class ZoneManagerQualification
     }
 
     /**
-     * จำนวนบิลที่ลูกค้าจ่ายสำเร็จ ในอำเภอที่แต่ละคนจองอยู่ สั่งหลังจองอำเภอนั้นและก่อนหมดเวลา (ไม่ต้องรอสมัครหรือสอบผ่าน)
+     * จำนวนบิลที่ไรเดอร์ส่งเสร็จแล้ว ในอำเภอที่แต่ละคนจองอยู่ สั่งหลังจองอำเภอนั้นและก่อนหมดเวลา (ไม่ต้องรอสมัครหรือสอบผ่าน)
      *
-     * - เจ้าของสั่ง 2026-12-30: บิลสำเร็จ = ลูกค้าจ่ายสำเร็จ ไม่ต้องรอพ้นช่วงคืนสินค้า (เงินปันผลยังแบ่งตามรอบเดิม)
-     *   ออเดอร์จำอำเภอของร้านไว้ตั้งแต่ตอนสั่ง จึงนับได้แม้ร้านยังไม่เสีย GP · ยกเลิกหรือคืนเงินแล้วไม่นับ
-     * - ค่าเที่ยว ค่าหิ้ว งานบริการ และร้านเคลื่อนที่ รู้อำเภอจริงตอนแบ่งเงิน จึงนับจากแถวหัวด้วย
-     * - ใช้แถวหัวของการแบ่งเงิน (ตัวเดียวกับ KeymanZoneReport) — บิลที่คืนเงินแล้วไม่นับ
-     * - นับได้ก่อนได้รับอนุมัติ: แถวหัวจำอำเภอไว้เสมอ แม้ตอนนั้นส่วนแบ่งเข้ากระเป๋ากลาง
-     * - ออเดอร์ที่ไรเดอร์ส่งมี 2 แถว (GP + ค่าเที่ยว) เลขออเดอร์เดียวกัน = 1 บิล
+     * - เจ้าของสั่ง 2027-01-02: นับเฉพาะงานที่ไรเดอร์ส่งสำเร็จ — ลูกค้ามารับเอง ส่งพัสดุ ส่งของด่วนโดยช่าง และงานบริการ ไม่นับ
+     * - 1 ออเดอร์ = 1 บิล แม้เรียกไรเดอร์ใหม่หลายงาน · ยกเลิกหรือคืนเงินแล้วไม่นับ
+     * - 1 บิลอยู่อำเภอเดียว: อำเภอที่ใช้แบ่งค่าเที่ยว (ร้านเคลื่อนที่ = จุดที่ไรเดอร์รับของจริง)
+     *   ยังไม่ได้แบ่ง = อำเภอของร้านที่จำไว้ตอนสั่ง · งานฝากซื้อและงานที่ไม่มีออเดอร์รู้อำเภอตอนแบ่งค่าเที่ยว
      *
      * @param  array<int, int>  $userIds
      * @return array<int, int> user_id => จำนวนบิล
      */
     public function billCounts(array $userIds): array
     {
-        $bills = $this->bills($userIds, 'gp_split_orders', 'orders', 'order_id')->selectRaw('c.user_id, o.order_number as bill')
-            ->union($this->bills($userIds, 'fresh_market_gp_split_orders', 'fresh_market_orders', 'fresh_market_order_id')->selectRaw('c.user_id, o.order_number as bill'));
-
-        $bills->union($this->paidOrders($userIds, 'orders', 'status', ['paid'], ['cancelled', 'refunded']))
-            ->union($this->paidOrders($userIds, 'fresh_market_orders', 'order_status', ['paid', 'released'], [FreshMarketOrder::STATUS_CANCELLED, FreshMarketOrder::STATUS_DELIVERY_FAILED]));
-
-        // ค่าเที่ยว ค่าหิ้ว งานบริการ: เลขบิลจำไว้ในแถวจ่ายเงิน · วันที่สั่งอยู่ที่ตารางงานของแต่ละแบบ
-        foreach (['trip' => 'rider_jobs', 'errand' => 'brand_errands', 'service' => 'escrow_payments'] as $type => $table) {
-            $bills->union(
-                $this->bills($userIds, 'rider_fee_splits', $table, 'source_id')
-                    ->where('g.source_type', $type)
-                    ->join('rider_fee_split_payouts as p', fn ($j) => $j->on('p.source_id', '=', 'g.source_id')->on('p.source_type', '=', 'g.source_type'))
-                    ->selectRaw('c.user_id, p.order_number as bill')
-            );
+        $since = ZoneClaim::query()->whereIn('user_id', $userIds)->min('created_at');
+        if ($since === null) {
+            return [];
         }
 
-        return DB::query()->fromSub($bills, 'b')->groupBy('user_id')
-            ->selectRaw('user_id, COUNT(DISTINCT bill) as n')->pluck('n', 'user_id')
+        return DB::table((new ZoneClaim)->getTable().' as c')
+            ->leftJoin((new ZoneManagerCandidate)->getTable().' as k', 'k.user_id', '=', 'c.user_id')
+            ->joinSub($this->riderDeliveries((string) $since), 'o', 'o.amp_code', '=', 'c.amp_code')
+            ->whereIn('c.user_id', $userIds)
+            ->whereColumn('o.ordered_at', '>=', 'c.created_at')
+            // ยังไม่เริ่มรอบ = ยังไม่มีวันหมดเวลา · รอบใหม่ไม่นับบิลรอบก่อนเอง: เขตของรอบที่ไม่ผ่านถูกปล่อย ต้องจองใหม่
+            ->where(fn ($q) => $q->whereNull('k.trial_ends_at')->orWhereColumn('o.ordered_at', '<=', 'k.trial_ends_at'))
+            ->groupBy('c.user_id')
+            ->selectRaw('c.user_id, COUNT(DISTINCT o.bill) as n')->pluck('n', 'user_id')
             ->map(fn ($n) => (int) $n)->all();
     }
 
     /**
-     * การจองของคนกลุ่มนี้ × ออเดอร์ที่ลูกค้าจ่ายสำเร็จของร้านในอำเภอนั้น
-     *
-     * @param  array<int, int>  $userIds
-     * @param  array<int, string>  $paid  payment_status ที่ถือว่าจ่ายแล้ว
-     * @param  array<int, string>  $dead  สถานะออเดอร์ที่ไม่นับ
+     * งานที่ไรเดอร์ส่งสำเร็จ พร้อมอำเภอและเวลาที่ลูกค้าสั่ง (งานสร้างหลังออเดอร์เสมอ จึงกรองด้วยวันจองเขตแรกได้)
      */
-    private function paidOrders(array $userIds, string $table, string $statusColumn, array $paid, array $dead): Builder
+    private function riderDeliveries(string $since): Builder
     {
-        return $this->inTrial(DB::table((new ZoneClaim)->getTable().' as c')
-            ->leftJoin((new ZoneManagerCandidate)->getTable().' as k', 'k.user_id', '=', 'c.user_id')
-            ->join($table.' as o', 'o.zone_amp_code', '=', 'c.amp_code')
-            ->whereIn('c.user_id', $userIds)
-            ->whereIn('o.payment_status', $paid)
-            ->whereNotIn('o.'.$statusColumn, $dead)
-            ->whereNull('o.deleted_at'))
-            ->selectRaw('c.user_id, o.order_number as bill');
-    }
-
-    /**
-     * สั่งหลังจองอำเภอนั้น และก่อนหมดเวลาของรอบ (ยังไม่เริ่มรอบ = ยังไม่มีวันหมดเวลา)
-     *
-     * รอบใหม่ไม่นับบิลรอบก่อนเอง: เขตของรอบที่ไม่ผ่านถูกปล่อย ต้องจองใหม่
-     */
-    private function inTrial(Builder $query): Builder
-    {
-        return $query->whereColumn('o.created_at', '>=', 'c.created_at')
-            ->where(fn ($q) => $q->whereNull('k.trial_ends_at')->orWhereColumn('o.created_at', '<=', 'k.trial_ends_at'));
-    }
-
-    /**
-     * การจองของคนกลุ่มนี้ × บิลที่แบ่งเงินแล้วในอำเภอนั้น
-     *
-     * @param  array<int, int>  $userIds
-     */
-    private function bills(array $userIds, string $header, string $source, string $key): Builder
-    {
-        return $this->inTrial(DB::table((new ZoneClaim)->getTable().' as c')
-            ->leftJoin((new ZoneManagerCandidate)->getTable().' as k', 'k.user_id', '=', 'c.user_id')
-            ->join($header.' as g', 'g.zone_amp_code', '=', 'c.amp_code')
-            ->join($source.' as o', 'o.id', '=', 'g.'.$key)
-            ->whereIn('c.user_id', $userIds)
-            ->whereNotNull('g.zone_amount')
-            ->whereNull('g.zone_reversed_at'));
+        return DB::table('rider_jobs as j')
+            ->leftJoin('rider_fee_splits as g', fn ($q) => $q->on('g.source_id', '=', 'j.id')->where('g.source_type', 'trip'))
+            ->leftJoin('orders as so', fn ($q) => $q->on('so.id', '=', 'j.source_id')->where('j.source_type', (new Order)->getMorphClass()))
+            ->leftJoin('fresh_market_orders as fo', fn ($q) => $q->on('fo.id', '=', 'j.source_id')->where('j.source_type', (new FreshMarketOrder)->getMorphClass()))
+            ->leftJoin('brand_errands as be', fn ($q) => $q->on('be.id', '=', 'j.source_id')->where('j.source_type', (new BrandErrand)->getMorphClass()))
+            ->where('j.status', 'completed')
+            ->whereNull('j.deleted_at')
+            ->where('j.created_at', '>=', $since)
+            ->whereNull('g.zone_reversed_at')
+            ->where(fn ($q) => $q->whereNull('so.id')->orWhere(fn ($o) => $o->whereNull('so.deleted_at')
+                ->where('so.payment_status', 'paid')->whereIn('so.status', ['delivered', 'completed'])))
+            ->where(fn ($q) => $q->whereNull('fo.id')->orWhere(fn ($o) => $o->whereNull('fo.deleted_at')
+                ->whereIn('fo.payment_status', ['paid', 'released'])
+                ->whereIn('fo.order_status', [FreshMarketOrder::STATUS_DELIVERED, FreshMarketOrder::STATUS_COMPLETED])))
+            ->where(fn ($q) => $q->whereNull('be.id')->orWhere('be.payment_status', '!=', 'refunded'))
+            ->selectRaw("COALESCE(g.zone_amp_code, so.zone_amp_code, fo.zone_amp_code) as amp_code,
+                COALESCE(so.created_at, fo.created_at, be.created_at, j.created_at) as ordered_at,
+                COALESCE(CONCAT(j.source_type, '#', j.source_id), CONCAT('job#', j.id)) as bill");
     }
 }
