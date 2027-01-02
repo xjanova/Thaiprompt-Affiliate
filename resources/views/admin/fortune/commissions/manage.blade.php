@@ -143,7 +143,7 @@
                         @forelse($commissions as $c)
                             <tr>
                                 <td data-label="เลือก"><input type="checkbox" class="tr-check" :value="{{ $c->id }}" x-model="selectedIds" aria-label="เลือกรายการ {{ $c->id }}"></td>
-                                <td data-label="ผู้รับ"><span>{{ Str::limit($c->user?->name ?? '—', 24) }}<span class="sub">{{ Str::limit($c->user?->email ?? '', 28) }}</span></span></td>
+                                <td data-label="ผู้รับ"><x-royal.fortune-recipient :commission="$c" /></td>
                                 <td data-label="จากผู้ใช้">{{ Str::limit($c->fromUser?->name ?? '—', 24) }}</td>
                                 <td data-label="ชั้น"><span class="tr-pill">L{{ $c->level }}</span></td>
                                 <td data-label="จำนวน" class="num"><b>฿{{ number_format($c->amount, 2) }}</b></td>

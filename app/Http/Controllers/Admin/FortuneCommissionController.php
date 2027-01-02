@@ -111,6 +111,8 @@ class FortuneCommissionController extends Controller
                     'amount_paid' => $commission->reading->amount_paid,
                     'created_at' => $commission->reading->created_at?->format('d/m/Y H:i'),
                 ] : null,
+                'recipient_name' => $commission->recipient_name,
+                'central_reason' => $commission->central_reason,
                 'level' => $commission->level,
                 'level_name' => $commission->level_name,
                 'commission_type' => $commission->commission_type,
@@ -269,7 +271,7 @@ class FortuneCommissionController extends Controller
                 fputcsv($file, [
                     $c->id,
                     $c->created_at?->format('Y-m-d H:i:s'),
-                    $c->user?->name ?? '-',
+                    $c->recipient_name,
                     $c->user?->email ?? '-',
                     $c->fromUser?->name ?? '-',
                     $c->fortune_reading_id,
