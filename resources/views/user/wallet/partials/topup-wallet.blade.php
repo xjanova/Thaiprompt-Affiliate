@@ -7,6 +7,6 @@
                 <option value="{{ $type }}" @selected(old('wallet', $wallet->type) === $type)>{{ $label }}</option>
             @endforeach
         </select>
-        <span class="nvm-help">เลือกให้ถูกใบ เพราะเงินย้ายข้ามกระเป๋าภายหลังไม่ได้</span>
+        <span class="nvm-help">เลือกให้ถูกใบ เพราะย้ายเงินออกจากกระเป๋าส่วนตัวไปใบอื่นไม่ได้ และย้ายเข้ากระเป๋าส่วนตัวมีค่าธรรมเนียม</span>
     </div>
 @endif

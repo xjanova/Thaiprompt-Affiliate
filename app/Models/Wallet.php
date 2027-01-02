@@ -24,7 +24,7 @@ class Wallet extends Model
     /** กระเป๋าไรเดอร์: ค่าส่ง ค่าหิ้ว เงินประกัน และเงินเก็บปลายทาง (COD) ที่ต้องนำส่ง */
     public const TYPE_RIDER = 'rider';
 
-    /** ทุกชนิด — เงินของแต่ละใบย้ายหากันไม่ได้ (เจ้าของสั่ง 2026-12-25) */
+    /** ทุกชนิด — ย้ายได้ทางเดียวคือเข้ากระเป๋าส่วนตัว มีค่าธรรมเนียม (OwnWalletTransferService · เจ้าของสั่ง 2027-01-02) */
     public const TYPES = [self::TYPE_PERSONAL, self::TYPE_MARKET, self::TYPE_SHOP, self::TYPE_RIDER];
 
     /** ชื่อกระเป๋าที่ผู้ใช้เห็น (ลำดับนี้ = ลำดับการ์ด) */

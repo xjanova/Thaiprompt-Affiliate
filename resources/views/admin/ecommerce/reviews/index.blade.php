@@ -20,6 +20,8 @@
 
 <div class="space-y-4 md:space-y-5">
 
+    @include('admin.ecommerce.reviews.tabs', ['active' => 'product'])
+
     <section class="tr-card tr-card !p-0 !overflow-hidden">
         <x-royal.toolbar :action="route('admin.ecommerce.reviews.index')" search="search" placeholder="ข้อความรีวิวหรือชื่อสินค้า">
             <select aria-label="คะแนน" name="rating" class="tr-select">

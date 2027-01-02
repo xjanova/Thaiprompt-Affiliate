@@ -298,11 +298,14 @@ class WalletService
     /**
      * เขียนรายการย้ายเงินคู่เข้า-ออก พร้อมที่มาของเงิน (ล็อกทั้งสองใบเรียงตาม id)
      *
+     * ⚠️ ไม่ตรวจ PIN หนี้ และเงินนำส่ง COD — สมาชิกย้ายเองต้องผ่าน OwnWalletTransferService เท่านั้น
+     *
      * @param  array<string, int>  $sources  ที่มา → สตางค์
+     * @param  array<string, mixed>  $extra  metadata เพิ่มเติม
      */
-    private function writeOwnMove(Wallet $from, Wallet $to, float $amount, array $sources, string $description): WalletTransaction
+    public function writeOwnMove(Wallet $from, Wallet $to, float $amount, array $sources, string $description, array $extra = []): WalletTransaction
     {
-        return DB::transaction(function () use ($from, $to, $amount, $sources, $description) {
+        return DB::transaction(function () use ($from, $to, $amount, $sources, $description, $extra) {
             $locked = Wallet::whereIn('id', [$from->id, $to->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $from = $locked[$from->id];
             $to = $locked[$to->id];
@@ -311,7 +314,7 @@ class WalletService
                 throw new \DomainException('ยอดใน'.$from->type_label.'ไม่พอ มีอยู่ '.number_format((float) $from->balance, 2).' บาท');
             }
 
-            $write = function (Wallet $wallet, Wallet $other, string $type, float $signed) use ($amount, $sources, $description) {
+            $write = function (Wallet $wallet, Wallet $other, string $type, float $signed) use ($amount, $sources, $description, $extra) {
                 $before = round((float) $wallet->balance, 2);
                 $after = round($before + $signed, 2);
                 $row = WalletTransaction::create([
@@ -327,7 +330,7 @@ class WalletService
                     'reference_id' => $other->id,
                     'related_wallet_id' => $other->id,
                     'status' => 'completed',
-                    'metadata' => ['sources' => $sources],
+                    'metadata' => $extra + ['sources' => $sources],
                     'completed_at' => now(),
                 ]);
                 $total = $signed > 0 ? 'total_income' : 'total_expense';
@@ -779,7 +782,7 @@ class WalletService
     private function assertPersonalTransfer(Wallet $from, Wallet $to): void
     {
         if (! $from->isPersonal() || ! $to->isPersonal()) {
-            throw new Exception('โอนได้เฉพาะระหว่างกระเป๋าส่วนตัวเท่านั้น กระเป๋าร้านค้าและกระเป๋าไรเดอร์ใช้การถอนเข้าบัญชี');
+            throw new Exception('โอนได้เฉพาะระหว่างกระเป๋าส่วนตัวเท่านั้น เงินในกระเป๋าร้านค้าและกระเป๋าไรเดอร์ให้ย้ายเข้ากระเป๋าส่วนตัวก่อน หรือถอนเข้าบัญชี');
         }
     }
 

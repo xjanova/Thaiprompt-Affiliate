@@ -28,7 +28,7 @@ class EvePageMapTest extends TestCase
         'taladsod.seller.order-alerts', 'taladsod.seller.presence', 'taladsod.login-continue',
         'seller.pos.search-products', 'seller.qr-scanner',
         'seller.analytics.system-monitoring', 'seller.analytics.system-monitoring.api-metrics', 'seller.analytics.system-monitoring.api-info',
-        'cart.count', 'cart.mini', 'user.zone-map.data', 'user.wallet.withdraw.preview', 'user.wallet.balance-ajax',
+        'cart.count', 'cart.mini', 'user.zone-map.data', 'user.wallet.withdraw.preview', 'user.wallet.move.preview', 'user.wallet.balance-ajax',
         'user.crypto-wallet.prices', 'user.notifications.unread', 'user.notifications.immediate',
         'user.ranks.widget-data', 'user.ranks.id-card.photo', 'user.business-card.photo', 'user.mlm.genealogy-data',
         'user.fortune-referral.tree-data', 'user.video-coins.balance-ajax', 'user.rider.card.photo', 'user.rider.live', 'user.rider-moved', 'user.favorite-riders.data',

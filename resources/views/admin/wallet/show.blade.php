@@ -433,7 +433,7 @@
                                     <input id="transfer_amount" type="text" inputmode="decimal" name="amount" x-model.trim="transfer.amount" autocomplete="off" class="tr-input tr-num" placeholder="0.00">
                                 </div>
                                 <p class="tr-help">ยอดคงเหลือ: ฿<span x-text="fmt(balance)"></span></p>
-                                <p x-show="transfer.to && transfer.to.user_id === {{ (int) $wallet->user_id }}" class="tr-help !text-tr-danger">ปลายทางเป็นกระเป๋าอีกใบของคนเดียวกัน — สมาชิกย้ายเงินข้ามใบเองไม่ได้ ใช้เฉพาะตอนแก้เงินที่เข้าผิดกระเป๋า</p>
+                                <p x-show="transfer.to && transfer.to.user_id === {{ (int) $wallet->user_id }}" class="tr-help !text-tr-danger">ปลายทางเป็นกระเป๋าอีกใบของคนเดียวกัน — สมาชิกย้ายเข้ากระเป๋าส่วนตัวเองได้ (มีค่าธรรมเนียม) ตรงนี้ใช้เฉพาะตอนแก้เงินที่เข้าผิดกระเป๋า</p>
                             </div>
                             <div>
                                 <label for="transfer_reason" class="tr-label">เหตุผล <span class="req">*</span></label>

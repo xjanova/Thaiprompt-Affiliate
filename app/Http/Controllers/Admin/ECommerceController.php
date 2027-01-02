@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\OrderMessage;
 use App\Models\OrderTrackingHistory;
 use App\Models\Product;
@@ -12,6 +11,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductImage;
 use App\Models\ProductReview;
 use App\Models\ShippingProvider;
+use App\Models\StoreRating;
 use App\Models\User;
 use App\Services\Analytics\EcommerceAnalytics;
 use App\Services\Analytics\SalesBySource;
@@ -1267,6 +1267,20 @@ class ECommerceController extends Controller
      */
     public function reviews(Request $request)
     {
+        // ⭐ แท็บรีวิวร้าน (store_ratings) — ดูอย่างเดียว ร้านเป็นคนตอบเอง
+        if ($request->query('type') === 'store') {
+            $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
+            $ratings = StoreRating::with(['store', 'user'])
+                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('comment', 'like', "%{$search}%")
+                    ->orWhereHas('store', fn ($s) => $s->where('store_name', 'like', "%{$search}%"))))
+                ->when($request->filled('rating'), fn ($q) => $q->where('rating', (int) $request->query('rating')))
+                ->latest('id')
+                ->paginate(20)
+                ->withQueryString();
+
+            return view('admin.ecommerce.reviews.stores', compact('ratings'));
+        }
+
         $query = ProductReview::with(['product', 'user']);
 
         // Search

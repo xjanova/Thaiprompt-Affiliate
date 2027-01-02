@@ -42,6 +42,16 @@ class WithdrawalTaxService
     }
 
     /**
+     * แยกยอดที่จะย้ายออกตามสัดส่วนที่มาของเงินในกระเป๋าตอนนี้ (ที่มา → สตางค์)
+     *
+     * @return array<string, int>
+     */
+    public function sourcesFor(Wallet $wallet, float $amount): array
+    {
+        return $this->split($this->satang($amount), $this->balancesInSatang($wallet));
+    }
+
+    /**
      * คิดภาษีของยอดถอนนี้จากที่มาของเงินในกระเป๋าตอนนี้
      */
     public function quote(Wallet $wallet, float $amount): WithdrawalTaxQuote

@@ -319,7 +319,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/withdraw', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'withdraw'])
                 ->middleware(['throttle:5,1,api-withdraw', 'idempotency'])
                 ->name('api.v1.wallet.withdraw');
-            // ย้ายเงินระหว่างกระเป๋าของตัวเอง — ปิดแล้ว ตอบ MOVE_CLOSED ให้แอปรุ่นเก่า
+            // ย้ายเงินเข้ากระเป๋าส่วนตัวทำบนเว็บ — ตอบ MOVE_CLOSED ให้แอปรุ่นเก่าที่ไม่แสดงค่าธรรมเนียม
             Route::post('/move', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'move'])
                 ->middleware(['throttle:10,1,api-wallet-move', 'idempotency'])
                 ->name('api.v1.wallet.move');
