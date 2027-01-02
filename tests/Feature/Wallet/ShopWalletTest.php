@@ -44,49 +44,78 @@ class ShopWalletTest extends WithdrawalTaxTestCase
         $this->assertSame(2, WalletTransaction::where('user_id', $user->id)->where('reference_type', WalletIncomeSource::OWN_TRANSFER)->count());
     }
 
-    public function test_own_wallet_moves_into_the_personal_wallet_with_the_cash_withdrawal_fee(): void
+    public function test_every_move_into_the_personal_wallet_pays_the_fee_whatever_the_amount(): void
     {
-        // ค่าถอนเงินสดตามที่ใช้จริง: ต่ำกว่า 1,000 ฟรี ตั้งแต่ 1,000 คิด 10 บาท
+        // ค่าถอนเงินสดตามที่ใช้จริง: ต่ำกว่า 1,000 ฟรี ตั้งแต่ 1,000 คิด 10 บาท — การย้ายไม่มียอดฟรี
         $this->settings(['withdrawal_fee_type' => 'fixed', 'withdrawal_fee_amount' => 10, 'withdrawal_fee_free_below' => 1000]);
         $user = $this->member(100);
         $service = app(WalletService::class);
         $moves = app(OwnWalletTransferService::class);
         $this->shopSale($user, $service->getOrCreateShopWallet($user), 2000);
         $service->deposit($service->getOrCreateMarketWallet($user), 500, 'ยอดขายตลาด', 'fresh_market_payout', 1);
+        $income = (float) $this->wallet($user)->total_income;
 
         $this->actingAs($user)->get(route('user.wallet.index', ['move' => 'shop']))->assertOk()
-            ->assertSee('ย้ายเข้าส่วนตัว')->assertSee('id="own-move"', false);
+            ->assertSee('ย้ายเข้าส่วนตัว')->assertSee('id="own-move"', false)->assertSee('ค่าธรรมเนียม 10 บาท ทุกครั้งที่ย้าย ไม่ว่ายอดเท่าใด');
 
-        // ต่ำกว่า 1,000 ฟรี
-        $this->getJson(route('user.wallet.move.preview', ['move_from' => 'shop', 'move_amount' => 800]))
-            ->assertOk()->assertJsonPath('data.fee', 0)->assertJsonPath('data.can_submit', true);
-        $this->post(route('user.wallet.move'), ['move_from' => 'shop', 'move_amount' => 800, 'move_expected_net' => 800])
+        $this->getJson(route('user.wallet.move.preview', ['move_from' => 'shop', 'move_amount' => 50]))
+            ->assertOk()->assertJsonPath('data.fee', 10)->assertJsonPath('data.net_amount', 40)->assertJsonPath('data.can_submit', true);
+
+        // หน้าจอเก่าที่บอกว่าฟรีต้องไม่ผ่าน
+        $this->post(route('user.wallet.move'), ['move_from' => 'shop', 'move_amount' => 50, 'move_expected_net' => 50])->assertSessionHas('error');
+        $this->assertSame([100.0, 2000.0], $this->balances($user));
+
+        $this->post(route('user.wallet.move'), ['move_from' => 'shop', 'move_amount' => 50, 'move_expected_net' => 40])
             ->assertRedirect(route('user.wallet.index'))->assertSessionHas('success');
-        $this->assertSame([900.0, 1200.0], $this->balances($user));
+        $this->assertSame([140.0, 1950.0], $this->balances($user));
 
         // กดซ้ำทันทีไม่ย้ายรอบสอง
-        $this->post(route('user.wallet.move'), ['move_from' => 'shop', 'move_amount' => 800, 'move_expected_net' => 800])->assertSessionHas('error');
-        $this->assertSame([900.0, 1200.0], $this->balances($user));
+        $this->post(route('user.wallet.move'), ['move_from' => 'shop', 'move_amount' => 50, 'move_expected_net' => 40])->assertSessionHas('error');
+        $this->assertSame([140.0, 1950.0], $this->balances($user));
 
-        // ยอดรวมทั้งรอบถึง 1,000 แล้ว แม้มาจากคนละกระเป๋า → 10 บาท หักจากยอดที่ย้าย
-        $this->assertSame(10.0, $moves->preview($user, 'market', 300)['fee']);
-        try {
-            $moves->transfer($user, 'market', 300, null, 300);
-            $this->fail('ยอดที่เห็นไม่ตรงต้องไม่ย้าย');
-        } catch (\DomainException) {
-            $this->assertSame(500.0, $service->marketBalance($user->id));
-        }
-        $this->assertSame(290.0, $moves->transfer($user, 'market', 300, null, 290)['net_amount']);
-        $this->assertSame([1190.0, 1200.0], $this->balances($user));
-        $this->assertSame(200.0, $service->marketBalance($user->id));
-        $this->assertSame(1, WalletTransaction::where('user_id', $user->id)->where('reference_type', OwnWalletTransferService::FEE_REFERENCE)->count());
-        $this->assertSame(1, PlatformTransaction::where('sub_type', 'wallet_transfer_fee')->where('amount', 10)->count(), 'ค่าธรรมเนียมต้องเข้ากระเป๋าแพลตฟอร์ม');
+        // ครั้งต่อไปเสียอีก ไม่ว่าจากใบไหนหรือยอดเท่าใด
+        $this->assertSame(10.0, $moves->transfer($user, 'market', 300, null, 290)['fee']);
+        $this->assertSame(10.0, $moves->transfer($user, 'shop', 1950, null, 1940)['fee']);
+        $this->assertSame([2370.0, 0.0], $this->balances($user));
+        $this->assertSame(3, PlatformTransaction::where('sub_type', 'wallet_transfer_fee')->where('amount', 10)->count(), 'ค่าธรรมเนียมทุกครั้งต้องเข้ากระเป๋าแพลตฟอร์ม');
 
-        // เก็บแล้วครั้งเดียวต่อรอบ
-        $this->assertSame(0.0, $moves->transfer($user, 'shop', 1200, null, 1200)['fee']);
+        // ไม่พอค่าธรรมเนียมย้ายไม่ได้
+        $this->assertFalse($moves->preview($user, 'market', 10)['can_submit']);
+        $this->assertFalse($moves->preview($user, 'market', 0.01)['can_submit']);
 
-        // ภาษีตามที่มาเดิมหลังย้าย: ขายตลาดยังถูกหักตอนถอน
-        $this->assertGreaterThan(0, app(WithdrawalService::class)->amounts($user, 2390)['tax']);
+        // ภาษีตามที่มาเดิมหลังย้าย: ขายตลาดยังถูกหักตอนถอน · ย้ายเงินตัวเองไม่ใช่รายรับ
+        $this->assertGreaterThan(0, app(WithdrawalService::class)->amounts($user, 2370)['tax']);
+        $this->assertSame($income, (float) $this->wallet($user)->fresh()->total_income);
+        $this->assertSame($income, $service->lifetimeTotals($this->wallet($user)->fresh())['income']);
+    }
+
+    public function test_own_wallet_move_needs_the_same_identity_checks_as_a_withdrawal(): void
+    {
+        $user = $this->member(100);
+        $this->shopSale($user, app(WalletService::class)->getOrCreateShopWallet($user), 200);
+        $send = fn () => $this->actingAs($user->fresh())->post(route('user.wallet.move'), ['move_from' => 'shop', 'move_amount' => 40, 'move_expected_net' => 40]);
+
+        // ร้านที่ยังไม่ยืนยันตัวตนต้องย้ายออกมาโอนต่อให้คนอื่นถอนแทนไม่ได้
+        $user->forceFill(['kyc_status' => 'not_submitted'])->save();
+        $send()->assertSessionHas('error');
+        $this->get(route('user.wallet.index', ['move' => 'shop']))->assertOk()->assertSee('กรุณายืนยันตัวตน (KYC) ก่อนย้ายเงิน')->assertDontSee('name="move_amount"', false);
+
+        $user->forceFill(['kyc_status' => 'approved', 'email' => 'line_x@thaiprompt.local'])->save();
+        $send()->assertSessionHas('error');
+        $this->assertSame([100.0, 200.0], $this->balances($user));
+
+        // กระเป๋าที่ถูกระงับ หรือมียอดค้างชำระ ย้ายหนีไม่ได้
+        $user->forceFill(['email' => 'ok.'.$user->id.'@example.com'])->save();
+        Wallet::where('user_id', $user->id)->where('type', 'shop')->update(['status' => 'suspended']);
+        $send()->assertSessionHas('error');
+        Wallet::where('user_id', $user->id)->where('type', 'shop')->update(['status' => 'active']);
+        \App\Models\WalletDebt::create(['user_id' => $user->id, 'original_amount' => 50, 'remaining_amount' => 50, 'status' => 'active', 'source_type' => 'FortuneClawback', 'source_id' => 1, 'reason' => 'ทดสอบ']);
+        $send()->assertSessionHas('error');
+        $this->assertSame([100.0, 200.0], $this->balances($user));
+
+        // แค่ดูยอดต้องไม่เปิดกระเป๋าไรเดอร์ให้คนที่ไม่ใช่ไรเดอร์
+        $this->getJson(route('user.wallet.move.preview', ['move_from' => 'rider', 'move_amount' => 50]))->assertStatus(422);
+        $this->assertFalse(Wallet::where('user_id', $user->id)->where('type', 'rider')->exists());
     }
 
     public function test_own_wallet_move_is_one_way_needs_pin_and_stays_closed_in_old_apps(): void

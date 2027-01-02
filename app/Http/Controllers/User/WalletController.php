@@ -113,12 +113,14 @@ class WalletController extends Controller
         $ownWallets = $this->walletService->ownWalletCards($user);
         $moveSources = $moves->sources($user, $ownWallets);
         $moveFeeText = $moves->feeText();
+        $moveRequirement = $moves->requirement($user);
 
         return view('user.wallet.index', compact(
             'wallet',
             'ownWallets',
             'moveSources',
             'moveFeeText',
+            'moveRequirement',
             'statistics',
             'recentTransactions',
             'paymentMethods',
@@ -668,10 +670,13 @@ class WalletController extends Controller
             return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
         }
 
-        return response()->json([
-            'success' => true,
-            'data' => $moves->preview($request->user(), (string) $request->input('move_from'), (float) $request->input('move_amount')),
-        ]);
+        try {
+            $data = $moves->preview($request->user(), (string) $request->input('move_from'), (float) $request->input('move_amount'));
+        } catch (\DomainException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['success' => true, 'data' => $data]);
     }
 
     /**
