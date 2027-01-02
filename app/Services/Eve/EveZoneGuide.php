@@ -443,7 +443,7 @@ class EveZoneGuide
 
         return $this->answer(
             (count($codes) === 1 ? 'เปิด '.$this->locator->label($codes[0]).' ให้แล้วค่ะ ' : 'อยากยกเลิกเขตไหนคะ เลือกได้เลย ')
-                .'กดปุ่ม ยกเลิกการจอง ในกล่องพื้นที่บนหน้าแผนที่ เขตที่ยกเลิกแล้วคนอื่นจองต่อได้ทันที',
+                .'กดปุ่ม ยกเลิกการจอง ในกล่องพื้นที่บนหน้าแผนที่ เขตที่ยกเลิกแล้วคนอื่นจองต่อได้ทันที ส่วนคุณจองอำเภอเดิมซ้ำไม่ได้ '.ZoneMapService::REBOOK_HOURS.' ชั่วโมงค่ะ',
             array_map(fn ($c) => $this->zone('ไปที่ '.$this->name($c), $c), array_slice($codes, 0, self::MAX_BUTTONS)),
             count($codes) === 1 ? $codes[0] : null
         );

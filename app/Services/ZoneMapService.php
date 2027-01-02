@@ -32,7 +32,7 @@ class ZoneMapService
     /** จองได้ไม่เกินกี่อำเภอต่อคน (กันจองกวาดทั้งประเทศ) */
     public const MAX_CLAIMS_PER_USER = 150;
 
-    /** ถูกปลดเขตแล้ว คนเดิมจองอำเภอเดิมซ้ำไม่ได้กี่ชั่วโมง (เจ้าของสั่ง 2027-01-02) — คนอื่นจองได้ทันที */
+    /** ถูกปลดเขตหรือยกเลิกเองแล้ว คนเดิมจองอำเภอเดิมซ้ำไม่ได้กี่ชั่วโมง (เจ้าของสั่ง 2027-01-02) — คนอื่นจองได้ทันที */
     public const REBOOK_HOURS = 24;
 
     /** สีประจำตัวที่เลือกได้ */
@@ -326,6 +326,7 @@ class ZoneMapService
             'claims' => $claims->pluck('user_id', 'amp_code')->all(),
             'total' => $this->totalAmphoes(),
             'max_claims' => self::MAX_CLAIMS_PER_USER,
+            'rebook_hours' => self::REBOOK_HOURS,
             'palette' => self::PALETTE,
         ];
     }
@@ -375,7 +376,7 @@ class ZoneMapService
     /**
      * จองอำเภอ — คืนรายการที่จองได้ และที่มีคนจองไปแล้ว
      *
-     * cooling = อำเภอที่เพิ่งถูกปลดจากคนนี้ ยังจองซ้ำไม่ได้ (ซูเปอร์แอดมินจองให้ = ไม่ติดเวลารอ ใช้แก้กรณีปลดผิด)
+     * cooling = อำเภอที่คนนี้เพิ่งยกเลิกหรือถูกปลด ยังจองซ้ำไม่ได้ (ซูเปอร์แอดมินจองให้ = ไม่ติดเวลารอ ใช้แก้กรณีปลดผิด)
      *
      * @param  array<int, string>  $codes
      * @return array{claimed: array<int, string>, taken: array<int, string>, limited: array<int, string>, cooling: array<int, string>}
@@ -466,7 +467,8 @@ class ZoneMapService
                 return [];
             }
 
-            $this->closePeriods($claims);
+            // ยกเลิกเองก็ติดเวลารอ ไม่งั้นยกเลิกแล้วจองใหม่ทันทีเพื่อหนีวันกำหนดได้
+            $this->closePeriods($claims, null, true);
             ZoneClaim::query()->whereKey($claims->modelKeys())->delete();
 
             return $claims->pluck('amp_code')->all();
@@ -585,14 +587,11 @@ class ZoneMapService
             return ['released' => [], 'changed' => []];
         }
 
-        $rows = DB::transaction(function () use ($actor, $codes, $owners) {
+        $rows = DB::transaction(function () use ($codes, $owners) {
             $match = ZoneClaim::query()->whereIn('amp_code', $codes)->lockForUpdate()->get(['id', 'user_id', 'amp_code', 'created_at'])
                 ->filter(fn (ZoneClaim $c) => (int) $owners[$c->amp_code] === (int) $c->user_id);
             // ปิดช่วงดูแลเขตด้วย ไม่งั้นคนที่ถูกยกเลิกยังได้ส่วนแบ่งกองคีย์แมนของออเดอร์ใหม่ในเขตนั้น
-            // แอดมินยกเลิกเขตของตัวเอง = ไม่ใช่การถูกปลด ไม่ติดเวลารอ
-            [$own, $others] = $match->partition(fn (ZoneClaim $c) => (int) $c->user_id === (int) $actor->id);
-            $this->closePeriods($own);
-            $this->closePeriods($others, null, true);
+            $this->closePeriods($match, null, true);
             ZoneClaim::query()->whereIn('id', $match->pluck('id')->all())->delete();
 
             return $match->values();
@@ -747,7 +746,7 @@ class ZoneMapService
     }
 
     /**
-     * อำเภอที่เพิ่งถูกปลดจากคนนี้และยังจองซ้ำไม่ได้
+     * อำเภอที่คนนี้เพิ่งยกเลิกหรือถูกปลด และยังจองซ้ำไม่ได้
      *
      * @return array<int|string, \Illuminate\Support\Carbon> amp_code => จองได้อีกครั้งหลังเวลานี้
      */
@@ -790,7 +789,10 @@ class ZoneMapService
         return 'ปักหมุดออฟฟิศใน '.$this->amphoeSummary([$code]).' ยังไม่ได้ เขตนี้เพิ่งถูกปล่อยคืนจากคุณ ปักได้อีกครั้งหลัง'.self::timeText($cooling[$code]);
     }
 
-    private function rebookNote(): string
+    /**
+     * ต่อท้ายข้อความหลังยกเลิกหรือปลดเขต: คนเดิมจองซ้ำได้เมื่อไร
+     */
+    public function rebookNote(): string
     {
         return 'คุณจองอำเภอเดิมได้อีกครั้งหลัง'.self::timeText(now()->addHours(self::REBOOK_HOURS));
     }
@@ -806,12 +808,12 @@ class ZoneMapService
      * การจองที่ไม่มีช่วงเปิดอยู่ (จองก่อนมีตารางนี้/ถูกใส่ตรง) → บันทึกช่วงย้อนหลังจากวันที่จองให้ ไม่ให้ประวัติหาย
      *
      * @param  \Illuminate\Support\Collection<int, ZoneClaim>  $claims
-     * @param  bool  $forced  ถูกปลด (ระบบ/แอดมิน) ไม่ได้ยกเลิกเอง → คนเดิมจองอำเภอนี้ซ้ำไม่ได้ REBOOK_HOURS ชั่วโมง
+     * @param  bool  $released  เขตหลุดจากคนนี้จริง (ยกเลิกเอง/ระบบ/แอดมิน) → จำไอดีไว้ จองอำเภอนี้ซ้ำไม่ได้ REBOOK_HOURS ชั่วโมง · false = แค่เปลี่ยนช่วงนับ ยังถือเขตอยู่
      */
-    private function closePeriods(\Illuminate\Support\Collection $claims, ?\DateTimeInterface $now = null, bool $forced = false): void
+    private function closePeriods(\Illuminate\Support\Collection $claims, ?\DateTimeInterface $now = null, bool $released = false): void
     {
         $now ??= now();
-        $rebookAfter = $forced ? \Illuminate\Support\Carbon::instance($now)->copy()->addHours(self::REBOOK_HOURS) : null;
+        $rebookAfter = $released ? \Illuminate\Support\Carbon::instance($now)->copy()->addHours(self::REBOOK_HOURS) : null;
         foreach ($claims as $claim) {
             $closed = ZoneClaimPeriod::query()
                 ->where('amp_code', $claim->amp_code)

@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * 0. กดเข้ารับการสอบเป็นผู้จัดการเขต (ZoneManagerCandidate) — ไม่กดไม่บันทึกผล
  * 1. เรียนจบทุกบทของหลักสูตรที่ต้องรู้
  * 2. สอบผ่านทุกหลักสูตรที่ต้องรู้ → ได้สิทธิ์จองเขต
- * 3. จองเขตแรกแล้วเริ่มจับเวลา: บิลที่สั่งภายในเวลา ในอำเภอที่จองไว้ และลูกค้าจ่ายสำเร็จแล้ว ต้องครบจำนวน
+ * 3. บิลในอำเภอที่จองไว้ ลูกค้าจ่ายสำเร็จแล้ว ต้องครบจำนวน — นับทันทีตั้งแต่จองอำเภอนั้น ไม่รอสมัครหรือสอบผ่าน (เจ้าของสั่ง 2027-01-02)
  * 4. ต้องครบก่อนวันกำหนด (deadline) ไม่ทัน = ระบบปล่อยเขตคืนเอง (ZoneMapService::releaseOverdue)
  *
  * บังคับตอนเพิ่มผู้จัดการเขตคนใหม่ (หน้าแบ่ง GP) และตอนออกหนังสือแต่งตั้ง
@@ -255,10 +255,11 @@ class ZoneManagerQualification
 
         // เขตที่ค้างมาจากก่อนวันกำหนดถูกปล่อยก่อน ไม่ใช่ได้เวลาเพิ่ม
         app(ZoneMapService::class)->releaseOverdue([$userId]);
-        if (! ZoneClaim::query()->where('user_id', $userId)->exists() || $this->for($userId)['status'] !== self::BOOKING) {
+        if (! ZoneClaim::query()->where('user_id', $userId)->exists() || ! in_array($this->for($userId)['status'], [self::BOOKING, self::PASSED], true)) {
             return;
         }
 
+        // PASSED = บิลครบก่อนสอบผ่าน ต้องมีรอบด้วย markPassed จึงคุ้มครองระหว่างรออนุมัติ
         // whereNull ซ้ำ: สองคำขอพร้อมกันไม่ทำให้เวลาเลื่อน
         ZoneManagerCandidate::query()->where('user_id', $userId)->whereNull('trial_started_at')
             ->update(['trial_started_at' => now(), 'trial_ends_at' => self::trialEnd(now())]);
@@ -475,7 +476,7 @@ class ZoneManagerQualification
     }
 
     /**
-     * จำนวนบิลที่ลูกค้าจ่ายสำเร็จ ในอำเภอที่แต่ละคนจองอยู่ และสั่งภายในช่วงทำผลงาน (ยังไม่เริ่มจับเวลา = 0)
+     * จำนวนบิลที่ลูกค้าจ่ายสำเร็จ ในอำเภอที่แต่ละคนจองอยู่ สั่งหลังจองอำเภอนั้นและก่อนหมดเวลา (ไม่ต้องรอสมัครหรือสอบผ่าน)
      *
      * - เจ้าของสั่ง 2026-12-30: บิลสำเร็จ = ลูกค้าจ่ายสำเร็จ ไม่ต้องรอพ้นช่วงคืนสินค้า (เงินปันผลยังแบ่งตามรอบเดิม)
      *   ออเดอร์จำอำเภอของร้านไว้ตั้งแต่ตอนสั่ง จึงนับได้แม้ร้านยังไม่เสีย GP · ยกเลิกหรือคืนเงินแล้วไม่นับ
@@ -520,7 +521,7 @@ class ZoneManagerQualification
     private function paidOrders(array $userIds, string $table, string $statusColumn, array $paid, array $dead): Builder
     {
         return $this->inTrial(DB::table((new ZoneClaim)->getTable().' as c')
-            ->join((new ZoneManagerCandidate)->getTable().' as k', 'k.user_id', '=', 'c.user_id')
+            ->leftJoin((new ZoneManagerCandidate)->getTable().' as k', 'k.user_id', '=', 'c.user_id')
             ->join($table.' as o', 'o.zone_amp_code', '=', 'c.amp_code')
             ->whereIn('c.user_id', $userIds)
             ->whereIn('o.payment_status', $paid)
@@ -530,13 +531,14 @@ class ZoneManagerQualification
     }
 
     /**
-     * สั่งหลังจองอำเภอนั้น และอยู่ในช่วงทำผลงาน
+     * สั่งหลังจองอำเภอนั้น และก่อนหมดเวลาของรอบ (ยังไม่เริ่มรอบ = ยังไม่มีวันหมดเวลา)
+     *
+     * รอบใหม่ไม่นับบิลรอบก่อนเอง: เขตของรอบที่ไม่ผ่านถูกปล่อย ต้องจองใหม่
      */
     private function inTrial(Builder $query): Builder
     {
         return $query->whereColumn('o.created_at', '>=', 'c.created_at')
-            ->whereColumn('o.created_at', '>=', 'k.trial_started_at')
-            ->whereColumn('o.created_at', '<=', 'k.trial_ends_at');
+            ->where(fn ($q) => $q->whereNull('k.trial_ends_at')->orWhereColumn('o.created_at', '<=', 'k.trial_ends_at'));
     }
 
     /**
@@ -547,7 +549,7 @@ class ZoneManagerQualification
     private function bills(array $userIds, string $header, string $source, string $key): Builder
     {
         return $this->inTrial(DB::table((new ZoneClaim)->getTable().' as c')
-            ->join((new ZoneManagerCandidate)->getTable().' as k', 'k.user_id', '=', 'c.user_id')
+            ->leftJoin((new ZoneManagerCandidate)->getTable().' as k', 'k.user_id', '=', 'c.user_id')
             ->join($header.' as g', 'g.zone_amp_code', '=', 'c.amp_code')
             ->join($source.' as o', 'o.id', '=', 'g.'.$key)
             ->whereIn('c.user_id', $userIds)
