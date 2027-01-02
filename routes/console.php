@@ -856,6 +856,14 @@ Schedule::command('zones:release-unqualified')
     ->onOneServer()
     ->name('zones-release-unqualified');
 
+// 15b2.2) ⏰ (2027-01-02) เตือนผู้ถือเขตก่อนถูกปล่อยเขต + แจ้งแอดมินเมื่อมีคนผ่านครบ (ส่งซ้ำไม่ได้ จำไว้ในตาราง)
+Schedule::command('zones:remind-unqualified')
+    ->hourlyAt(10)
+    ->between('9:00', '20:00')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('zones-remind-unqualified');
+
 // 15b3) 🛵 (2026-12-25) ค่าเที่ยวไรเดอร์/ค่าหิ้ว — งานที่เงินเข้าแพลตฟอร์มแล้วแต่การแบ่งตอนปิดงานล้ม ทุก 30 นาที
 Schedule::command('gp:split-rider-fees --limit=100')
     ->everyThirtyMinutes()
