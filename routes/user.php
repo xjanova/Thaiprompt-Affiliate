@@ -230,6 +230,10 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
         Route::get('/{certificate}', 'show')->whereNumber('certificate')->name('show');
     });
 
+    // ย้ายเงินจากกระเป๋าร้าน/ไรเดอร์เข้ากระเป๋าส่วนตัว (มีค่าธรรมเนียมเท่าถอนเงินสด)
+    Route::get('/move/preview', [WalletController::class, 'movePreview'])->middleware('throttle:60,1,user-wallet-move-preview')->name('move.preview');
+    Route::post('/move', [WalletController::class, 'moveToPersonal'])->middleware('throttle:10,1,user-wallet-move')->name('move');
+
     // Transfer Routes
     Route::get('/transfer', [WalletController::class, 'transfer'])->name('transfer');
     Route::post('/transfer', [WalletController::class, 'submitTransfer'])

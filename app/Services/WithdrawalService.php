@@ -186,13 +186,27 @@ class WithdrawalService
             return 'ไม่มีค่าธรรมเนียมการถอน';
         }
 
+        $rule = $this->feeRule('ถอน');
+
+        return $rule === self::NO_FEE_TEXT
+            ? 'ไม่มีค่าธรรมเนียมการถอน'
+            : 'กระเป๋าส่วนตัว '.$rule.' · กระเป๋าร้านค้าและกระเป๋าไรเดอร์ไม่มีค่าธรรมเนียม';
+    }
+
+    public const NO_FEE_TEXT = 'ไม่มีค่าธรรมเนียม';
+
+    /**
+     * กติกาค่าธรรมเนียมของกระเป๋าส่วนตัวแบบไม่ระบุกระเป๋า — ใช้ร่วมกับการย้ายเงินเข้ากระเป๋าส่วนตัว ($verb = ถอน/ย้าย)
+     */
+    public function feeRule(string $verb): string
+    {
         $number = fn ($value): string => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
         $amount = (float) WalletSetting::get('withdrawal_fee_amount', 0);
         $min = (float) WalletSetting::get('withdrawal_fee_min', 0);
         $max = (float) WalletSetting::get('withdrawal_fee_max', 999999);
 
         if ($amount <= 0 && $min <= 0) {
-            return 'ไม่มีค่าธรรมเนียมการถอน';
+            return self::NO_FEE_TEXT;
         }
 
         $freeBelow = (float) WalletSetting::get('withdrawal_fee_free_below', 0);
@@ -202,9 +216,8 @@ class WithdrawalService
                 .($min > 0 ? ' ขั้นต่ำ '.$number($min).' บาท' : '')
                 .($max > 0 && $max < 999999 ? ' สูงสุด '.$number($max).' บาท' : '');
 
-        return 'กระเป๋าส่วนตัว '
-            .($freeBelow > 0 ? 'ถอนรวมในรอบเดียวกันไม่ถึง '.$number($freeBelow).' บาท ไม่มีค่าธรรมเนียม ตั้งแต่ '.$number($freeBelow).' บาทขึ้นไป ' : '')
-            .'ค่าธรรมเนียม '.$fee.' ต่อรอบ · กระเป๋าร้านค้าและกระเป๋าไรเดอร์ไม่มีค่าธรรมเนียม';
+        return ($freeBelow > 0 ? $verb.'รวมในรอบเดียวกันไม่ถึง '.$number($freeBelow).' บาท ไม่มีค่าธรรมเนียม ตั้งแต่ '.$number($freeBelow).' บาทขึ้นไป ' : '')
+            .'ค่าธรรมเนียม '.$fee.' ต่อรอบ';
     }
 
     /**

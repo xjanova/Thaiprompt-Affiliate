@@ -129,7 +129,7 @@ final class WalletIncomeSource
     /** แอดมินคืนเงิน/ย้อนรายการ — reference_id = id ของรายการเดิมในกระเป๋าใบเดียวกัน */
     public const BY_TRANSACTION_ID = ['admin_refund', 'rollback'];
 
-    /** แยกเงินเดิมไปกระเป๋าร้าน/ไรเดอร์ (ทำโดย migration ครั้งเดียว สมาชิกย้ายเองไม่ได้) — ที่มาเดิมอยู่ใน metadata.sources (สตางค์) */
+    /** ย้ายเงินระหว่างกระเป๋าของตัวเอง (สมาชิกย้ายเข้ากระเป๋าส่วนตัว · migration แยกเงินเดิมไปกระเป๋าร้าน/ไรเดอร์) — ที่มาเดิมอยู่ใน metadata.sources (สตางค์) */
     public const OWN_TRANSFER = 'own_wallet_transfer';
 
     /** เงินประกันไรเดอร์: คืนรวมทุกงวด ไม่มี id คู่กันเป็นรายงวด */
