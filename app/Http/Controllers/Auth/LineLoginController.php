@@ -289,8 +289,8 @@ class LineLoginController extends Controller
                     return $this->authorizeMobileApp($user, $mobileToken, $mobileState, $tokenData['id_token'] ?? null);
                 }
 
-                // Login user
-                Auth::login($user);
+                // จำการเข้าสู่ระบบไว้เหมือน Google / Facebook — เดิมหลุดเมื่อไม่ได้ใช้ 2 ชั่วโมง ต้องล็อกอิน LINE ใหม่เรื่อยๆ
+                Auth::login($user, true);
 
                 // Regenerate session เพื่อป้องกัน session fixation + สร้าง CSRF token ใหม่
                 $request->session()->regenerate();
@@ -430,7 +430,7 @@ class LineLoginController extends Controller
             return $this->authorizeMobileApp($user, $mobileToken, $mobileState);
         }
 
-        Auth::login($user);
+        Auth::login($user, true);
 
         // Regenerate session เพื่อป้องกัน session fixation + สร้าง CSRF token ใหม่
         $request->session()->regenerate();

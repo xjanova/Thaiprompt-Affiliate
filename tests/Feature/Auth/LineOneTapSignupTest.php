@@ -115,13 +115,15 @@ class LineOneTapSignupTest extends TestCase
 
     public function test_next_line_login_goes_straight_in_with_the_same_account(): void
     {
-        $this->loginWithLine()->assertRedirect(route('user.home'));
+        $this->loginWithLine()->assertRedirect(route('user.home'))
+            ->assertCookie(Auth::guard('web')->getRecallerName());
         $userId = User::where('line_user_id', self::LINE_ID)->value('id');
 
         Auth::logout();
         $this->flushSession();
 
-        $this->loginWithLine()->assertRedirect(route('user.home'));
+        $this->loginWithLine()->assertRedirect(route('user.home'))
+            ->assertCookie(Auth::guard('web')->getRecallerName());
 
         $this->assertAuthenticatedAs(User::findOrFail($userId));
         $this->assertSame(1, User::where('line_user_id', self::LINE_ID)->count(), 'ไม่สร้างบัญชีซ้ำ');
