@@ -77,8 +77,11 @@ class ShopCheckoutService
 
         $paymentMethod = PaymentMethod::normalize((string) ($input['payment_method'] ?? ''));
 
-        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางอีกแล้ว ไม่ว่าแอดมินตั้งค่าไว้อย่างไร — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อน
-        if ($paymentMethod === PaymentMethod::COD) {
+        // 💵 เงินสดได้เฉพาะรับเองที่ร้าน (ร้านต้องเปิดไว้ — ตรวจทีละร้านใน createOrders) · ของที่ต้องส่งต้องจ่ายก่อนเสมอ
+        $cashAtShop = $paymentMethod === PaymentMethod::COD
+            && $this->source !== 'pos'
+            && Order::normalizeDeliveryMethod($input['delivery_method'] ?? null) === Order::DELIVERY_PICKUP;
+        if ($paymentMethod === PaymentMethod::COD && ! $cashAtShop) {
             throw ShopException::make(ShopException::COD_NOT_AVAILABLE, PaymentMethod::COD_DISABLED_MESSAGE, 422);
         }
 
@@ -86,7 +89,7 @@ class ShopCheckoutService
         $allowedMethods = $this->source === 'web'
             ? [...PaymentMethod::APP_CHECKOUT_VALUES, ...PaymentMethod::WEB_CHECKOUT_VALUES]
             : PaymentMethod::APP_CHECKOUT_VALUES;
-        if (! in_array($paymentMethod, $allowedMethods, true)) {
+        if (! $cashAtShop && ! in_array($paymentMethod, $allowedMethods, true)) {
             throw ShopException::make(ShopException::PAYMENT_METHOD_UNAVAILABLE, 'วิธีชำระเงินนี้ยังไม่รองรับในแอป', 422);
         }
 
@@ -330,6 +333,16 @@ class ShopCheckoutService
                     ['store_id' => $group['store_id']]
                 );
             }
+
+            // 💵 เงินสดที่ร้าน: ทุกร้านในตะกร้าต้องเปิดรับเงินสดไว้
+            if ($paymentMethod === PaymentMethod::COD && ! $group['cod']['available']) {
+                throw ShopException::make(
+                    ShopException::COD_NOT_AVAILABLE,
+                    "ร้าน {$group['store_name']}: ".($group['cod']['reason'] ?? PaymentMethod::PICKUP_CASH_UNAVAILABLE),
+                    422,
+                    ['store_id' => $group['store_id']]
+                );
+            }
         }
 
         // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ล็อกได้ทีละร้าน และไรเดอร์ต้องว่างกับร้านนั้นตอนนี้
@@ -490,6 +503,9 @@ class ShopCheckoutService
                 $order->deductStockOnce(true);
                 $this->chargeWallet($wallet, $order);
                 $wallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
+            } elseif ($paymentMethod === PaymentMethod::COD) {
+                // 💵 ไม่มีจังหวะ "เงินเข้า" ให้ตัดสต็อกทีหลัง → กันของไว้ตั้งแต่สั่ง (ยกเลิก = คืนสต็อก)
+                $order->deductStockOnce(true);
             }
 
             $orders[] = $order;

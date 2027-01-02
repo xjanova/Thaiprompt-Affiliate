@@ -3,8 +3,8 @@
  | Controller: FreshMarket\CartController@checkout
  | ตัวแปร: $shopCart (ตะกร้าร้านเดียว), $shop (FreshMarketSeller|null), $settings, $paymentMethods [wallet], $riderEnabled, $pickupAvailable,
  |         $deliveryBaseRate, $deliveryPerKm, $walletBalance, $savedAddresses [{id, recipient_name, full_address, latitude, longitude, is_default}]
- | 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าแล้วจ่ายด้วยกระเป๋าเงิน (เซิร์ฟเวอร์ปฏิเสธ cod)
- | ส่งฟอร์ม POST taladsod.checkout.store: seller_id, delivery_type (pickup|rider), payment_method (wallet|tpix),
+ | 💵 (2027-01-02) เงินสดที่ร้าน (cod) เลือกได้เฉพาะรับเอง และร้านเปิดรับเงินสดไว้ · ส่งไรเดอร์ต้องจ่ายก่อนเสมอ
+ | ส่งฟอร์ม POST taladsod.checkout.store: seller_id, delivery_type (pickup|rider), payment_method (wallet|tpix|cod),
  |   buyer_latitude + buyer_longitude + delivery_address (บังคับเมื่อ rider), delivery_notes
  | ค่าส่ง: GET taladsod.cart.quote?seller_id&latitude&longitude → {data:{available, code, message, distance_km, total_fee, estimated_duration_minutes, subtotal, grand_total}}
  --}}
@@ -41,7 +41,10 @@
         $defaultDelivery = 'pickup';
     }
     $oldPay = old('payment_method');
-    $defaultPay = (in_array($oldPay, $paymentMethods, true) || ($oldPay === 'tpix' && $tpixOn))
+    $cashOn = ! empty($shopCart['pickup_cash_available']);
+    $defaultPay = (in_array($oldPay, $paymentMethods, true)
+        || ($oldPay === 'tpix' && $tpixOn)
+        || ($oldPay === 'cod' && $cashOn && $defaultDelivery === 'pickup'))
         ? $oldPay
         : ($walletOn ? 'wallet' : null);
 
@@ -219,7 +222,15 @@
                                     </span>
                                 </button>
                             @endif
-                            {{-- 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทาง — ไม่มีปุ่ม COD แล้ว --}}
+                            @if($cashOn)
+                                <button type="button" class="ts-choice" x-show="delivery === 'pickup'" x-cloak :class="payment === 'cod' ? 'is-on' : ''" x-on:click="payment = 'cod'" :aria-pressed="payment === 'cod' ? 'true' : 'false'">
+                                    <span class="ind"><i class="fas fa-check" aria-hidden="true"></i></span>
+                                    <span class="name">
+                                        <i class="fas fa-money-bill-wave" style="color:var(--ts-ok);" aria-hidden="true"></i> เงินสดที่ร้าน
+                                        <span class="ts-muted ts-small" style="display:block; font-weight:600;">จ่ายให้ร้านตอนไปรับของ ไม่ต้องเติมเงินก่อน</span>
+                                    </span>
+                                </button>
+                            @endif
                             @if($tpixOn)
                                 <button type="button" class="ts-choice" :class="payment === 'tpix' ? 'is-on' : ''" x-on:click="payment = 'tpix'" :aria-pressed="payment === 'tpix' ? 'true' : 'false'">
                                     <span class="ind"><i class="fas fa-check" aria-hidden="true"></i></span>
@@ -239,6 +250,9 @@
                         </div>
                         <div class="sf-note sf-note-info" x-show="delivery === 'rider'" x-cloak>
                             <i class="fas fa-shield-halved" aria-hidden="true"></i> {{ \App\Services\Shop\ShopCartService::COD_PREPAID_REASON }}
+                        </div>
+                        <div class="sf-note sf-note-info" x-show="payment === 'cod'" x-cloak>
+                            <i class="fas fa-money-bill-wave" aria-hidden="true"></i> เตรียมเงินสด ฿<span x-text="money(grandTotal)"></span> ไปจ่ายที่ร้าน ถ้าไปรับไม่ได้ กรุณายกเลิกหรือแจ้งร้านก่อน
                         </div>
                         <div class="sf-note sf-note-warn" x-show="walletShort" x-cloak>
                             ยอดในกระเป๋าไม่พอ (ขาดอีก ฿<span x-text="money(grandTotal - walletBalance)"></span>)
@@ -290,7 +304,7 @@
                         </button>
                         <p class="ts-help" style="margin:0; text-align:center;" x-text="blockText" x-show="blockText"></p>
                         <p class="ts-help" style="margin:0; text-align:center;" x-show="payment === 'tpix' && tpixEstimateText" x-text="tpixEstimateText" x-cloak></p>
-                        <p class="ts-help" style="margin:0; text-align:center;">ร้านต้องกดรับออเดอร์ก่อน — ถ้าร้านไม่รับภายในเวลาที่กำหนด ระบบยกเลิกและคืนเงินให้อัตโนมัติ</p>
+                        <p class="ts-help" style="margin:0; text-align:center;">ร้านต้องกดรับออเดอร์ก่อน — ถ้าร้านไม่รับภายในเวลาที่กำหนด <span x-text="payment === 'cod' ? 'ระบบยกเลิกให้อัตโนมัติ' : 'ระบบยกเลิกและคืนเงินให้อัตโนมัติ'">ระบบยกเลิกและคืนเงินให้อัตโนมัติ</span></p>
                     </div>
                 </aside>
             </div>
@@ -353,8 +367,8 @@
             get tpixOverCap() { return this.delivery !== '' && this.payment === 'tpix' && this.tpixMax > 0 && this.grandTotal > this.tpixMax; },
             get blockText() {
                 if (!cfg.canCheckout) { return 'ยังสั่งซื้อจากร้านนี้ไม่ได้ตอนนี้'; }
-                if (!cfg.walletOn) { return 'ยังไม่เปิดรับชำระเงิน'; }
                 if (!this.delivery) { return 'กรุณาเลือกวิธีรับสินค้า'; }
+                if (!cfg.walletOn && this.payment !== 'cod') { return 'ยังไม่เปิดรับชำระเงิน'; }
                 if (!this.payment) { return 'กรุณาเลือกวิธีชำระเงิน'; }
                 if (this.delivery === 'rider') {
                     if (this.lat === null) { return 'กรุณาปักหมุดจุดส่ง'; }
@@ -372,6 +386,8 @@
                 if (d === 'rider' && !this.riderEnabled) { return; }
                 this.delivery = d;
                 if (d === 'rider') {
+                    // เงินสดที่ร้านใช้ได้เฉพาะรับเอง → กลับไปกระเป๋าเงิน
+                    if (this.payment === 'cod') { this.payment = cfg.walletOn ? 'wallet' : null; }
                     // แผนที่เพิ่งแสดง → ให้ Leaflet คำนวณขนาดใหม่ (รอให้กล่องแสดงผลจริงก่อน)
                     [60, 400].forEach((ms) => setTimeout(() => window.dispatchEvent(new CustomEvent('ts-map-refresh')), ms));
                     if (this.lat !== null && !this.quote) { this.requestQuote(); }

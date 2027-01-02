@@ -67,7 +67,9 @@
     // ขั้นตอน: icon = ชื่อไอคอนในสไปรต์ #nvm-i-*
     $odSteps = [];
     $odSteps[] = ['icon' => 'plus', 'title' => 'สร้างคำสั่งซื้อ', 'time' => $odFmt($order->created_at), 'done' => true];
-    if ($odIsCod) {
+    if ($order->isCashAtShop()) {
+        $odSteps[] = ['icon' => 'cash', 'title' => \App\Services\Shop\ShopPresenter::orderPaymentLabel($order), 'time' => $odFmt($order->store_picked_up_at), 'done' => $order->store_picked_up_at !== null];
+    } elseif ($odIsCod) {
         $odSteps[] = ['icon' => 'cash', 'title' => $order->payment_status === 'paid' ? 'ชำระเงินปลายทางแล้ว' : 'ชำระเงินปลายทาง (จ่ายตอนรับของ)', 'time' => $odFmt($order->paid_at), 'done' => $order->payment_status === 'paid'];
     } else {
         $odSteps[] = ['icon' => 'wallet', 'title' => $order->paid_at ? 'ชำระเงินแล้ว' : 'รอชำระเงิน', 'time' => $odFmt($order->paid_at), 'done' => (bool) $order->paid_at, 'sub' => $order->payment_reference ? 'อ้างอิง: '.$order->payment_reference : null];
@@ -103,7 +105,7 @@
         'cancelled', 'refunded' => 'bad',
         default => 'glass',
     };
-    $odPaidLabel = $odIsCod && $order->payment_status !== 'paid' ? 'จ่ายเมื่อรับของ' : \App\Services\Shop\ShopPresenter::paymentStatusLabel($order->payment_status);
+    $odPaidLabel = $odIsCod && ! $order->isCashAtShop() && $order->payment_status !== 'paid' ? 'จ่ายเมื่อรับของ' : \App\Services\Shop\ShopPresenter::orderPaymentLabel($order);
 @endphp
 
 @section('content')

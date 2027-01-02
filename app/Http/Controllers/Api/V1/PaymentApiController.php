@@ -186,7 +186,9 @@ class PaymentApiController extends Controller
                     return response()->json([
                         'success' => false,
                         'code' => 'COD_ORDER',
-                        'message' => 'คำสั่งซื้อนี้เก็บเงินปลายทาง ชำระกับไรเดอร์เมื่อได้รับสินค้า',
+                        'message' => $order->isCashAtShop()
+                            ? 'คำสั่งซื้อนี้จ่ายเงินสดที่ร้านตอนไปรับของ'
+                            : 'คำสั่งซื้อนี้เก็บเงินปลายทาง ชำระกับไรเดอร์เมื่อได้รับสินค้า',
                     ], 409);
                 }
 

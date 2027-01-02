@@ -193,6 +193,34 @@ class ShopPresenceController extends Controller
         });
     }
 
+    /**
+     * POST /taladsod/seller/pickup-cash (taladsod.seller.pickup-cash) — enabled = 1|0
+     *
+     * 💵 เปิด/ปิดรับเงินสดเมื่อลูกค้ามารับเอง (หน้าตั้งค่าร้านแสดงคำเตือน PaymentMethod::PICKUP_CASH_WARNING ก่อนเปิด)
+     */
+    public function sellerPickupCash(Request $request): JsonResponse|RedirectResponse
+    {
+        $seller = $this->sellerOf($request);
+
+        if (! $seller) {
+            return $this->fail($request, 'NOT_SELLER', 'คุณยังไม่ได้สมัครเป็นผู้ขาย', 403);
+        }
+
+        if (Validator::make($request->all(), ['enabled' => 'required|boolean'])->fails()) {
+            return $this->fail($request, 'VALIDATION_ERROR', 'กรุณาเลือกเปิดหรือปิดรับเงินสด', 422);
+        }
+
+        return $this->run($request, function () use ($seller, $request) {
+            $on = $request->boolean('enabled');
+            $seller->forceFill(['pickup_cash_enabled' => $on])->save();
+
+            return [
+                ['pickup_cash_enabled' => $on],
+                $on ? 'เปิดรับเงินสดเมื่อลูกค้ามารับเองแล้ว' : 'ปิดรับเงินสดแล้ว ลูกค้าต้องจ่ายก่อนทุกบิล',
+            ];
+        });
+    }
+
     // ===== ผู้ซื้อ =====
 
     /**

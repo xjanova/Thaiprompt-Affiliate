@@ -40,7 +40,7 @@
         </h1>
         <p class="tp-muted" style="margin:6px 0 0;">หมายเลขคำสั่งซื้อ <strong class="tp-num" style="color:var(--ink);">#{{ $order->order_number }}</strong> · {{ $order->status_label }}</p>
         @if($osCod)
-            <div class="sf-note sf-note-info" style="margin:14px auto 0; max-width:560px;"><i class="fas fa-money-bill-wave"></i> เตรียมเงินสด <strong class="tp-num">฿{{ number_format((float) $order->total_amount, 2) }}</strong> จ่ายให้ไรเดอร์เมื่อได้รับสินค้า</div>
+            <div class="sf-note sf-note-info" style="margin:14px auto 0; max-width:560px;"><i class="fas fa-money-bill-wave"></i> เตรียมเงินสด <strong class="tp-num">฿{{ number_format((float) $order->total_amount, 2) }}</strong> {{ $order->isCashAtShop() ? 'จ่ายที่ร้านตอนไปรับของ' : 'จ่ายให้ไรเดอร์เมื่อได้รับสินค้า' }}</div>
         @elseif(! $osPaid)
             <div class="sf-note sf-note-warn" style="margin:14px auto 0; max-width:560px;">คำสั่งซื้อจะเริ่มดำเนินการหลังชำระเงินเรียบร้อย</div>
         @endif
@@ -65,7 +65,7 @@
             </div>
             <div class="tp-card" style="padding:14px;">
                 <div class="tp-muted" style="font-size:12px;">สถานะการชำระ</div>
-                <div style="font-weight:800; margin-top:2px; color:{{ $osPaid ? 'var(--sf-ok, #4f9e7e)' : 'var(--deep2)' }};">{{ $osCod && ! $osPaid ? 'จ่ายเมื่อรับของ' : \App\Services\Shop\ShopPresenter::paymentStatusLabel($order->payment_status) }}</div>
+                <div style="font-weight:800; margin-top:2px; color:{{ $osPaid ? 'var(--sf-ok, #4f9e7e)' : 'var(--deep2)' }};">{{ $osCod && ! $osPaid && ! $order->isCashAtShop() ? 'จ่ายเมื่อรับของ' : \App\Services\Shop\ShopPresenter::orderPaymentLabel($order) }}</div>
             </div>
             <div class="tp-card" style="padding:14px;">
                 <div class="tp-muted" style="font-size:12px;">การจัดส่ง</div>

@@ -244,7 +244,7 @@ class FreshMarketCartService
         // ไรเดอร์รอบ 2: ผู้ซื้อจ่าย fee (= buyer_fee — ร้านเลือกส่งฟรีได้) ไม่ใช่ total_fee (ค่าส่งเต็ม)
         $buyerFee = $quote['available'] ? (float) ($quote['fee'] ?? $quote['total_fee']) : 0.0;
 
-        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — quote['cod'] จาก quoteDelivery ปิดอยู่เสมอ ไม่ต้องเทียบวงเงิน COD
+        // 🚫 (2026-12-17) ส่งไรเดอร์ไม่มีเก็บเงินปลายทาง — quote['cod'] จาก quoteDelivery ปิดอยู่เสมอ ไม่ต้องเทียบวงเงิน COD
 
         return array_merge($quote, [
             'subtotal' => $subtotal,
@@ -415,6 +415,8 @@ class FreshMarketCartService
             'subtotal' => round((float) $valid->sum('line_total'), 2),
             // ยอดสินค้าถ้ารับเองที่ร้าน (ราคาร้าน ไม่มี GP) — subtotal = ยอดส่งไรเดอร์ (ราคาออนไลน์)
             'pickup_subtotal' => round((float) $valid->sum('pickup_line_total'), 2),
+            // 💵 รับเองแล้วจ่ายเงินสดที่ร้านนี้ได้ไหม (ส่งไรเดอร์ต้องจ่ายก่อนเสมอ)
+            'pickup_cash_available' => (bool) $seller?->acceptsPickupCash(),
             'issues_count' => $issues,
             'is_open' => $shopOpen,
             'can_checkout' => $shopVisible && $shopOpen && $issues === 0 && $lines->isNotEmpty(),

@@ -248,6 +248,18 @@ class ShopPresenter
     // =====================================================
 
     /**
+     * สถานะเงินของออเดอร์ — 💵 บิลเงินสดที่ร้านบอกตามจริงว่าจ่ายกับร้านแล้วหรือยัง (ระบบไม่ถือเงิน สถานะในฐานข้อมูลคงเป็น pending)
+     */
+    public static function orderPaymentLabel(Order $order): string
+    {
+        if (! $order->isCashAtShop() || $order->payment_status !== 'pending' || in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return self::paymentStatusLabel($order->payment_status);
+        }
+
+        return $order->store_picked_up_at !== null ? 'จ่ายเงินสดที่ร้านแล้ว' : 'จ่ายเงินสดตอนรับของที่ร้าน';
+    }
+
+    /**
      * ป้ายสถานะภาษาไทย
      */
     public static function statusLabel(Order $order): string
@@ -461,7 +473,7 @@ class ShopPresenter
         }
 
         $store = $order->resolveStore();
-        $open = $order->isPaid() && $order->store_picked_up_at === null
+        $open = ($order->isPaid() || $order->isCashAtShop()) && $order->store_picked_up_at === null
             && ! in_array($order->status, Order::TERMINAL_STATUSES, true);
         $showCode = $open && (int) auth()->id() === (int) $order->user_id && (string) $order->pickup_code !== '';
 
@@ -508,7 +520,7 @@ class ShopPresenter
         if (in_array($order->status, ['cancelled', 'refunded'], true)) {
             return 'cancelled';
         }
-        if (! $order->isPaid()) {
+        if (! $order->isPaid() && ! $order->isCashAtShop()) {
             return 'awaiting_payment';
         }
 
@@ -543,7 +555,7 @@ class ShopPresenter
             'status' => (string) $order->status,
             'status_label' => $order->status_label,
             'payment_status' => (string) $order->payment_status,
-            'payment_status_label' => self::paymentStatusLabel($order->payment_status),
+            'payment_status_label' => self::orderPaymentLabel($order),
             'payment_method' => $order->payment_method,
             'payment_method_label' => PaymentMethod::labelTh($order->payment_method),
             'delivery_method' => $order->delivery_method ?? Order::DELIVERY_PARCEL,

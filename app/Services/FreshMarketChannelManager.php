@@ -2939,7 +2939,7 @@ class FreshMarketChannelManager
 
         foreach ($orders as $order) {
             $short = mb_substr((string) $order->order_number, -5);
-            $pay = $order->payment_method === 'cod' ? 'เก็บปลายทาง' : 'จ่ายแล้ว';
+            $pay = $order->payment_method === 'cod' ? 'รับเงินสดตอนมารับ' : 'จ่ายแล้ว';
             $ship = $order->delivery_type === 'rider' ? 'ไรเดอร์' : 'มารับเอง';
             $lines[] = "#{$short} {$order->riderItemsSummary()}\n   ฿".number_format((float) $order->total_amount, 0)
                 ." • {$pay} • {$ship} • {$order->status_label}";

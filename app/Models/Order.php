@@ -445,6 +445,14 @@ class Order extends Model implements RiderDeliverable
     }
 
     /**
+     * 💵 ลูกค้าจ่ายเงินสดให้ร้านตอนมารับของเอง — เงินไม่ผ่านระบบ (payment_status คงเป็น pending ตลอด)
+     */
+    public function isCashAtShop(): bool
+    {
+        return $this->isCod() && $this->isStorePickup();
+    }
+
+    /**
      * ส่งด้วยไรเดอร์หรือไม่
      */
     public function isRiderDelivery(): bool
@@ -1152,7 +1160,8 @@ class Order extends Model implements RiderDeliverable
      */
     public function canRetryPayment(): bool
     {
-        return $this->status === 'pending' && $this->payment_status === 'pending';
+        // เงินสดที่ร้าน: จ่ายกับร้านตอนรับของ ไม่มีบิลให้จ่ายออนไลน์
+        return $this->status === 'pending' && $this->payment_status === 'pending' && ! $this->isCashAtShop();
     }
 
     // =====================================================

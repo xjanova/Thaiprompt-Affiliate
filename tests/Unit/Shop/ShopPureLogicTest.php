@@ -50,7 +50,7 @@ class ShopPureLogicTest extends TestCase
 
     public function test_payment_method_labels_are_thai(): void
     {
-        $this->assertSame('เก็บเงินปลายทาง', PaymentMethod::labelTh('cash_on_delivery'));
+        $this->assertSame('เงินสดตอนรับของ', PaymentMethod::labelTh('cash_on_delivery'));
         $this->assertSame('กระเป๋าเงิน', PaymentMethod::labelTh('wallet'));
         $this->assertSame('ไม่ระบุ', PaymentMethod::labelTh(null));
     }

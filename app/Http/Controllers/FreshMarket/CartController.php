@@ -252,7 +252,7 @@ class CartController extends Controller
 
     /**
      * POST /taladsod/checkout — สั่งซื้อทุกรายการของร้านนี้ในตะกร้า (ได้ 1 ออเดอร์)
-     * ฟิลด์: seller_id, delivery_type (pickup|rider), payment_method (wallet|tpix — cod ถูกปฏิเสธ),
+     * ฟิลด์: seller_id, delivery_type (pickup|rider), payment_method (wallet|tpix|cod = เงินสดที่ร้าน เฉพาะรับเอง),
      *        buyer_latitude + buyer_longitude + delivery_address (บังคับเมื่อ rider), delivery_notes?
      */
     public function placeOrder(Request $request)
@@ -283,8 +283,7 @@ class CartController extends Controller
             $order = $this->cart()->checkout($request->user(), (int) $data['seller_id'], [
                 'delivery_type' => $data['delivery_type'],
                 'payment_method' => $data['payment_method'] ?? null,
-                // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ไม่ได้เลือกวิธีจ่าย = กระเป๋าเงิน
-                //    (ส่ง cod มา → FreshMarketService ปฏิเสธพร้อมข้อความให้เติมเงินเข้ากระเป๋า)
+                // ไม่ได้เลือกวิธีจ่าย = กระเป๋าเงิน · cod ใช้ได้เฉพาะรับเองกับร้านที่เปิดรับเงินสด (FreshMarketService ตรวจ)
                 'default_payment_method' => 'wallet',
                 'buyer_latitude' => $data['buyer_latitude'] ?? null,
                 'buyer_longitude' => $data['buyer_longitude'] ?? null,

@@ -93,10 +93,9 @@ class SellerOrderService
         }
 
         // 🏪 รับที่ร้าน: เตรียมของเสร็จ → "พร้อมให้รับ" (แจ้งผู้ซื้อ) · ผู้ซื้อมาถึง → ร้านสแกน QR/กรอกรหัสผู้ซื้อ = ส่งมอบ
-        //    ต้องจ่ายเงินแล้วเท่านั้น (ไม่มี COD) · ออเดอร์หลายร้านไม่รองรับ (สร้างได้เฉพาะออเดอร์ร้านเดียวอยู่แล้ว)
+        //    ต้องจ่ายเงินแล้ว หรือเลือกจ่ายเงินสดที่ร้าน · ออเดอร์หลายร้านไม่รองรับ (สร้างได้เฉพาะออเดอร์ร้านเดียวอยู่แล้ว)
         // 📦 ส่งของด่วน: ปุ่มชุดเดียวกัน — "ของพร้อมส่ง" แจ้งผู้ซื้อให้เรียกคนส่ง · สแกนรหัสของคนส่ง = ของออกจากร้าน
-        if ($handsOver && $order->isPaid() && ! $order->isMultiSeller()
-            && in_array($order->status, ['paid', 'processing'], true)) {
+        if ($handsOver && $this->canHandOver($order) && ! $order->isMultiSeller()) {
             if ($order->pickup_ready_at === null) {
                 $actions[] = 'pickup_ready';
             }
@@ -112,6 +111,16 @@ class SellerOrderService
         }
 
         return $actions;
+    }
+
+    /**
+     * 🏪 ร้านให้ของลูกค้าได้หรือยัง: จ่ายแล้ว หรือเป็นบิลเงินสดที่ร้านซึ่งเก็บเงินตอนให้ของ
+     */
+    private function canHandOver(Order $order): bool
+    {
+        return $order->isCashAtShop()
+            ? $order->payment_status === 'pending' && in_array($order->status, ['pending', 'processing'], true)
+            : $order->isPaid() && in_array($order->status, ['paid', 'processing'], true);
     }
 
     /**
@@ -187,7 +196,7 @@ class SellerOrderService
                 ->update(['status' => 'processing']);
 
             $locked->pickup_ready_at = now();
-            if ($locked->status === 'paid') {
+            if (in_array($locked->status, ['pending', 'paid'], true)) {
                 $locked->status = 'processing';
             }
             // แจ้งผู้ซื้อเองครั้งเดียวด้านล่าง ("พร้อมให้รับ") ไม่ให้ซ้ำกับ "ร้านยืนยันแล้ว"
@@ -241,7 +250,7 @@ class SellerOrderService
                 return ['done', $locked->fresh(), 0];
             }
 
-            if (! in_array($locked->status, ['paid', 'processing'], true) || ! $locked->isPaid()) {
+            if (! $this->canHandOver($locked)) {
                 return ['not_allowed', $locked, 0];
             }
 
@@ -277,7 +286,9 @@ class SellerOrderService
             ]);
 
             OrderTrackingHistory::createEntry($locked, 'picked_up', 'ลูกค้ารับสินค้าที่ร้านแล้ว', [
-                'description' => 'ร้านยืนยันรหัสรับของของลูกค้าถูกต้อง',
+                'description' => $locked->isCashAtShop()
+                    ? 'ร้านยืนยันรหัสรับของถูกต้อง และรับเงินสด '.number_format((float) $locked->total_amount, 2).' บาทแล้ว'
+                    : 'ร้านยืนยันรหัสรับของของลูกค้าถูกต้อง',
                 'created_by' => $sellerId,
                 'created_by_type' => 'seller',
                 'meta_data' => ['seller_id' => $sellerId],
@@ -363,7 +374,10 @@ class SellerOrderService
     private function afterStorePickup(Order $order): Order
     {
         try {
-            app(SellerPayoutService::class)->releaseStorePickupOrder($order);
+            // 💵 เงินสดอยู่กับร้านแล้ว ไม่มีเงินในระบบให้ปล่อย
+            if (! $order->isCashAtShop()) {
+                app(SellerPayoutService::class)->releaseStorePickupOrder($order);
+            }
         } catch (\Throwable $e) {
             Log::warning('Store pickup payout release failed, cron will retry', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
@@ -793,7 +807,7 @@ class SellerOrderService
             if (! Order::usesPickupCode($order->delivery_method)) {
                 return 'คำสั่งซื้อนี้ไม่ได้เลือกรับสินค้าที่ร้าน';
             }
-            if (! $order->isPaid()) {
+            if (! $order->isPaid() && ! $order->isCashAtShop()) {
                 return 'คำสั่งซื้อนี้ยังไม่ได้ชำระเงิน รอลูกค้าชำระก่อน';
             }
 

@@ -396,7 +396,7 @@ class FreshMarketOrderFlowTest extends TestCase
     // ===== Helpers =====
 
     /**
-     * 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — สั่ง COD ใหม่ถูกปฏิเสธทุกกรณี (นัดรับ/ไรเดอร์)
+     * 🚫 ส่งไรเดอร์ไม่มีเก็บเงินปลายทาง · รับเองกับร้านที่ไม่ได้เปิดรับเงินสด (ค่าเริ่มต้น) ก็สั่ง COD ไม่ได้
      * แม้แอดมินเคยเปิด rider.allow_cod / cod_enabled ไว้ · ไม่ตัดสต็อก ไม่มีออเดอร์ค้าง
      */
     public function test_new_cod_order_is_rejected_even_when_legacy_settings_allow_it(): void
@@ -420,7 +420,9 @@ class FreshMarketOrderFlowTest extends TestCase
                     $this->fail("ต้องปฏิเสธ {$method} ({$deliveryType})");
                 } catch (FreshMarketException $e) {
                     $this->assertSame('COD_NOT_AVAILABLE', $e->errorCode());
-                    $this->assertSame(\App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE, $e->getMessage());
+                    $this->assertSame($deliveryType === 'pickup'
+                        ? \App\Support\Shop\PaymentMethod::PICKUP_CASH_UNAVAILABLE
+                        : \App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE, $e->getMessage());
                 }
             }
         }
@@ -454,7 +456,7 @@ class FreshMarketOrderFlowTest extends TestCase
     {
         $legacy = new class extends FreshMarketService
         {
-            public function resolvePaymentMethod(?string $requested, ?string $preferredDefault = null): string
+            public function resolvePaymentMethod(?string $requested, ?string $preferredDefault = null, ?string $cashProblem = null): string
             {
                 return $requested === 'cod' ? 'cod' : parent::resolvePaymentMethod($requested, $preferredDefault);
             }

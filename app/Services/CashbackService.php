@@ -140,6 +140,11 @@ class CashbackService
             return null;
         }
 
+        // 💵 เงินสดที่ร้าน: ระบบไม่เคยถือเงิน จึงไม่มีเงินคืน
+        if ($order->isCashAtShop()) {
+            return null;
+        }
+
         // Check if payment is completed
         if ($order->payment_status !== 'paid') {
             Log::info('Order not paid yet, skipping cashback', ['order_id' => $order->id]);

@@ -209,7 +209,7 @@
                 <dt>การชำระเงิน</dt><dd>{{ $order->payment_status_label }}</dd>
             </dl>
             @if($order->payment_method === 'cod')
-                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>{{ $isRider ? 'ไรเดอร์เก็บเงินสดจากลูกค้าแล้วนำส่งเข้าระบบ — เงินเข้ากระเป๋าร้านหลังลูกค้าได้รับของ' : 'รับเงินสดจากลูกค้าตอนส่งมอบ (฿'.$ui::money($order->grand_total).') — ค่า GP ระบบหักจากกระเป๋าร้านภายหลัง' }}</p>
+                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>{{ $isRider ? 'ไรเดอร์เก็บเงินสดจากลูกค้าแล้วนำส่งเข้าระบบ — เงินเข้ากระเป๋าร้านหลังลูกค้าได้รับของ' : 'รับเงินสดจากลูกค้าตอนส่งมอบ (฿'.$ui::money($order->grand_total).')'.((float) $order->platform_fee > 0 ? ' — ค่า GP ระบบหักจากกระเป๋าร้านภายหลัง' : ' เงินเป็นของร้านเต็มจำนวน ไม่ผ่านระบบ · ลูกค้าไม่มารับให้กดยกเลิกออเดอร์') }}</p>
             @else
                 <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ลูกค้าจ่ายผ่านกระเป๋าเงินแล้ว ระบบถือเงินไว้และโอนให้ร้านเมื่อลูกค้าได้รับของ</p>
             @endif

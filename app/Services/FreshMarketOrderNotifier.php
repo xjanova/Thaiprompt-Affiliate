@@ -36,7 +36,7 @@ class FreshMarketOrderNotifier
         }
 
         $item = $order->riderItemsSummary();
-        $payment = $order->payment_method === 'cod' ? 'เก็บเงินปลายทาง' : 'ชำระผ่าน Wallet แล้ว';
+        $payment = $order->payment_method === 'cod' ? 'ยังไม่จ่าย รับเงินสดตอนมารับของ' : 'ชำระผ่าน Wallet แล้ว';
         $delivery = $order->delivery_type === 'rider' ? 'ส่งด้วยไรเดอร์' : 'ลูกค้ามารับเอง';
 
         $this->send(
@@ -97,8 +97,8 @@ class FreshMarketOrderNotifier
                 $gpInCash = (float) $order->platform_fee;
                 $sellerMsg = match (true) {
                     ! ($order->payment_method === 'cod' && $order->escrow_status === null) => "ออเดอร์เสร็จสมบูรณ์ ระบบโอนเงินค่าสินค้าส่วนของร้าน ฿{$net} เข้า Wallet ของคุณแล้ว",
-                    $gpInCash > 0 => 'ออเดอร์เสร็จสมบูรณ์ (เก็บเงินปลายทาง) ค่า GP ฿'.number_format($gpInCash, 2).' ที่ลูกค้าจ่ายรวมมากับเงินสด ระบบเก็บจาก Wallet ของร้าน',
-                    default => 'ออเดอร์เสร็จสมบูรณ์ (เก็บเงินปลายทาง)',
+                    $gpInCash > 0 => 'ออเดอร์เสร็จสมบูรณ์ (รับเงินสดแล้ว) ค่า GP ฿'.number_format($gpInCash, 2).' ที่ลูกค้าจ่ายรวมมากับเงินสด ระบบเก็บจาก Wallet ของร้าน',
+                    default => 'ออเดอร์เสร็จสมบูรณ์ ร้านรับเงินสดจากลูกค้าแล้ว',
                 };
                 $this->toSeller($order, $sellerUser, "ออเดอร์ #{$num} เสร็จสมบูรณ์", $sellerMsg);
 

@@ -653,7 +653,7 @@ class HomeController extends Controller
             $order = $this->marketService->createOrder(auth()->user(), $listing, array_merge($validated, [
                 // ไม่ได้เลือกตัวเลือกมา = [] → สินค้าที่มีกลุ่มบังคับจะแจ้งให้เลือกก่อน
                 'option_ids' => $validated['option_ids'] ?? [],
-                // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ไม่ได้เลือกวิธีจ่าย = กระเป๋าเงิน (ส่ง cod มา → service ปฏิเสธ)
+                // ไม่ได้เลือกวิธีจ่าย = กระเป๋าเงิน · cod ใช้ได้เฉพาะรับเองกับร้านที่เปิดรับเงินสด (service ตรวจ)
                 'default_payment_method' => 'wallet',
                 'channel' => 'web',
             ]));

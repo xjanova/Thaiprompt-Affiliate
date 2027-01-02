@@ -185,6 +185,10 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         Route::post('/seller/mobile-mode', [\App\Http\Controllers\FreshMarket\ShopPresenceController::class, 'sellerMobileMode'])
             ->middleware('throttle:10,1,web-fm-seller-mobile-mode')
             ->name('seller.mobile-mode');
+        // 💵 รับเงินสดตอนลูกค้ามารับเองที่ร้าน
+        Route::post('/seller/pickup-cash', [\App\Http\Controllers\FreshMarket\ShopPresenceController::class, 'sellerPickupCash'])
+            ->middleware('throttle:10,1,web-fm-seller-pickup-cash')
+            ->name('seller.pickup-cash');
 
         // ติดตามร้าน (แจ้งเตือนเมื่อร้านเปิด)
         Route::post('/shop/{id}/follow', [\App\Http\Controllers\FreshMarket\ShopPresenceController::class, 'follow'])

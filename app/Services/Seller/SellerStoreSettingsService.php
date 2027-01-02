@@ -46,6 +46,7 @@ class SellerStoreSettingsService
         'enable_cod', 'enable_reviews',
         'rider_delivery_enabled', 'pickup_address', 'pickup_latitude', 'pickup_longitude',
         'store_pickup_enabled',  // 🏪 รับที่ร้าน
+        'pickup_cash_enabled',  // 💵 รับเงินสดตอนลูกค้ามารับเอง
         // ไม่มี vat_registered: เปิดได้ทางคำขอที่แอดมินอนุมัติเท่านั้น (StoreVatRequestService)
         // 🕘 (2026-11-19) พักร้าน + เวลาเปิด-ปิด
         'accepting_orders', 'opening_hours', 'closed_message',
@@ -87,6 +88,7 @@ class SellerStoreSettingsService
             'enable_reviews' => 'sometimes|boolean',
             'rider_delivery_enabled' => 'sometimes|boolean',
             'store_pickup_enabled' => 'sometimes|boolean',
+            'pickup_cash_enabled' => 'sometimes|boolean',
             'pickup_address' => 'sometimes|nullable|string|max:500',
             'pickup_latitude' => 'sometimes|nullable|numeric|between:-90,90|required_with:pickup_longitude',
             'pickup_longitude' => 'sometimes|nullable|numeric|between:-180,180|required_with:pickup_latitude',
@@ -257,7 +259,7 @@ class SellerStoreSettingsService
             $data['closed_message'] = trim($data['closed_message']) === '' ? null : trim($data['closed_message']);
         }
 
-        foreach (['enable_cod', 'enable_reviews', 'rider_delivery_enabled', 'store_pickup_enabled', 'accepting_orders'] as $flag) {
+        foreach (['enable_cod', 'enable_reviews', 'rider_delivery_enabled', 'store_pickup_enabled', 'pickup_cash_enabled', 'accepting_orders'] as $flag) {
             if (array_key_exists($flag, $data)) {
                 $data[$flag] = (bool) $data[$flag];
             }
@@ -477,6 +479,8 @@ class SellerStoreSettingsService
             'rider_max_distance_km' => $store->rider_max_distance_km !== null ? (float) $store->rider_max_distance_km : null,
             'rider_max_distance_system_km' => app(DeliveryFeeCalculator::class)->maxDistanceKm(),
             'store_pickup_enabled' => (bool) $store->store_pickup_enabled,
+            'pickup_cash_enabled' => (bool) $store->pickup_cash_enabled,
+            'pickup_cash_warning' => \App\Support\Shop\PaymentMethod::PICKUP_CASH_WARNING,
             'pickup_address' => $store->pickup_address,
             'pickup_latitude' => $store->pickup_latitude !== null ? (float) $store->pickup_latitude : null,
             'pickup_longitude' => $store->pickup_longitude !== null ? (float) $store->pickup_longitude : null,

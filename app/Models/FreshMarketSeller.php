@@ -168,6 +168,7 @@ class FreshMarketSeller extends Model
         'broadcast_credits' => 'integer',
         'broadcast_package_expires_at' => 'datetime',
         'is_mobile' => 'boolean',
+        'pickup_cash_enabled' => 'boolean',
         'current_latitude' => 'decimal:8',
         'current_longitude' => 'decimal:8',
         'location_updated_at' => 'datetime',
@@ -558,6 +559,14 @@ class FreshMarketSeller extends Model
     public function isMobileShop(): bool
     {
         return (bool) $this->rawAttribute('is_mobile');
+    }
+
+    /**
+     * 💵 ลูกค้าที่มารับเองจ่ายเงินสดที่ร้านนี้ได้หรือไม่ (ร้านเปิดเองหลังเห็นคำเตือน — ค่าเริ่มต้นปิด)
+     */
+    public function acceptsPickupCash(): bool
+    {
+        return (bool) $this->rawAttribute('pickup_cash_enabled');
     }
 
     /**
