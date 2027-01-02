@@ -161,6 +161,8 @@ class ZoneQualificationReminder
 
         return 'คุณถือเขตอยู่ '.number_format($zones).' อำเภอ ต้องผ่านเกณฑ์ผู้จัดการเขต'.$when
             .' ถ้าไม่ทัน ระบบจะปล่อยเขตให้คนอื่นจองได้ ตอนนี้ยังขาด: '.implode(' · ', $todo)
+            // เจ้าของสั่ง 2027-01-02: ขาดบิลเมื่อไรต้องบอกด้วยว่าบิลแบบไหนนับ
+            .($check['bills'] < $check['min_bills'] ? ' '.ZoneManagerQualification::billRuleText() : '')
             .' ทำต่อได้ที่เมนูผู้จัดการเขตบนเว็บไซต์ไทยพร้อม';
     }
 
