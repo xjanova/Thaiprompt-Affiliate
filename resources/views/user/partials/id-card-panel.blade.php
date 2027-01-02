@@ -1,6 +1,6 @@
 {{--
     ตัวบัตร + ปุ่มใช้งาน ของบัตรสมาชิกและบัตรไรเดอร์ (ธีมโนวา)
-    ตัวแปร: $card (IdCardService::bundle), $fontsUrl, $file (ชื่อไฟล์ดาวน์โหลด), $cropUrl (บันทึกการปรับรูป), $photoHint [ข้อความ, ลิงก์, ปุ่ม]|null
+    ตัวแปร: $card (IdCardService::bundle), $fontsUrl, $file (ชื่อไฟล์ดาวน์โหลด), $cropUrl (บันทึกการปรับรูป), $photoHint [ข้อความ, ลิงก์, ปุ่ม]|null, $inviteUrl (หน้าลิงก์แนะนำ ไม่ส่ง = ไม่แสดง)
 --}}
 @php
     $idcV = fn ($f) => asset('theme-nova/member/'.$f).'?v='.filemtime(public_path('theme-nova/member/'.$f));
@@ -30,6 +30,9 @@
         <p class="nvm-note" x-show="drawError" x-cloak role="alert"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>แสดงบัตรไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้ว <button type="button" class="nvm-idc-retry" @click="draw()">ลองใหม่</button></span></p>
         @if($photoHint)
             <p class="nvm-note nvm-idc-hint"><svg class="nvm-ico"><use href="#nvm-i-camera"/></svg><span>{{ $photoHint[0] }} <a href="{{ $photoHint[1] }}">{{ $photoHint[2] }}</a></span></p>
+        @endif
+        @if($inviteUrl ?? null)
+            <p class="nvm-note nvm-idc-hint"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>QR บนบัตรนี้ใช้ตรวจสอบบัตรเท่านั้น ถ้าจะชวนเพื่อนสมัคร <a href="{{ $inviteUrl }}">ใช้ลิงก์แนะนำ</a></span></p>
         @endif
         <div class="nvm-idc-tune" x-show="tune && box" x-cloak>
             <p>ลากรูปบนบัตรให้ใบหน้าอยู่กลางกรอบ แล้วเลื่อนแถบเพื่อซูม ต้องเห็นใบหน้าชัดเจน</p>

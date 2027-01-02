@@ -36,6 +36,8 @@ class IdCardController extends Controller
             'currentRank' => $user->currentRank,
             'hasPhoto' => $this->cards->photoSignature($user) !== null,
             'card' => $this->idCards->memberBundle($user),
+            // QR บนบัตรนี้ใช้ตรวจสอบบัตร ไม่ใช่ลิงก์สมัคร → บอกทางไปลิงก์แนะนำให้คนที่ชวนเพื่อนได้
+            'canInvite' => $this->cards->memberFor($user) !== null,
             'fontsUrl' => $this->idCards->fontsUrl(),
         ]);
     }

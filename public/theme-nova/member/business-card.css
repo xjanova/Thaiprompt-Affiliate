@@ -53,9 +53,15 @@
 .nvm-bc-prefs { margin-top: 4px; }
 .nvm-bc-prefs .nvm-pref__t b { overflow-wrap: anywhere; }
 .nvm-bc-in { padding: 0 4px 14px 62px; }
+.nvm-bc-send { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nvm-bc-send + .nvm-bc-send { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--nvm-line-2); }
+.nvm-bc-send h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--nvm-ink); }
+.nvm-bc-send > p { margin: -6px 0 0; font-size: 14px; color: var(--nvm-ink-2); }
+.nvm-bc-send .nvm-copy--box, .nvm-bc-send .nvm-bc-share { margin-top: 0; }
+.nvm-bc-share .nvm-copy button { color: var(--nvm-ink); background: transparent; box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
 .nvm-bc-share { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 14px; }
 .nvm-bc-share .nvm-filter__btns { flex-wrap: wrap; }
-.nvm-bc-share .nvm-filter__btns > * { flex: 1 1 130px; }
+.nvm-bc-share .nvm-filter__btns > * { flex: 1 1 150px; }
 .nvm-bc-files { display: grid; gap: 10px; }
 .nvm-bc-files .nvm-note { margin-top: 0; }
 .nvm-modal__box > .nvm-bc-ready { width: 100%; height: auto; margin: 0; border-radius: 10px; -webkit-touch-callout: default; }
