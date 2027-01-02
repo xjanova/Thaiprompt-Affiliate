@@ -51,20 +51,6 @@ final class PayoutRound
         return $day;
     }
 
-    /**
-     * ต้นรอบปัจจุบัน = วันโอนล่าสุดที่ผ่านมาหรือวันนี้ (คำขอตั้งแต่วันนั้นนับเป็นรอบถัดไป)
-     */
-    public static function start(string $walletType, ?CarbonInterface $at = null): Carbon
-    {
-        $day = Carbon::instance($at ?? now())->timezone(config('app.timezone'))->startOfDay();
-
-        while (! self::isPayoutDay($walletType, $day)) {
-            $day->subDay();
-        }
-
-        return $day;
-    }
-
     public static function isPayoutDay(string $walletType, CarbonInterface $day): bool
     {
         if (isset(self::WEEKDAYS[$walletType])) {

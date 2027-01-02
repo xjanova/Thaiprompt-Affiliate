@@ -5,19 +5,17 @@ namespace App\Services\Wallet;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletSetting;
-use App\Models\WalletTransaction;
 use App\Services\DebtCollectionService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
-use App\Support\Wallet\PayoutRound;
 use Illuminate\Support\Facades\DB;
 
 /**
  * ย้ายเงินจากกระเป๋าร้าน/ไรเดอร์ของตัวเองเข้ากระเป๋าส่วนตัว (เจ้าของสั่ง 2027-01-02)
  *
  *  - ทางเดียว: เข้ากระเป๋าส่วนตัวเท่านั้น ย้ายกลับหรือย้ายข้ามร้านไม่ได้
- *  - ค่าธรรมเนียมเท่าการถอนเงินสดจากกระเป๋าส่วนตัว (ค่าตั้งชุดเดียวกัน) นับยอดย้ายรวมทุกกระเป๋าในรอบเดียวกันของกระเป๋าส่วนตัว
- *    หักจากยอดที่ย้าย ซอยย้ายหลายครั้งจึงเสียเท่าย้ายก้อนเดียว
+ *  - ค่าธรรมเนียมอัตราเดียวกับการถอนเงินสด คิดทุกครั้งที่ย้ายไม่ว่ายอดเท่าใด หักจากยอดที่ย้าย
+ *  - ต้องมีอีเมลจริงและยืนยันตัวตนแล้วเหมือนการถอน — ไม่งั้นร้านที่ยังไม่ยืนยันตัวตนย้ายเงินมาแล้วโอนต่อให้คนอื่นถอนแทนได้
  *  - ไม่หักภาษีตอนย้าย: ที่มาของเงินตามไปด้วย ภาษีจึงคิดอัตราเดิมตอนถอนออกจากกระเป๋าส่วนตัว
  */
 class OwnWalletTransferService
@@ -52,7 +50,8 @@ class OwnWalletTransferService
                 continue;
             }
             $max = $this->available($this->wallets->walletOfType($user, $card['type']));
-            if ($max > 0) {
+            // เหลือไม่พอค่าธรรมเนียม = ย้ายไม่ได้ ไม่ต้องแสดงปุ่ม
+            if ($max - WalletSetting::calculateOwnMoveFee($max) >= 0.005) {
                 $sources[$card['type']] = ['label' => $card['label'], 'max' => $max];
             }
         }
@@ -63,7 +62,21 @@ class OwnWalletTransferService
     /** กติกาค่าธรรมเนียมเป็นข้อความ (จากค่าตั้งจริง) */
     public function feeText(): string
     {
-        return $this->withdrawals->feeRule('ย้าย');
+        return $this->withdrawals->moveFeeText();
+    }
+
+    /**
+     * สิ่งที่ต้องทำก่อนย้ายเงินได้ (null = พร้อมแล้ว) — เงื่อนไขเดียวกับการถอนเงินสด
+     *
+     * @return array{text: string, route: string, button: string}|null
+     */
+    public function requirement(User $user): ?array
+    {
+        return match (true) {
+            ! WithdrawalService::hasRequiredEmail($user) => ['text' => 'กรุณาเพิ่มอีเมลจริงของคุณก่อนย้ายเงิน', 'route' => 'user.profile', 'button' => 'เพิ่มอีเมล'],
+            ! $user->isKycVerified() => ['text' => 'กรุณายืนยันตัวตน (KYC) ก่อนย้ายเงิน ใช้เงื่อนไขเดียวกับการถอนเงิน', 'route' => 'user.kyc.index', 'button' => 'ยืนยันตัวตน'],
+            default => null,
+        };
     }
 
     /**
@@ -76,8 +89,8 @@ class OwnWalletTransferService
         $amount = round($amount, 2);
         $from = $this->sourceWallet($user, $fromType);
         $personal = $this->wallets->getOrCreateWallet($user);
-        $fee = $this->fee($personal, $amount);
-        $error = $this->blockedReason($from, $personal) ?? $this->amountError($from, $amount, $fee);
+        $fee = WalletSetting::calculateOwnMoveFee($amount);
+        $error = $this->blockedReason($user, $from, $personal) ?? $this->amountError($from, $amount, $fee);
 
         return [
             'amount' => $amount,
@@ -104,21 +117,21 @@ class OwnWalletTransferService
         $personal = $this->wallets->getOrCreateWallet($user);
 
         // ตรวจทุกอย่างก่อน PIN — ยอดไม่ผ่านต้องไม่กินจำนวนครั้ง PIN (ตรวจซ้ำหลังล็อกด้านล่าง)
-        if ($error = $this->blockedReason($from, $personal) ?? $this->amountError($from, $amount, $this->fee($personal, $amount))) {
+        if ($error = $this->blockedReason($user, $from, $personal) ?? $this->amountError($from, $amount, WalletSetting::calculateOwnMoveFee($amount))) {
             throw new \DomainException($error);
         }
         if ($from->hasPIN() && ($error = $this->wallets->pinError($from, (string) $pin, 'Invalid PIN attempt (own wallet transfer)'))) {
             throw new \DomainException($error);
         }
 
-        return DB::transaction(function () use ($from, $personal, $amount, $expectedNet) {
-            // ล็อกทั้งสองใบเรียงตาม id ก่อนอ่านอะไร — ย้ายพร้อมกันหลายรายการต้องนับยอดรวมของรอบครบ
+        return DB::transaction(function () use ($user, $from, $personal, $amount, $expectedNet) {
+            // ล็อกทั้งสองใบเรียงตาม id ก่อนอ่านยอด — ย้ายหรือถอนพร้อมกันหลายรายการต้องเห็นยอดล่าสุด
             $locked = Wallet::whereIn('id', [$from->id, $personal->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $from = $locked[$from->id];
             $personal = $locked[$personal->id];
 
-            $fee = $this->fee($personal, $amount);
-            if ($error = $this->blockedReason($from, $personal) ?? $this->amountError($from, $amount, $fee)) {
+            $fee = WalletSetting::calculateOwnMoveFee($amount);
+            if ($error = $this->blockedReason($user, $from, $personal) ?? $this->amountError($from, $amount, $fee)) {
                 throw new \DomainException($error);
             }
             $net = round($amount - $fee, 2);
@@ -132,7 +145,7 @@ class OwnWalletTransferService
                 $net,
                 $this->taxes->sourcesFor($from, $net),
                 'ย้ายเงินจาก'.$from->type_label.'เข้ากระเป๋าส่วนตัว',
-                ['fee' => $fee]
+                true
             );
 
             if ($fee > 0) {
@@ -155,28 +168,16 @@ class OwnWalletTransferService
             throw new \DomainException('กรุณาเลือกกระเป๋าที่จะย้ายเงินออก');
         }
 
-        return $this->wallets->walletOfType($user, $fromType);
-    }
-
-    /** ค่าธรรมเนียมของครั้งนี้ = ของยอดรวมทั้งรอบ − ที่เก็บไปแล้วในรอบเดียวกัน */
-    private function fee(Wallet $personal, float $amount): float
-    {
-        $moved = WalletTransaction::where('wallet_id', $personal->id)
-            ->where('reference_type', WalletIncomeSource::OWN_TRANSFER)
-            ->where('type', 'transfer_in')
-            ->where('status', 'completed')
-            ->where('created_at', '>=', PayoutRound::start($personal->type))
-            ->get(['id', 'amount', 'metadata']);
-        $paid = round((float) $moved->sum(fn (WalletTransaction $tx) => (float) ($tx->metadata['fee'] ?? 0)), 2);
-        $total = round((float) $moved->sum('amount') + $paid + $amount, 2);
-
-        return round(max(0.0, WalletSetting::calculateWithdrawalFee($total) - $paid), 2);
+        // ไม่เปิดกระเป๋าใหม่ให้ แค่ดูยอดต้องไม่สร้างกระเป๋าร้าน/ไรเดอร์ให้คนที่ไม่มี
+        return Wallet::where('user_id', $user->id)->where('type', $fromType)->first()
+            ?? throw new \DomainException('ยังไม่มีเงินในกระเป๋านี้');
     }
 
     /** เหตุผลที่ย้ายไม่ได้ทุกยอด (null = ย้ายได้) */
-    private function blockedReason(Wallet $from, Wallet $personal): ?string
+    private function blockedReason(User $user, Wallet $from, Wallet $personal): ?string
     {
-        return $from->lockMessage()
+        return $this->requirement($user)['text']
+            ?? $from->lockMessage()
             ?? $personal->lockMessage()
             ?? DebtCollectionService::withdrawalBlockedMessage((int) $from->user_id);
     }
@@ -187,7 +188,7 @@ class OwnWalletTransferService
             return 'จำนวนเงินต้องมากกว่า 0';
         }
         if ($amount > $from->availableAmount()) {
-            return 'ยอดใน'.$from->type_label.'ไม่พอ มีอยู่ '.number_format($from->availableAmount(), 2).' บาท';
+            return 'ยอดใน'.$from->type_label.' ไม่พอ มีอยู่ '.number_format($from->availableAmount(), 2).' บาท';
         }
         if ($held = $this->wallets->codReserveBlocks($from, $amount)) {
             return $held;

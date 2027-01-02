@@ -301,11 +301,11 @@ class WalletService
      * ⚠️ ไม่ตรวจ PIN หนี้ และเงินนำส่ง COD — สมาชิกย้ายเองต้องผ่าน OwnWalletTransferService เท่านั้น
      *
      * @param  array<string, int>  $sources  ที่มา → สตางค์
-     * @param  array<string, mixed>  $extra  metadata เพิ่มเติม
+     * @param  bool  $byMember  สมาชิกย้ายเอง = ไม่นับเป็นรายรับ/รายจ่ายสะสม (false = ระบบแยกเงินเก่าเข้ากระเป๋าที่ถูกใบ)
      */
-    public function writeOwnMove(Wallet $from, Wallet $to, float $amount, array $sources, string $description, array $extra = []): WalletTransaction
+    public function writeOwnMove(Wallet $from, Wallet $to, float $amount, array $sources, string $description, bool $byMember = false): WalletTransaction
     {
-        return DB::transaction(function () use ($from, $to, $amount, $sources, $description, $extra) {
+        return DB::transaction(function () use ($from, $to, $amount, $sources, $description, $byMember) {
             $locked = Wallet::whereIn('id', [$from->id, $to->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $from = $locked[$from->id];
             $to = $locked[$to->id];
@@ -314,7 +314,7 @@ class WalletService
                 throw new \DomainException('ยอดใน'.$from->type_label.'ไม่พอ มีอยู่ '.number_format((float) $from->balance, 2).' บาท');
             }
 
-            $write = function (Wallet $wallet, Wallet $other, string $type, float $signed) use ($amount, $sources, $description, $extra) {
+            $write = function (Wallet $wallet, Wallet $other, string $type, float $signed) use ($amount, $sources, $description, $byMember) {
                 $before = round((float) $wallet->balance, 2);
                 $after = round($before + $signed, 2);
                 $row = WalletTransaction::create([
@@ -330,15 +330,14 @@ class WalletService
                     'reference_id' => $other->id,
                     'related_wallet_id' => $other->id,
                     'status' => 'completed',
-                    'metadata' => $extra + ['sources' => $sources],
+                    'metadata' => ['sources' => $sources] + ($byMember ? ['moved_by' => 'member'] : []),
                     'completed_at' => now(),
                 ]);
                 $total = $signed > 0 ? 'total_income' : 'total_expense';
                 $wallet->update([
                     'balance' => $after,
-                    $total => round((float) ($wallet->{$total} ?? 0) + $amount, 2),
                     'last_transaction_at' => now(),
-                ]);
+                ] + ($byMember ? [] : [$total => round((float) ($wallet->{$total} ?? 0) + $amount, 2)]));
                 $this->logAction($wallet, 'transaction_success', $description, 'info', ['transaction_id' => $row->id]);
 
                 return $row;
@@ -1165,6 +1164,8 @@ class WalletService
         $in = round((float) $base()->incoming()->sum('amount'), 2);
         $out = round((float) $base()->outgoing()->sum('amount'), 2);
         $refunds = $base()->refunds()->get(['id', 'wallet_id', 'type', 'amount', 'reference_type', 'reference_id', 'metadata']);
+        // สมาชิกย้ายเงินระหว่างกระเป๋าของตัวเอง ไม่ใช่รายรับหรือรายจ่าย (writeOwnMove ไม่บวกยอดสะสม)
+        $moved = fn (string $type): float => round((float) $base()->where('type', $type)->where('metadata->moved_by', 'member')->sum('amount'), 2);
 
         // ค่าแนะนำที่ถูกดึงคืน: ส่วนที่หักจากกระเป๋าทันที + ส่วนที่ตั้งเป็นหนี้ (หักเก็บทีหลังไม่ลดรายรับซ้ำ)
         $reversedNow = round((float) $base()->outgoing()->where('metadata->mode', self::INCOME_REVERSAL_MODES[0])->sum('amount'), 2);
@@ -1179,8 +1180,8 @@ class WalletService
         };
 
         return [
-            'income' => round(max(0.0, $in - (float) $refunds->sum('amount') - $reversedNow - $reversedAsDebt), 2),
-            'expense' => round(max(0.0, $out - $reversalRows - $this->walletPaidRefundTotal($refunds)), 2),
+            'income' => round(max(0.0, $in - $moved('transfer_in') - (float) $refunds->sum('amount') - $reversedNow - $reversedAsDebt), 2),
+            'expense' => round(max(0.0, $out - $moved('transfer_out') - $reversalRows - $this->walletPaidRefundTotal($refunds)), 2),
             'skip' => $skip,
         ];
     }

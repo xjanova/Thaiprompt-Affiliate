@@ -1,6 +1,6 @@
 {{--
  | ย้ายเงินจากกระเป๋าร้าน/ไรเดอร์เข้ากระเป๋าส่วนตัว — อยู่ใน x-data nvmOwnMove ของ own-wallets
- | ตัวแปร: $wallet (ส่วนตัว), $moveSources (ชนิด => label, max), $moveFeeText
+ | ตัวแปร: $wallet (ส่วนตัว), $moveSources (ชนิด => label, max), $moveFeeText, $moveRequirement (สิ่งที่ต้องทำก่อน หรือ null)
  | ค่าธรรมเนียมและยอดเข้ากระเป๋ามาจากเซิร์ฟเวอร์ (user.wallet.move.preview) หน้าเว็บไม่คิดเลขเอง
  --}}
 <form method="POST" action="{{ route('user.wallet.move') }}" class="nvm-card nvm-box nvm-form nvm-gap-t" id="own-move" x-show="open" x-cloak
@@ -9,6 +9,13 @@
     <input type="hidden" name="move_expected_net" :value="result ? result.net_amount : ''">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Move to personal</small><h2 id="nvm-mv-h">ย้ายเงินเข้ากระเป๋าส่วนตัว</h2></div></div>
 
+    @if($moveRequirement)
+        <p class="nvm-note" role="alert"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>{{ $moveRequirement['text'] }}</span></p>
+        <div class="nvm-filter__btns">
+            <button type="button" class="nvm-btn nvm-btn--line" @click="open = false">ปิด</button>
+            <a class="nvm-btn nvm-btn--gold" href="{{ route($moveRequirement['route']) }}">{{ $moveRequirement['button'] }}</a>
+        </div>
+    @else
     @foreach($errors->get('move_*') as $messages)
         @foreach($messages as $message)<span class="nvm-err" role="alert">{{ $message }}</span>@endforeach
     @endforeach
@@ -17,7 +24,7 @@
         <label class="nvm-label" for="mv-from">ย้ายจาก <em>*</em></label>
         <select id="mv-from" name="move_from" class="nvm-input" required x-model="from" @change="load()">
             @foreach($moveSources as $type => $source)
-                <option value="{{ $type }}">{{ $source['label'] }} (ย้ายได้ ฿{{ number_format($source['max'], 2) }})</option>
+                <option value="{{ $type }}">{{ $source['label'] }} · ฿{{ number_format($source['max'], 2) }}</option>
             @endforeach
         </select>
     </div>
@@ -26,15 +33,15 @@
         <label class="nvm-label" for="mv-amount">จำนวนเงินที่ย้าย (บาท) <em>*</em></label>
         <div class="nvm-amount"><span>฿</span><input id="mv-amount" x-ref="amount" type="number" name="move_amount" step="0.01" min="0.01" inputmode="decimal" required class="nvm-input" placeholder="0.00" x-model="amount" @input="queue()"></div>
         <div class="nvm-picks"><button type="button" @click="amount = String(max); load()">ย้ายทั้งหมด ฿<span x-text="fmt(max)"></span></button></div>
-        <span class="nvm-help">{{ $moveFeeText }} · หักจากยอดที่ย้าย</span>
+        <span class="nvm-help">{{ $moveFeeText }} หักจากยอดที่ย้าย ย้ายครั้งเดียวจึงคุ้มกว่าแบ่งหลายครั้ง</span>
     </div>
 
     <div class="nvm-mini" x-show="amt > 0" aria-live="polite">
-        <div class="nvm-net" x-show="result" :class="loading ? 'opacity-50' : ''">
+        <div class="nvm-net" x-show="result && ! error" :class="loading ? 'opacity-50' : ''">
             <small>เงินที่จะเข้ากระเป๋าส่วนตัว</small>
             <b class="nvm-num" x-text="'฿' + fmt(result?.net_amount)"></b>
         </div>
-        <dl class="nvm-kv" x-show="result" :class="loading ? 'opacity-50' : ''">
+        <dl class="nvm-kv" x-show="result && ! error" :class="loading ? 'opacity-50' : ''">
             <dt>หักจากกระเป๋าต้นทาง</dt><dd class="nvm-num" x-text="'฿' + fmt(result?.amount)"></dd>
             <dt>ค่าธรรมเนียม</dt><dd class="nvm-num" x-text="Number(result?.fee) > 0 ? '-฿' + fmt(result.fee) : 'ไม่มี'"></dd>
             <dt>เหลือในกระเป๋าต้นทาง</dt><dd class="nvm-num" x-text="'฿' + fmt(result?.balance_after)"></dd>
@@ -56,6 +63,7 @@
         <button type="button" class="nvm-btn nvm-btn--line" :disabled="busy" @click="open = false">ยกเลิก</button>
         <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy || loading || ! result || ! result.can_submit"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg><span x-text="busy ? 'กำลังย้ายเงิน…' : 'ยืนยันย้ายเงิน'">ยืนยันย้ายเงิน</span></button>
     </div>
+    @endif
 </form>
 
 @push('scripts')
@@ -73,7 +81,7 @@
                     this.from = type;
                     this.open = true;
                     this.load();
-                    setTimeout(() => { this.$refs.amount.scrollIntoView({ block: 'center' }); this.$refs.amount.focus({ preventScroll: true }); }, 60);
+                    setTimeout(() => { window.scrollTo({ top: document.getElementById('own-move').getBoundingClientRect().top + window.scrollY - 84 }); if (this.$refs.amount) this.$refs.amount.focus({ preventScroll: true }); }, 60);
                 },
                 queue() {
                     clearTimeout(this.timer);
