@@ -73,6 +73,8 @@
     ];
     // ดูดวง = เว็บแม่หมอจันทรา (จันทรา.online) — เจ้าของสั่งให้ไปที่นั่นตรงๆ
     $nvFortune = ['key' => 'fortune', 'label' => 'ดูดวง', 'icon' => 'fa-moon', 'href' => (string) config('services.juntra.url', 'https://xn--82c4af5bzdj.online')];
+    // 🐝 ชุมชนรังไทยพร้อม — null = ยังไม่เปิดให้คนนี้เห็น (App\Support\HiveLink)
+    $nvHive = \App\Support\HiveLink::visibleTo($nvUser) ? ['label' => 'รังไทยพร้อม', 'icon' => 'fa-people-group', 'href' => $nv('hive.enter')] : null;
     $nvMerchant = [
         ['label' => 'ร้าน e-commerce', 'desc' => 'มี POS ไลฟ์สด ส่งทั่วไทย', 'icon' => 'fa-store', 'href' => $nv('user.seller-apply.index', [], $nvLoginUrl)],
         ['label' => 'ร้านตลาดไทยพร้อม', 'desc' => 'อาหาร ของสด รถเข็น ใกล้บ้าน', 'icon' => 'fa-cart-flatbed', 'href' => $nv('taladsod.landing.seller')],
@@ -119,6 +121,9 @@
             @foreach($nvMain as $item)
                 <a href="{{ $item['href'] }}" class="nv-nav__link {{ $nvActive === $item['key'] ? 'is-on' : '' }}" @if($nvActive === $item['key']) aria-current="page" @endif>{{ $item['label'] }}</a>
             @endforeach
+            @if($nvHive)
+                <a href="{{ $nvHive['href'] }}" class="nv-nav__link">{{ $nvHive['label'] }}</a>
+            @endif
             <div style="position:relative;" @click.outside="merchantOpen = false">
                 <button type="button" class="nv-nav__link {{ $nvActive === 'merchant' ? 'is-on' : '' }}" @click="merchantOpen = !merchantOpen" :aria-expanded="merchantOpen.toString()" aria-haspopup="true">
                     เปิดร้าน <i class="fas fa-chevron-down" style="font-size:10px;" :style="merchantOpen ? 'transform:rotate(180deg)' : ''" aria-hidden="true"></i>
@@ -200,6 +205,9 @@
         @foreach($nvMain as $item)
             <a href="{{ $item['href'] }}" @click="open = false"><i class="fas {{ $item['icon'] }}" aria-hidden="true"></i>{{ $item['label'] }}</a>
         @endforeach
+        @if($nvHive)
+            <a href="{{ $nvHive['href'] }}"><i class="fas {{ $nvHive['icon'] }}" aria-hidden="true"></i>{{ $nvHive['label'] }}</a>
+        @endif
         @foreach($nvMerchant as $m)
             <a href="{{ $m['href'] }}"><i class="fas {{ $m['icon'] }}" aria-hidden="true"></i>เปิดร้าน · {{ $m['label'] }}</a>
         @endforeach
