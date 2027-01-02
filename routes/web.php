@@ -381,6 +381,9 @@ Route::prefix('storefront')->name('storefront.')->group(function () {
     Route::match(['GET', 'HEAD'], '/stores', [\App\Http\Controllers\StorefrontController::class, 'stores'])->name('stores');
     Route::match(['GET', 'HEAD'], '/search', [\App\Http\Controllers\StorefrontController::class, 'quickSearch'])->name('search');
     Route::match(['GET', 'HEAD'], '/products', [\App\Http\Controllers\StorefrontController::class, 'loadMoreProducts'])->name('products');
+    // แถวสินค้าแนะนำหน้าแรก: จัดใหม่ตามตำแหน่ง + นับเห็น/กด
+    Route::get('/picks', [\App\Http\Controllers\HomePicksController::class, 'index'])->middleware('throttle:30,1,home-picks')->name('picks');
+    Route::post('/picks/seen', [\App\Http\Controllers\HomePicksController::class, 'seen'])->middleware('throttle:60,1,home-picks-seen')->name('picks.seen');
 });
 
 // ดาวน์โหลดแอป Thai Prompt APP (APK) จากเซิร์ฟเวอร์เราเอง → ส่งต่อไปไฟล์นิ่งใน storage (ดู AppDownloadService)

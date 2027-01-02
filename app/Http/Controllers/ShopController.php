@@ -46,6 +46,7 @@ class ShopController extends Controller
 
         // Increment view count
         $product->incrementViewCount();
+        \App\Models\ProductView::note($product);
 
         // สินค้าที่เกี่ยวข้อง
         // ⚠️ ต้องกรอง visible() + notBlocked() ด้วย

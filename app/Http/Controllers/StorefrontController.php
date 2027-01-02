@@ -8,7 +8,9 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\StoreBanner;
 use App\Models\VendorStore;
+use App\Services\Shop\HomeProductRanker;
 use App\Services\Shop\StoreDirectory;
+use App\Support\HomeRankSettings;
 use App\Support\LazadaDealSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -96,7 +98,8 @@ class StorefrontController extends Controller
         // ตลาดไม่แคช: ป้าย "ร้านปิดอยู่" ต้องตรงกับตอนนี้ · ตลาดมีปัญหาต้องไม่ทำให้หน้าแรกล่ม จึงคืนรายการว่างแทน
         $isHome = $browseMode === 'home';
         $marketListings = $isHome ? rescue(fn () => app(\App\Services\FreshMarketHomeFeed::class)->everywhere(), collect(), true) : collect();
-        $shopPicks = $isHome ? $this->getShopPicks() : collect();
+        $shopRanked = $isHome && HomeRankSettings::all()['enabled'];
+        $shopPicks = $isHome ? $this->getShopPicks($request, $shopRanked) : collect();
         $homePerks = $isHome ? $this->getHomePerks() : [];
 
         return view('storefront.index', compact(
@@ -113,21 +116,30 @@ class StorefrontController extends Controller
             'categoryCover',
             'marketListings',
             'shopPicks',
+            'shopRanked',
             'homePerks'
         ));
     }
 
     /**
-     * สินค้า e-commerce ยอดนิยมบนหน้าแรก (แคช 5 นาที)
+     * สินค้า e-commerce แนะนำบนหน้าแรก — จัดอันดับด้วย HomeProductRanker
+     * ปิดระบบจัดอันดับในหลังบ้าน หรือคำนวณไม่สำเร็จ = เรียงตามยอดขายแบบเดิม (แคช 5 นาที)
      *
      * เอาเฉพาะชิ้นที่มีรูปจริง — การ์ดกล่องเปล่าในแถวแรกทำให้คนไม่กล้าซื้อ
      * ชิ้นที่ยังไม่มีรูปยังอยู่ครบในรายการ "สินค้าทั้งหมด" ด้านล่าง
      *
      * @return \Illuminate\Support\Collection<int, Product>
      */
-    private function getShopPicks()
+    private function getShopPicks(Request $request, bool $ranked)
     {
-        return Cache::remember('storefront_home_picks_v1', 300, fn () => $this->withRealImage(Product::with(['category', 'mlmProductPv'])
+        $picks = $ranked
+            ? rescue(fn () => app(HomeProductRanker::class)->picks($request->user(), $request->hasSession() ? $request->session()->getId() : null), null, true)
+            : null;
+        if ($picks?->isNotEmpty()) {
+            return $picks;
+        }
+
+        return Cache::remember('storefront_home_picks_v1', 300, fn () => HomeProductRanker::withRealImage(Product::with(['category', 'mlmProductPv'])
             ->publicVisible()
             ->inStock())
             ->orderByDesc('sales_count')
@@ -161,23 +173,9 @@ class StorefrontController extends Controller
                     ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', now()))
                     ->where(fn ($q) => $q->whereNull('usage_limit')->orWhereColumn('used_count', '<', 'usage_limit'))
                     ->count(), 0, true),
-                'discounted' => $this->withRealImage(Product::publicVisible()->inStock()->discounted())->count(),
+                'discounted' => HomeProductRanker::withRealImage(Product::publicVisible()->inStock()->discounted())->count(),
             ];
         });
-    }
-
-    /**
-     * กรองเฉพาะสินค้าที่มีรูปจริง (ไม่ใช่ช่องว่าง / no-image / ภาพ placeholder ของข้อมูลตัวอย่าง)
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder<Product>  $query
-     * @return \Illuminate\Database\Eloquent\Builder<Product>
-     */
-    private function withRealImage($query)
-    {
-        return $query->whereNotNull('products.main_image_url')
-            ->where('products.main_image_url', '!=', '')
-            ->where('products.main_image_url', 'not like', '%no-image%')
-            ->where('products.main_image_url', 'not like', '%placeholder%');
     }
 
     /**
