@@ -33,6 +33,7 @@ class WithdrawalPayout extends Model
 
     protected $fillable = [
         'withdrawal_request_id',
+        'batch_id',
         'active_withdrawal_id',
         'provider',
         'environment',
@@ -45,6 +46,7 @@ class WithdrawalPayout extends Model
         'payee_account_no',
         'payee_proxy_type',
         'payee_proxy_id',
+        'payee_name',
         'error_code',
         'error_message',
         'inquiry_attempts',
@@ -72,6 +74,19 @@ class WithdrawalPayout extends Model
     public function withdrawalRequest(): BelongsTo
     {
         return $this->belongsTo(WithdrawalRequest::class);
+    }
+
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(WithdrawalPayoutBatch::class, 'batch_id');
+    }
+
+    /**
+     * โอนด้วยไฟล์ (SCB Business Anywhere) — ไม่มีสถานะให้ถามผ่าน API ต้องบันทึกผลในหน้ารอบโอน
+     */
+    public function isFile(): bool
+    {
+        return $this->batch_id !== null;
     }
 
     public function isOpen(): bool
@@ -117,6 +132,10 @@ class WithdrawalPayout extends Model
     {
         if ($this->isSandbox() && $this->isCompleted()) {
             return 'ทดสอบสำเร็จ (ไม่มีเงินออก)';
+        }
+
+        if ($this->isFile() && $this->isOpen()) {
+            return 'อยู่ในไฟล์โอน รอบันทึกผล';
         }
 
         return match ($this->status) {

@@ -224,6 +224,7 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => 'บัญชีธนาคารบริษัท', 'route' => 'admin.payment-bank-accounts.index', 'icon' => 'fas fa-building-columns', 'description' => 'จัดการบัญชีธนาคารรับชำระเงิน + PromptPay + SMS Checker'],
+                ['label' => 'โอนเงินถอนด้วยไฟล์ SCB', 'route' => 'admin.withdrawal-batches.index', 'covers' => ['admin.withdrawal-batches.show'], 'icon' => 'fas fa-file-excel', 'description' => 'สร้างไฟล์โอนจากคำขอที่อนุมัติแล้ว · อัปโหลดเข้า SCB Business Anywhere · บันทึกผลโอน'],
                 ['label' => 'โอนเงินถอนผ่าน SCB', 'route' => 'admin.bank-payout.index', 'icon' => 'fas fa-university', 'description' => 'กรอก API SCB · โอนอัตโนมัติหลังอนุมัติ · ดูผลการโอนล่าสุด'],
                 ['label' => 'ตั้งค่า Payment Gateway', 'route' => 'admin.payment-gateways.index', 'icon' => 'fas fa-credit-card'],
                 ['label' => 'รับชำระด้วยเหรียญ TPIX', 'route' => 'admin.tpix-pay.index', 'icon' => 'fas fa-coins', 'description' => 'กระเป๋ารับเงิน · ราคาจริงจาก TPIX DEX · รายการชำระบนเชน 4289'],

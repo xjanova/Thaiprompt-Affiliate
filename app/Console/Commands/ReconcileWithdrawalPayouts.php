@@ -28,6 +28,7 @@ class ReconcileWithdrawalPayouts extends Command
 
         $open = WithdrawalPayout::query()
             ->whereIn('status', WithdrawalPayout::OPEN_STATUSES)
+            ->whereNull('batch_id') // ไฟล์โอนรอแอดมินบันทึกผล ไม่มีอะไรให้ถามธนาคาร
             // เว้นรายการที่เพิ่งเริ่ม — job ที่สั่งโอนอาจยังคุยกับธนาคารอยู่
             ->where('updated_at', '<=', now()->subMinutes(2))
             ->orderBy('id')

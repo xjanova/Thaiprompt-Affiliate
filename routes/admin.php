@@ -414,6 +414,18 @@ Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
         ->name('bank-payout.resolve');
 });
 
+// 🏦 (2027-01-02) โอนเงินถอนเป็นรอบด้วยไฟล์ SCB Business Anywhere (สิทธิ์ approve_withdrawals ตรวจใน controller)
+Route::prefix('withdrawal-batches')->name('withdrawal-batches.')->controller(\App\Http\Controllers\Admin\WithdrawalPayoutBatchController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->middleware('throttle:20,1')->name('store');
+    Route::get('/extension', 'extension')->name('extension');
+    Route::get('/{batch}', 'show')->whereNumber('batch')->name('show');
+    // POST เพราะการดาวน์โหลดเปลี่ยนสถานะรอบ (หลังจากนี้ยกเลิกทั้งรอบไม่ได้)
+    Route::post('/{batch}/download', 'download')->whereNumber('batch')->middleware('throttle:30,1')->name('download');
+    Route::post('/{batch}/results', 'results')->whereNumber('batch')->name('results');
+    Route::post('/{batch}/cancel', 'cancel')->whereNumber('batch')->name('cancel');
+});
+
 // 💸 (2026-12-25) คำขอถอนรายได้ของเจ้าของบอท — โอนแล้ว/ยกเลิก (สิทธิ์ approve_withdrawals ตรวจใน controller)
 Route::prefix('owner-payouts')->name('owner-payouts.')->controller(\App\Http\Controllers\Admin\OwnerPayoutController::class)->group(function () {
     Route::get('/', 'index')->name('index');

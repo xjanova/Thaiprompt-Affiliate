@@ -4,6 +4,7 @@
 
 @section('content')
 <x-royal.page-header title="คำขอถอนเงิน" icon="fa-money-bill-transfer" sub="ตรวจบัญชีปลายทางก่อนอนุมัติทุกครั้ง">
+    <a href="{{ route('admin.withdrawal-batches.index') }}" class="tr-btn"><i class="fas fa-file-excel" aria-hidden="true"></i> โอนด้วยไฟล์ SCB</a>
     <a href="{{ route('admin.withdrawals.index') }}" class="tr-btn"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> ประวัติการถอน</a>
 </x-royal.page-header>
 

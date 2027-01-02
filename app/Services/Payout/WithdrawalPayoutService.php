@@ -326,7 +326,8 @@ class WithdrawalPayoutService
      */
     public function reconcile(WithdrawalPayout $payout, ?BankPayoutSetting $settings = null): WithdrawalPayout
     {
-        if (! $payout->isOpen()) {
+        // รายการในไฟล์โอนไม่มีเลขให้ถามผ่าน API — ห้ามให้รอบเช็กอัตโนมัติปิดเป็น "ล้ม" เอง
+        if (! $payout->isOpen() || $payout->isFile()) {
             return $payout;
         }
 
@@ -470,6 +471,9 @@ class WithdrawalPayoutService
         if (! $payout->isOpen()) {
             throw new Exception('รายการโอนนี้ปิดผลไปแล้ว');
         }
+        if ($payout->isFile()) {
+            throw new Exception('รายการนี้อยู่ในไฟล์โอน ให้บันทึกผลในหน้ารอบโอนด้วยไฟล์');
+        }
         if (! in_array($outcome, ['completed', 'failed'], true)) {
             throw new Exception('ผลที่เลือกไม่ถูกต้อง');
         }
@@ -497,6 +501,37 @@ class WithdrawalPayoutService
     // ================================================================
     // ปิดผล
     // ================================================================
+
+    /**
+     * 🏦 (2027-01-02) ปิดผลรายการที่โอนด้วยไฟล์ — WithdrawalPayoutBatchService เรียกใน transaction ที่ล็อกรอบโอนไว้แล้ว
+     *
+     * @param  string  $outcome  completed | failed
+     *
+     * @throws Exception
+     */
+    public function settleFilePayout(WithdrawalPayout $payout, string $outcome, User $admin, string $note): void
+    {
+        if (! $payout->isFile() || ! $payout->isOpen()) {
+            throw new Exception('รายการโอนนี้ปิดผลไปแล้ว');
+        }
+        if ((int) $admin->id === (int) $payout->withdrawalRequest?->user_id) {
+            throw new Exception('ห้ามปิดผลการโอนของคำขอตัวเอง');
+        }
+
+        $payout->resolved_by = $admin->id;
+        $payout->appendLog('file_result', ['outcome' => $outcome, 'admin_id' => $admin->id, 'note' => $this->clip($note, 300)]);
+        $payout->save();
+
+        if ($outcome === 'completed') {
+            $this->markCompleted($payout, $this->clip($note, 300));
+            // คำขอถูกเปลี่ยนสถานะจากทางอื่น = เงินออกแล้วแต่ปิดคำขอไม่ได้ → ยกเลิกทั้งชุดให้คนตรวจก่อน
+            if ($payout->withdrawalRequest()->value('status') !== 'completed') {
+                throw new Exception('คำขอ '.$payout->withdrawalRequest?->request_id.' ไม่อยู่ในสถานะรอโอนแล้ว ตรวจสอบก่อนบันทึกผล');
+            }
+        } else {
+            $this->markFailed($payout, 'file', $note, notify: false);
+        }
+    }
 
     protected function markCompleted(WithdrawalPayout $payout, ?string $extraNote = null): void
     {
@@ -537,7 +572,7 @@ class WithdrawalPayoutService
                 return;
             }
 
-            $note = 'โอนผ่าน SCB API · เลขอ้างอิง '.$p->partner_transaction_id.($p->tokenizer_id ? ' / '.$p->tokenizer_id : '');
+            $note = ($p->isFile() ? 'โอนด้วยไฟล์ SCB Business Anywhere' : 'โอนผ่าน SCB API').' · เลขอ้างอิง '.$p->partner_transaction_id.($p->tokenizer_id ? ' / '.$p->tokenizer_id : '');
             if ($extraNote) {
                 $note .= ' · '.$extraNote;
             }
@@ -548,7 +583,7 @@ class WithdrawalPayoutService
                 'transfer_note' => $this->clip($note, 500),
                 'metadata' => array_merge($w->metadata ?? [], [
                     'bank_payout' => [
-                        'provider' => 'scb',
+                        'provider' => $p->provider,
                         'payout_id' => $p->id,
                         'partner_transaction_id' => $p->partner_transaction_id,
                         'tokenizer_id' => $p->tokenizer_id,
@@ -563,7 +598,7 @@ class WithdrawalPayoutService
             $this->walletService->logAction(
                 $w->wallet,
                 'transaction_success',
-                "Withdrawal paid via SCB API: {$w->request_id}",
+                'Withdrawal paid via '.($p->isFile() ? 'SCB file' : 'SCB API').": {$w->request_id}",
                 'info',
                 ['request_id' => $w->id, 'payout_id' => $p->id]
             );
