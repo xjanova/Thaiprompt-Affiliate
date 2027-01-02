@@ -37,7 +37,7 @@ class BankPayoutSettingsController extends Controller
             ->get();
 
         $stats = [
-            'open' => WithdrawalPayout::whereIn('status', WithdrawalPayout::OPEN_STATUSES)->count(),
+            'open' => WithdrawalPayout::whereNull('batch_id')->whereIn('status', WithdrawalPayout::OPEN_STATUSES)->count(),
             // นับเฉพาะเงินจริง — รายการ Sandbox ไม่ใช่เงินที่โอนออก
             'completed_today' => WithdrawalPayout::realMoney()->where('status', WithdrawalPayout::STATUS_COMPLETED)->whereDate('completed_at', today())->count(),
             'completed_amount_today' => (float) WithdrawalPayout::realMoney()->where('status', WithdrawalPayout::STATUS_COMPLETED)->whereDate('completed_at', today())->sum('amount'),
@@ -100,7 +100,7 @@ class BankPayoutSettingsController extends Controller
 
         // มีรายการโอนค้างอยู่ = ห้ามสลับ sandbox/production หรือเปลี่ยน URL — ไม่งั้นจะไปถามสถานะผิดเซิร์ฟเวอร์
         // (รายการทดสอบ Sandbox ที่ค้างไม่นับ — ไม่มีเงินเกี่ยวข้อง)
-        $openPayouts = WithdrawalPayout::realMoney()->whereIn('status', WithdrawalPayout::OPEN_STATUSES)->exists();
+        $openPayouts = WithdrawalPayout::realMoney()->whereNull('batch_id')->whereIn('status', WithdrawalPayout::OPEN_STATUSES)->exists();
         $envChanged = $validated['environment'] !== $settings->environment
             || rtrim($baseUrl, '/') !== rtrim(trim((string) $settings->base_url), '/');
         if ($openPayouts && $envChanged) {

@@ -160,7 +160,9 @@
                                     <p class="text-sm mt-1 mb-0 break-words {{ $p->isFailed() ? 'text-tr-danger' : 'text-tr-gold-ink' }}">{{ $p->error_message }}</p>
                                 @endif
 
-                                @if($p->isOpen())
+                                @if($p->isFile())
+                                    <a href="{{ route('admin.withdrawal-batches.show', $p->batch_id) }}" class="tr-link block mt-2"><i class="fas fa-file-excel" aria-hidden="true"></i> เปิดรอบโอนด้วยไฟล์</a>
+                                @elseif($p->isOpen())
                                     <form action="{{ route('admin.withdrawals.bank-payout.reconcile', [$withdrawal->id, $p->id]) }}" method="POST" class="mt-3" data-once>
                                         @csrf
                                         <button type="submit" class="tr-btn tr-btn-block"><i class="fas fa-rotate" aria-hidden="true"></i> ถามสถานะกับ SCB ตอนนี้</button>

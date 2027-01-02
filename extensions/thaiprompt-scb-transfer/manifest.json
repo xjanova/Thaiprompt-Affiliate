@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Thaiprompt ส่งไฟล์โอน SCB",
+  "short_name": "TP SCB",
+  "description": "ตรวจไฟล์โอนเงินถอนกับรอบโอนใน Thaiprompt แล้วใส่ในหน้า Import Files ของ SCB Business Anywhere ให้ คนเป็นผู้อนุมัติเสมอ",
+  "version": "1.0.0",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://main.thaiprompt.online/admin/withdrawal-batches/*",
+    "https://www.scbbusinessanywhere.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://main.thaiprompt.online/admin/withdrawal-batches/*"],
+      "js": ["lib/verify.js", "thaiprompt.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.scbbusinessanywhere.com/*"],
+      "js": ["lib/verify.js", "scb.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
