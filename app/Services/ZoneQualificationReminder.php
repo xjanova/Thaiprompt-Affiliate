@@ -150,7 +150,7 @@ class ZoneQualificationReminder
             $todo[] = 'เรียนและสอบให้ผ่านอีก '.$left.' จาก '.$total.' หลักสูตร';
         }
         if ($check['bills'] < $check['min_bills']) {
-            $todo[] = 'บิลที่ลูกค้าจ่ายแล้วในเขตอีก '.number_format($check['min_bills'] - $check['bills']).' บิล';
+            $todo[] = 'บิลที่ไรเดอร์ส่งเสร็จในเขตอีก '.number_format($check['min_bills'] - $check['bills']).' บิล';
         }
 
         // หมดเวลาพอดีเที่ยงคืน → บอกแบบเดียวกับประกาศ ("ก่อนวันที่ 18")
